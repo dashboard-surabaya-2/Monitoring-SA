@@ -711,6 +711,7 @@
 
         let cloudRefreshTimer = null;
         let cloudLoadInProgress = false;
+        let lastCloudUpdatedAt = "";
 
         function setCloudStatus(message, tone = "neutral") {
             const el = document.getElementById("cloudSyncStatus");
@@ -738,8 +739,12 @@
             window[callbackName] = function(payload) {
                 cloudLoadInProgress = false;
                 if (payload && payload.ok && typeof payload.csv === "string" && payload.csv.length) {
-                    appState.fileName = payload.fileName || "Dataset cloud";
-                    ingestCsvText(payload.csv, appState.fileName);
+                    const cloudVersion = String(payload.updatedAt || payload.fileName || "");
+                    if (cloudVersion !== lastCloudUpdatedAt) {
+                        lastCloudUpdatedAt = cloudVersion;
+                        appState.fileName = payload.fileName || "Dataset cloud";
+                        ingestCsvText(payload.csv, appState.fileName);
+                    }
                     setCloudStatus("Data cloud aktif • diperbarui " + (payload.updatedAt || "terakhir"), "success");
                 } else {
                     setCloudStatus("Belum ada CSV di cloud. Admin perlu mengunggah dataset pertama.", "neutral");
