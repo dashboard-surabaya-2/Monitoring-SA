@@ -116,3 +116,12 @@ function jsonp_(callback, payload) {
   return ContentService.createTextOutput(callback + "(" + json + ");")
     .setMimeType(ContentService.MimeType.JAVASCRIPT);
 }
+
+
+/** Run this function manually once from the Apps Script editor as the project owner.
+ * It triggers Google's authorization prompt for the external_request scope.
+ */
+function authorizeExternalRequest_() {
+  const response = UrlFetchApp.fetch("https://www.googleapis.com/", { muteHttpExceptions: true });
+  Logger.log("External request authorization check: HTTP " + response.getResponseCode());
+}
