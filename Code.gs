@@ -11,6 +11,7 @@ const FOLDER_PROP = "MORA_SO_FOLDER_ID";
 const GOOGLE_CLIENT_ID = "114192723523-47jfb459po71uef2dh8pe968td8cv42d.apps.googleusercontent.com";
 const ADMIN_EMAIL = "bennyhad1205@gmail.com";
 const MAX_CSV_BYTES = 40 * 1024 * 1024;
+const LAST_UPLOAD_STATUS_PROP = "MORA_SO_LAST_UPLOAD_STATUS";
 
 function setupBackend() {
   let folderId = PROP.getProperty(FOLDER_PROP);
@@ -31,12 +32,13 @@ function doGet(e) {
       .setMimeType(ContentService.MimeType.TEXT);
   }
   const fileId = PROP.getProperty(DATA_FILE_PROP);
-  if (!fileId) return jsonp_(callback, { ok: false, message: "Belum ada dataset." });
+  if (!fileId) return jsonp_(callback, { ok: false, message: "Belum ada dataset.", lastUploadStatus: getLastUploadStatus_() });
   try {
     const file = DriveApp.getFileById(fileId);
     const csv = file.getBlob().getDataAsString("UTF-8");
     return jsonp_(callback, {
       ok: true,
+      lastUploadStatus: getLastUploadStatus_(),
       csv: csv,
       fileName: file.getName(),
       updatedAt: Utilities.formatDate(file.getLastUpdated(), Session.getScriptTimeZone(), "dd MMM yyyy HH:mm:ss")
@@ -87,13 +89,24 @@ function doPost(e) {
     if (oldId && oldId !== newFile.getId()) {
       try { DriveApp.getFileById(oldId).setTrashed(true); } catch (ignored) {}
     }
+    saveLastUploadStatus_({ ok: true, fileName: newFile.getName(), timestamp: Date.now(), message: "File tersimpan." });
     return ContentService.createTextOutput(JSON.stringify({
       ok: true, fileName: newFile.getName(), updatedAt: newFile.getLastUpdated().toISOString()
     })).setMimeType(ContentService.MimeType.JSON);
   } catch (err) {
+    saveLastUploadStatus_({ ok: false, timestamp: Date.now(), message: String(err && err.message || err).slice(0, 240) });
     return ContentService.createTextOutput(JSON.stringify({ ok: false, message: err.message }))
       .setMimeType(ContentService.MimeType.JSON);
   }
+}
+
+function saveLastUploadStatus_(status) {
+  PROP.setProperty(LAST_UPLOAD_STATUS_PROP, JSON.stringify(status));
+}
+
+function getLastUploadStatus_() {
+  try { return JSON.parse(PROP.getProperty(LAST_UPLOAD_STATUS_PROP) || "null"); }
+  catch (err) { return null; }
 }
 
 function jsonp_(callback, payload) {
