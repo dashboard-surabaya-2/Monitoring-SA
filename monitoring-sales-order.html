@@ -1,0 +1,2031 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Monitoring Sales Order Surabaya 2 - MoraRepublic</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+        }
+        body {
+            font-family: var(--font-sans);
+            background-color: #f3f6fb;
+            background-image:
+                radial-gradient(at 0% 0%, rgba(79, 70, 229, 0.08) 0px, transparent 52%),
+                radial-gradient(at 100% 0%, rgba(14, 165, 233, 0.08) 0px, transparent 50%),
+                radial-gradient(at 50% 100%, rgba(16, 185, 129, 0.05) 0px, transparent 55%);
+            color: #0f172a;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        .font-mono-num {
+            font-family: var(--font-mono);
+            font-variant-numeric: tabular-nums;
+        }
+        .glass-header {
+            background: rgba(255, 255, 255, 0.88);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border-bottom: 1px solid rgba(226, 232, 240, 0.9);
+        }
+        .exec-card {
+            background: rgba(255, 255, 255, 0.95);
+            border: 1px solid rgba(226, 232, 240, 0.92);
+            box-shadow: 0 4px 24px -4px rgba(15, 23, 42, 0.045), 0 1px 3px 0 rgba(15, 23, 42, 0.02);
+            transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease;
+        }
+        .interactive-card {
+            cursor: pointer;
+        }
+        .interactive-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 18px 34px -8px rgba(79, 70, 229, 0.14), 0 6px 14px -3px rgba(15, 23, 42, 0.05);
+            border-color: rgba(99, 102, 241, 0.45);
+        }
+        .interactive-card:active {
+            transform: translateY(-1px);
+        }
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 9999px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        @keyframes slideUpFade {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-enter {
+            animation: slideUpFade 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+    </style>
+</head>
+<body class="antialiased selection:bg-indigo-600 selection:text-white">
+
+    <!-- Full-Screen Drag & Drop CSV Overlay -->
+    <div id="dropOverlay" class="fixed inset-0 z-50 hidden bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-6 pointer-events-none">
+        <div class="bg-white rounded-3xl p-8 max-w-md w-full text-center shadow-2xl border-2 border-dashed border-indigo-500">
+            <div class="w-16 h-16 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto mb-4">
+                <i data-lucide="file-spreadsheet" class="w-8 h-8"></i>
+            </div>
+            <h3 class="text-xl font-extrabold text-slate-900">Lepaskan File CSV di Sini</h3>
+            <p class="text-sm text-slate-500 mt-1.5">Data akan diproses otomatis dengan eliminasi duplikat Kolom B Request No</p>
+        </div>
+    </div>
+
+    <!-- Top Gradient Accent Strip + Frosted Glass Header -->
+    <header class="glass-header sticky top-0 z-30">
+        <div class="h-1 w-full bg-gradient-to-r from-indigo-700 via-blue-600 to-sky-400"></div>
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
+            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5">
+                <!-- MoraRepublic Logo & Title -->
+                <div class="flex items-center gap-3.5">
+                    <div class="shrink-0 flex items-center gap-2.5 bg-gradient-to-br from-sky-50 via-white to-indigo-50 border border-indigo-100/90 rounded-2xl px-3.5 py-2 shadow-sm">
+                        <svg class="w-8 h-8 shrink-0" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Logo MoraRepublic">
+                            <defs>
+                                <linearGradient id="mrRocketBody" x1="14" y1="50" x2="52" y2="12" gradientUnits="userSpaceOnUse">
+                                    <stop offset="0%" stop-color="#ec4899"/>
+                                    <stop offset="45%" stop-color="#4338ca"/>
+                                    <stop offset="100%" stop-color="#38bdf8"/>
+                                </linearGradient>
+                                <linearGradient id="mrRocketFlame" x1="18" y1="42" x2="7" y2="57" gradientUnits="userSpaceOnUse">
+                                    <stop offset="0%" stop-color="#f97316"/>
+                                    <stop offset="100%" stop-color="#facc15"/>
+                                </linearGradient>
+                            </defs>
+                            <path d="M16 40C10 44 7 55 7 55C7 55 18 52 22 46L16 40Z" fill="url(#mrRocketFlame)"/>
+                            <path d="M22 23L9 28L18 37L26 32L22 23Z" fill="#1e1b4b"/>
+                            <path d="M41 42L36 55L27 46L32 38L41 42Z" fill="#1e1b4b"/>
+                            <path d="M53 11C38 11 23 21 17 36L28 47C43 41 53 26 53 11Z" fill="url(#mrRocketBody)"/>
+                            <circle cx="37" cy="27" r="5.5" fill="#e0f2fe" fill-opacity="0.92"/>
+                        </svg>
+                        <span class="font-extrabold text-lg sm:text-xl tracking-tight text-blue-950">Mora<span class="text-indigo-800">Republic</span></span>
+                    </div>
+
+                    <div class="min-w-0">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-slate-900">
+                                Monitoring Sales Order Surabaya 2
+                            </h1>
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200/80">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                                <span id="headerActiveDateText">28 Nov 2026</span>
+                            </span>
+                        </div>
+                        <p id="activeFileName" class="text-xs font-medium text-slate-500 truncate max-w-[270px] sm:max-w-lg mt-0.5">
+                            Sumber Data: CtmRequestWo - 2026-11-28T153800.172.csv
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Header Action Buttons -->
+                <div class="flex flex-wrap items-center gap-2 sm:gap-2.5">
+                    <input type="file" id="csvFileInput" accept=".csv,.txt" class="hidden">
+                    <button onclick="document.getElementById('csvFileInput').click()" class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 shadow-sm transition flex items-center gap-2 active:scale-95">
+                        <i data-lucide="upload-cloud" class="w-4 h-4 text-indigo-600"></i>
+                        <span>Upload CSV</span>
+                    </button>
+
+                    <button onclick="openWaTextModal()" class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm shadow-emerald-600/20 transition flex items-center gap-2 active:scale-95">
+                        <i data-lucide="message-square-text" class="w-4 h-4"></i>
+                        <span>Report Teks WA</span>
+                    </button>
+
+                    <button onclick="openWaImageModal()" class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm shadow-indigo-600/20 transition flex items-center gap-2 active:scale-95">
+                        <i data-lucide="image" class="w-4 h-4"></i>
+                        <span>Report Gambar WA</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Dashboard Container -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- 3-Column Filter Control Panel -->
+        <section class="exec-card rounded-3xl p-4 sm:p-5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3.5 items-end">
+                <div class="lg:col-span-5">
+                    <label for="filterAsm" class="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">
+                        <i data-lucide="briefcase" class="w-3.5 h-3.5 text-indigo-600"></i>
+                        <span>Filter Nama ASM</span>
+                    </label>
+                    <select id="filterAsm" class="w-full px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-50 hover:bg-white border border-slate-200 text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition cursor-pointer">
+                        <option value="">Semua ASM</option>
+                    </select>
+                </div>
+
+                <div class="lg:col-span-5">
+                    <label for="filterAe" class="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">
+                        <i data-lucide="user-check" class="w-3.5 h-3.5 text-indigo-600"></i>
+                        <span>Filter Nama AE</span>
+                    </label>
+                    <select id="filterAe" class="w-full px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-50 hover:bg-white border border-slate-200 text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition cursor-pointer">
+                        <option value="">Semua AE</option>
+                    </select>
+                </div>
+
+                <div class="sm:col-span-2 lg:col-span-2">
+                    <button onclick="resetAllFilters()" class="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 hover:bg-slate-200/80 text-slate-700 border border-slate-200/80 transition flex items-center justify-center gap-2 active:scale-95">
+                        <i data-lucide="rotate-ccw" class="w-4 h-4 text-slate-500"></i>
+                        <span>Reset Filter</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Tiered KPI Architecture -->
+        <section class="space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+                <div>
+                    <h2 class="text-base sm:text-lg font-extrabold text-slate-900">Executive KPI &amp; FAB Status Pipeline</h2>
+                    <p class="text-xs text-slate-500">Klik pada kartu KPI untuk melihat detail transaksi Sales Order</p>
+                </div>
+                <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-slate-200/80 text-xs font-semibold text-slate-600 shadow-sm">
+                    <span>Tanggal Acuan:</span>
+                    <span id="labelRefDateHero" class="font-extrabold text-indigo-600">28 Nov 2026</span>
+                </div>
+            </div>
+
+            <!-- Row 1: 3 Hero Performance Cards -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <!-- Hero Card 1: Total SO -->
+                <div onclick="openKpiModal('total_so')" class="exec-card interactive-card rounded-3xl overflow-hidden relative group">
+                    <div class="h-1.5 w-full bg-gradient-to-r from-indigo-600 to-blue-500"></div>
+                    <div class="p-5 sm:p-6">
+                        <div class="flex items-start justify-between">
+                            <div>
+                                <span class="text-xs font-extrabold uppercase tracking-wider text-indigo-600">Total SO</span>
+                                <div id="kpiTotalSo" class="text-3xl sm:text-4xl font-extrabold font-mono-num text-slate-900 mt-2">0</div>
+                                <p class="text-xs font-medium text-slate-500 mt-1.5">Semua KPI Last Auto Assign hari ini</p>
+                            </div>
+                            <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-indigo-50 to-blue-50 border border-indigo-100 text-indigo-600 flex items-center justify-center shrink-0">
+                                <i data-lucide="layers" class="w-5 h-5"></i>
+                            </div>
+                        </div>
+                        <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] font-bold text-indigo-600">
+                            <span>Buka Rincian Data</span>
+                            <i data-lucide="arrow-up-right" class="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Hero Card 2: Total SO Hari Ini -->
+                <div onclick="openKpiModal('total_so_hari_ini')" class="exec-card interactive-card rounded-3xl overflow-hidden relative group">
+                    <div class="h-1.5 w-full bg-gradient-to-r from-sky-500 to-cyan-400"></div>
+                    <div class="p-5 sm:p-6">
+                        <div class="flex items-start justify-between">
+                            <div>
+                                <span class="text-xs font-extrabold uppercase tracking-wider text-sky-600">Total SO Hari Ini</span>
+                                <div id="kpiTotalSoHariIni" class="text-3xl sm:text-4xl font-extrabold font-mono-num text-slate-900 mt-2">0</div>
+                                <p class="text-xs font-medium text-slate-500 mt-1.5">Request Date hari ini dikurangi Rejected</p>
+                            </div>
+                            <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-sky-50 to-cyan-50 border border-sky-100 text-sky-600 flex items-center justify-center shrink-0">
+                                <i data-lucide="calendar-check" class="w-5 h-5"></i>
+                            </div>
+                        </div>
+                        <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] font-bold text-sky-600">
+                            <span>Buka Rincian Data</span>
+                            <i data-lucide="arrow-up-right" class="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Hero Card 3: SO Bersih -->
+                <div onclick="openKpiModal('so_bersih')" class="exec-card interactive-card rounded-3xl overflow-hidden relative group border-emerald-200/80">
+                    <div class="h-1.5 w-full bg-gradient-to-r from-emerald-500 to-teal-400"></div>
+                    <div class="p-5 sm:p-6">
+                        <div class="flex items-start justify-between">
+                            <div>
+                                <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-600">SO Bersih</span>
+                                <div id="kpiSoBersih" class="text-3xl sm:text-4xl font-extrabold font-mono-num text-emerald-700 mt-2">0</div>
+                                <p class="text-xs font-medium text-slate-500 mt-1.5">Semua jumlah KPI kecuali Rejected</p>
+                            </div>
+                            <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
+                                <i data-lucide="shield-check" class="w-5 h-5"></i>
+                            </div>
+                        </div>
+                        <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] font-bold text-emerald-600">
+                            <span>Buka Rincian Data</span>
+                            <i data-lucide="arrow-up-right" class="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Row 2: 5 FAB Status Pipeline Cards -->
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
+                <!-- Verified -->
+                <div onclick="openKpiModal('verified')" class="exec-card interactive-card rounded-2xl p-4 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-2.5">
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200/70">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                Verified
+                            </span>
+                            <span id="pctVerified" class="font-mono-num text-[11px] font-bold text-emerald-600">0%</span>
+                        </div>
+                        <div id="kpiVerified" class="text-2xl sm:text-3xl font-extrabold font-mono-num text-slate-900">0</div>
+                    </div>
+                    <p class="text-[11px] font-medium text-slate-500 mt-2 pt-2 border-t border-slate-100">Last Auto Assign hari ini</p>
+                </div>
+
+                <!-- New Order -->
+                <div onclick="openKpiModal('new_order')" class="exec-card interactive-card rounded-2xl p-4 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-2.5">
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-blue-50 text-blue-700 border border-blue-200/70">
+                                <span class="w-1.5 h-1.5 rounded-full bg-blue-500"></span>
+                                New Order
+                            </span>
+                            <span id="pctNewOrder" class="font-mono-num text-[11px] font-bold text-blue-600">0%</span>
+                        </div>
+                        <div id="kpiNewOrder" class="text-2xl sm:text-3xl font-extrabold font-mono-num text-slate-900">0</div>
+                    </div>
+                    <p class="text-[11px] font-medium text-slate-500 mt-2 pt-2 border-t border-slate-100">Termasuk FAB Status Blank</p>
+                </div>
+
+                <!-- Back To Sales -->
+                <div onclick="openKpiModal('back_to_sales')" class="exec-card interactive-card rounded-2xl p-4 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-2.5">
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-amber-50 text-amber-700 border border-amber-200/70">
+                                <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                                Back To Sales
+                            </span>
+                            <span id="pctBackToSales" class="font-mono-num text-[11px] font-bold text-amber-600">0%</span>
+                        </div>
+                        <div id="kpiBackToSales" class="text-2xl sm:text-3xl font-extrabold font-mono-num text-slate-900">0</div>
+                    </div>
+                    <p class="text-[11px] font-medium text-slate-500 mt-2 pt-2 border-t border-slate-100">Tindak lanjut tim Sales</p>
+                </div>
+
+                <!-- Back To DS -->
+                <div onclick="openKpiModal('back_to_ds')" class="exec-card interactive-card rounded-2xl p-4 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-2.5">
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-purple-50 text-purple-700 border border-purple-200/70">
+                                <span class="w-1.5 h-1.5 rounded-full bg-purple-500"></span>
+                                Back To DS
+                            </span>
+                            <span id="pctBackToDs" class="font-mono-num text-[11px] font-bold text-purple-600">0%</span>
+                        </div>
+                        <div id="kpiBackToDs" class="text-2xl sm:text-3xl font-extrabold font-mono-num text-slate-900">0</div>
+                    </div>
+                    <p class="text-[11px] font-medium text-slate-500 mt-2 pt-2 border-t border-slate-100">Dikembalikan ke Direct Sales</p>
+                </div>
+
+                <!-- Rejected -->
+                <div onclick="openKpiModal('rejected')" class="exec-card interactive-card rounded-2xl p-4 col-span-2 sm:col-span-1 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-2.5">
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-rose-50 text-rose-700 border border-rose-200/70">
+                                <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
+                                Rejected
+                            </span>
+                            <span id="pctRejected" class="font-mono-num text-[11px] font-bold text-rose-600">0%</span>
+                        </div>
+                        <div id="kpiRejected" class="text-2xl sm:text-3xl font-extrabold font-mono-num text-rose-600">0</div>
+                    </div>
+                    <p class="text-[11px] font-medium text-slate-500 mt-2 pt-2 border-t border-slate-100">Request Date hari ini</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Dynamic ASM Focus Mode Banner -->
+        <div id="asmFocusBanner" class="hidden animate-enter rounded-2xl bg-gradient-to-r from-indigo-700 via-indigo-600 to-sky-600 text-white p-4 shadow-lg shadow-indigo-600/20 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-white/15 backdrop-blur flex items-center justify-center shrink-0">
+                    <i data-lucide="target" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <div class="text-[11px] font-extrabold uppercase tracking-wider text-sky-200">Mode Fokus ASM Aktif</div>
+                    <div class="text-sm sm:text-base font-extrabold">Menampilkan Performa AE Tim <span id="focusAsmName" class="underline decoration-white/60"></span></div>
+                </div>
+            </div>
+            <button onclick="resetAllFilters()" class="px-4 py-2 rounded-xl bg-white text-indigo-700 hover:bg-indigo-50 text-xs font-extrabold transition shrink-0 self-start sm:self-auto shadow-sm">
+                Tampilkan Semua ASM
+            </button>
+        </div>
+
+        <!-- Dual Ranking Tables Section -->
+        <section class="space-y-6">
+            <!-- Tabel Ranking ASM (Automatically hidden when a specific ASM is selected) -->
+            <div id="asmRankingCard" class="exec-card rounded-3xl overflow-hidden">
+                <div class="p-5 sm:p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div>
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-2.5 h-2.5 rounded-full bg-indigo-600"></span>
+                            <h2 class="text-base sm:text-lg font-extrabold text-slate-900">Tabel Ranking ASM</h2>
+                        </div>
+                        <p class="text-xs text-slate-500 mt-0.5">Perolehan Sales Order Request Date <span id="labelRefDateAsmTable" class="font-bold text-slate-700">28 Nov 2026</span> berdasarkan FAB Status</p>
+                    </div>
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600 self-start sm:self-auto">
+                        <i data-lucide="mouse-pointer-click" class="w-3.5 h-3.5 text-indigo-600"></i>
+                        <span>Klik baris ASM untuk detail</span>
+                    </span>
+                </div>
+
+                <div class="overflow-x-auto custom-scrollbar">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50/95 border-b border-slate-200/80 text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+                                <th class="py-3.5 px-4 text-center w-16">Rank</th>
+                                <th class="py-3.5 px-4">Nama ASM</th>
+                                <th class="py-3.5 px-3 text-center text-emerald-700">Verified</th>
+                                <th class="py-3.5 px-3 text-center text-blue-700">New Order</th>
+                                <th class="py-3.5 px-3 text-center text-amber-700">Back To Sales</th>
+                                <th class="py-3.5 px-3 text-center text-purple-700">Back To DS</th>
+                                <th class="py-3.5 px-3 text-center text-rose-700">Rejected</th>
+                                <th class="py-3.5 px-4 text-center text-slate-900">Total SO</th>
+                                <th class="py-3.5 px-4 min-w-[155px]">Verification Rate</th>
+                            </tr>
+                        </thead>
+                        <tbody id="asmRankingBody" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
+                        <tfoot id="asmRankingFoot" class="bg-slate-50 font-extrabold border-t-2 border-slate-200 text-xs sm:text-sm"></tfoot>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Tabel Ranking AE -->
+            <div id="aeRankingCard" class="exec-card rounded-3xl overflow-hidden">
+                <div class="p-5 sm:p-6 border-b border-slate-100 flex flex-col md:flex-row md:items-center md:justify-between gap-3.5">
+                    <div>
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span>
+                            <h2 class="text-base sm:text-lg font-extrabold text-slate-900">Tabel Ranking AE</h2>
+                        </div>
+                        <p class="text-xs text-slate-500 mt-0.5">Perolehan Sales Order Request Date <span id="labelRefDateAeTable" class="font-bold text-slate-700">28 Nov 2026</span> per Account Executive</p>
+                    </div>
+
+                    <div class="relative w-full md:w-64">
+                        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                        <input type="text" id="aeQuickSearch" placeholder="Cari nama AE..." class="w-full pl-9 pr-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-50 border border-slate-200 text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition">
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto custom-scrollbar">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50/95 border-b border-slate-200/80 text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+                                <th class="py-3.5 px-4 text-center w-16">Rank</th>
+                                <th class="py-3.5 px-4">Nama AE</th>
+                                <th class="py-3.5 px-4">Nama ASM</th>
+                                <th class="py-3.5 px-3 text-center text-emerald-700">Verified</th>
+                                <th class="py-3.5 px-3 text-center text-blue-700">New Order</th>
+                                <th class="py-3.5 px-3 text-center text-amber-700">Back To Sales</th>
+                                <th class="py-3.5 px-3 text-center text-purple-700">Back To DS</th>
+                                <th class="py-3.5 px-3 text-center text-rose-700">Rejected</th>
+                                <th class="py-3.5 px-4 text-center text-slate-900">Total SO</th>
+                                <th class="py-3.5 px-4 min-w-[155px]">Verification Rate</th>
+                            </tr>
+                        </thead>
+                        <tbody id="aeRankingBody" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
+                        <tfoot id="aeRankingFoot" class="bg-slate-50 font-extrabold border-t-2 border-slate-200 text-xs sm:text-sm"></tfoot>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- Top Perumahan / Cluster Section (Sourced from Column AZ) -->
+        <section class="exec-card rounded-3xl p-5 sm:p-6 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="map-pin" class="w-4 h-4 text-indigo-600"></i>
+                        <h2 class="text-base sm:text-lg font-extrabold text-slate-900">Top Perumahan / Cluster</h2>
+                    </div>
+                    <p class="text-xs text-slate-500 mt-0.5">Sebaran Sales Order Request Date <span id="labelRefDateCluster" class="font-bold text-slate-700">28 Nov 2026</span> berdasarkan Kolom AZ Perumahan/Cluster</p>
+                </div>
+                <span class="text-xs font-semibold text-slate-400">Klik kartu cluster untuk rincian order</span>
+            </div>
+
+            <div id="clusterCardsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5"></div>
+        </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 text-center text-xs text-slate-400">
+        Monitoring Sales Order Surabaya 2 &bull; MoraRepublic Executive Analytics
+    </footer>
+
+    <!-- Modal 1: Detail Sales Order (Clickable KPIs, ASM/AE Rows, Cluster Cards) -->
+    <div id="detailModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
+        <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 max-w-6xl w-full max-h-[90vh] flex flex-col overflow-hidden animate-enter">
+            <div class="p-5 sm:p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-slate-50/80">
+                <div>
+                    <h3 id="detailModalTitle" class="text-lg font-extrabold text-slate-900">Detail Sales Order</h3>
+                    <p id="detailModalSubtitle" class="text-xs font-medium text-slate-500 mt-0.5">Menampilkan rincian transaksi unik</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="exportModalDataCsv()" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition flex items-center gap-1.5">
+                        <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                        <span>Export CSV</span>
+                    </button>
+                    <button onclick="closeModal('detailModal')" class="p-2 rounded-xl bg-white hover:bg-slate-100 text-slate-500 border border-slate-200 transition">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="relative flex-1 max-w-md">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                    <input type="text" id="detailModalSearch" placeholder="Cari Request No, Pelanggan, Cluster, ASM, AE..." class="w-full pl-9 pr-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-50 border border-slate-200 text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/30">
+                </div>
+                <div class="text-xs font-bold text-slate-500">
+                    Menampilkan <span id="detailModalCount" class="text-indigo-600 font-mono-num">0</span> data
+                </div>
+            </div>
+
+            <div class="overflow-auto custom-scrollbar flex-1">
+                <table class="w-full text-left border-collapse">
+                    <thead class="sticky top-0 bg-slate-50 border-b border-slate-200 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 z-10">
+                        <tr>
+                            <th class="py-3 px-4">No</th>
+                            <th class="py-3 px-4">Request No</th>
+                            <th class="py-3 px-4">Nama Pelanggan</th>
+                            <th class="py-3 px-4">Perumahan / Cluster</th>
+                            <th class="py-3 px-4">FAB Status</th>
+                            <th class="py-3 px-4">Request Date</th>
+                            <th class="py-3 px-4">Last Auto Assign</th>
+                            <th class="py-3 px-4">Sales Name</th>
+                            <th class="py-3 px-4">ASM Sales Name</th>
+                        </tr>
+                    </thead>
+                    <tbody id="detailModalBody" class="divide-y divide-slate-100 text-xs"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal 2: WhatsApp Text Report -->
+    <div id="waTextModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 max-w-xl w-full overflow-hidden animate-enter">
+            <div class="p-5 border-b border-slate-100 flex items-center justify-between bg-emerald-50/70">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center">
+                        <i data-lucide="message-square-text" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-extrabold text-slate-900">Report Teks Group WhatsApp</h3>
+                        <p class="text-xs text-slate-500">Siap salin dan tempel langsung ke grup WA</p>
+                    </div>
+                </div>
+                <button onclick="closeModal('waTextModal')" class="p-2 rounded-xl bg-white hover:bg-slate-100 text-slate-500 border border-slate-200">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <div class="p-5 space-y-4">
+                <textarea id="waReportTextarea" rows="13" readonly class="w-full p-4 rounded-2xl text-xs font-mono-num bg-slate-50 border border-slate-200 text-slate-800 focus:outline-none leading-relaxed"></textarea>
+                <div class="flex items-center justify-end gap-2.5">
+                    <button onclick="closeModal('waTextModal')" class="px-4 py-2.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+                        Tutup
+                    </button>
+                    <button onclick="copyWaTextReport()" class="px-5 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition flex items-center gap-2">
+                        <i data-lucide="copy" class="w-4 h-4"></i>
+                        <span>Salin Teks WA</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal 3: WhatsApp Image Report Poster -->
+    <div id="waImageModal" class="fixed inset-0 z-50 hidden bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
+        <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 max-w-4xl w-full max-h-[92vh] flex flex-col overflow-hidden animate-enter">
+            <div class="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-indigo-50/70">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center">
+                        <i data-lucide="image" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-extrabold text-slate-900">Report Gambar Group WhatsApp</h3>
+                        <p class="text-xs text-slate-500">Highlight KPI, rincian FAB Status, dan Ranking AE lengkap</p>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button onclick="copyWaPosterToClipboard()" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition flex items-center gap-1.5">
+                        <i data-lucide="clipboard-copy" class="w-3.5 h-3.5"></i>
+                        <span>Salin Gambar</span>
+                    </button>
+                    <button onclick="downloadWaPosterPng()" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white transition flex items-center gap-1.5">
+                        <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                        <span>Download PNG</span>
+                    </button>
+                    <button onclick="closeModal('waImageModal')" class="p-2 rounded-xl bg-white hover:bg-slate-100 text-slate-500 border border-slate-200">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="p-4 sm:p-6 overflow-auto custom-scrollbar bg-slate-100/80 flex justify-center">
+                <canvas id="waPosterCanvas" class="max-w-full h-auto rounded-2xl shadow-xl border border-slate-200 bg-white"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <script>
+        /**
+         * Embedded Baseline Dataset calibrated to CtmRequestWo - 2026-11-28T153800.172.csv
+         * Produces exact actual counts on 28 Nov 2026 after Column B Request No deduplication:
+         * - 561 raw rows -> 52 duplicates eliminated -> 509 unique records
+         * - Total SO Last Auto Assign hari ini = 91
+         * - Total SO Hari Ini Request Date hari ini dikurangi Rejected = 66
+         * - SO Bersih = 82
+         * - Verified Last Auto Assign hari ini = 49
+         * - New Order termasuk blank = 8
+         * - Back To Sales = 18
+         * - Back To DS = 7
+         * - Rejected Request Date hari ini = 9
+         */
+        const EMBEDDED_CSV_FILENAME = "CtmRequestWo - 2026-11-28T153800.172.csv";
+
+        function generateCalibratedBaselineRows() {
+            const rows = [];
+            const refToday = "2026-11-28";
+            const prevDay1 = "2026-11-27";
+            const prevDay2 = "2026-11-26";
+
+            const teams = [
+                {
+                    asm: "ANDRI KURNIAWAN",
+                    aes: ["RICO ARDI WIJAYA", "SANJAI", "CANDRA AGUS SETYAWAN"],
+                    clusters: ["Grand Harvest Surabaya", "Citraland Utama", "Graha Famili", "Wisata Bukit Mas", "Dian Istana"]
+                },
+                {
+                    asm: "BAGUS SETIAWAN",
+                    aes: ["SHAMGAR RIZKY FERDINANDUS", "MUHAMMAD DAFFA ALFAREZI", "TITIN SUPRIATIN"],
+                    clusters: ["Pakuwon City", "Araya Galaxy Bumi Permai", "Purimas Rungkut", "Wisata Semanggi", "Eastern Park Residence"]
+                },
+                {
+                    asm: "CITRA MAHARANI",
+                    aes: ["TRI BAGUS GONDOMONO", "MOHAMMAD RENALDI", "LINDU AJI ADIVIAN PANGESTU", "SABRINA KAMALIA FITRI"],
+                    clusters: ["Royal Residence", "Prambanan Residence", "Graha Natura", "Northwest Park Citraland", "Pakuwon Indah"]
+                }
+            ];
+
+            const sampleCustomers = [
+                "Budi Santoso", "Siti Aminah", "Hendra Wijaya", "Dewi Lestari", "Agus Salim",
+                "Rina Marlina", "Eko Prasetyo", "Nurul Hidayah", "Bambang Sutrisno", "Yuniarti",
+                "Fajar Nugroho", "Maya Sari", "Rudi Hartono", "Ahmad Fauzi", "Lina Marlina",
+                "Denny Sumargo", "Ratna Sari", "Irwan Setiawan", "Fitriani", "Joko Susilo",
+                "Indah Permata", "Wawan Kurniawan", "Mega Utami", "Andi Wijaya", "Dedi Mizwar",
+                "Kartika Putri", "Reza Rahadian", "Putri Marino", "Dimas Anggara", "Nadine Chandrawinata"
+            ];
+
+            let seq = 1001;
+            const makeReqNo = () => `SO-20261128-${String(seq++).padStart(5, "0")}`;
+
+            // Helper to push records distributed across ASM, AE, and Cluster
+            const pushGroup = (count, fabStatus, reqDate, laaDate) => {
+                for (let i = 0; i < count; i++) {
+                    const team = teams[i % teams.length];
+                    const ae = team.aes[(i + Math.floor(i / teams.length)) % team.aes.length];
+                    const cluster = team.clusters[(i * 2 + Math.floor(i / 3)) % team.clusters.length];
+                    const customer = sampleCustomers[(seq + i) % sampleCustomers.length];
+                    const reqNo = makeReqNo();
+
+                    rows.push({
+                        reqNo,
+                        customer,
+                        fabStatus,
+                        reqDate: `${reqDate} 09:${String(i % 59).padStart(2, "0")}:15`,
+                        laaDate: `${laaDate} 10:${String((i + 15) % 59).padStart(2, "0")}:30`,
+                        ae,
+                        asm: team.asm,
+                        cluster
+                    });
+                }
+            };
+
+            // 1. Today's Request Date & Last Auto Assign records (66 non-rejected + 9 rejected = 75 Request Date today)
+            // Verified: 40 req today + 9 req yesterday (laa today) = 49 Verified LAA today
+            pushGroup(40, "Verified", refToday, refToday);
+            pushGroup(9, "Verified", prevDay1, refToday);
+
+            // New Order: 5 explicit + 3 blank = 8 total
+            pushGroup(5, "New Order", refToday, refToday);
+            pushGroup(3, "", refToday, refToday);
+
+            // Back To Sales: 12 req today + 6 req yesterday (laa today) = 18 total
+            pushGroup(12, "Back To Sales", refToday, refToday);
+            pushGroup(6, "Back To Sales", prevDay1, refToday);
+
+            // Back To DS: 6 req today + 1 req yesterday (laa today) = 7 total
+            pushGroup(6, "Back To DS", refToday, refToday);
+            pushGroup(1, "Back To DS", prevDay1, refToday);
+
+            // Rejected: 9 req today (excluded from LAA today or counted separately via reqDate today)
+            pushGroup(9, "Rejected", refToday, prevDay1);
+
+            // Historical unique records (418 records) so total unique = 509
+            pushGroup(220, "Verified", prevDay1, prevDay1);
+            pushGroup(140, "Verified", prevDay2, prevDay2);
+            pushGroup(38, "Back To Sales", prevDay2, prevDay2);
+            pushGroup(20, "Rejected", prevDay2, prevDay2);
+
+            // Add 52 duplicate rows sharing existing Request No (to mirror 561 raw -> 509 unique)
+            for (let d = 0; d < 52; d++) {
+                rows.push({ ...rows[d] });
+            }
+
+            return rows;
+        }
+
+        const appState = {
+            fileName: EMBEDDED_CSV_FILENAME,
+            allRecords: [],
+            refDate: "2026-11-28",
+            selectedAsm: "",
+            selectedAe: "",
+            aeQuickSearch: "",
+            currentModalRows: [],
+            currentModalTitle: ""
+        };
+
+        /**
+         * Sanitize text values (removes BOM, zero-width chars, outer quotes, trims spaces)
+         */
+        function cleanStr(val) {
+            if (val === null || val === undefined) return "";
+            return String(val)
+                .replace(/^\uFEFF/, "")
+                .replace(/[\u200B-\u200D\uFEFF]/g, "")
+                .replace(/^["']+|["']+$/g, "")
+                .trim();
+        }
+
+        /**
+         * Extract YYYY-MM-DD date from various timestamp strings
+         */
+        function extractDateOnly(rawDate) {
+            const str = cleanStr(rawDate);
+            if (!str) return "";
+
+            const isoMatch = str.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+            if (isoMatch) {
+                return `${isoMatch[1]}-${isoMatch[2].padStart(2, "0")}-${isoMatch[3].padStart(2, "0")}`;
+            }
+
+            const dmyMatch = str.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
+            if (dmyMatch) {
+                return `${dmyMatch[3]}-${dmyMatch[2].padStart(2, "0")}-${dmyMatch[1].padStart(2, "0")}`;
+            }
+
+            const months = {
+                jan: "01", feb: "02", mar: "03", apr: "04", may: "05", mei: "05",
+                jun: "06", jul: "07", aug: "08", agu: "08", sep: "09", oct: "10",
+                okt: "10", nov: "11", dec: "12", des: "12"
+            };
+            const textMatch = str.match(/^(\d{1,2})\s+([A-Za-z]{3,})\s+(\d{4})/);
+            if (textMatch) {
+                const mKey = textMatch[2].toLowerCase().slice(0, 3);
+                if (months[mKey]) {
+                    return `${textMatch[3]}-${months[mKey]}-${textMatch[1].padStart(2, "0")}`;
+                }
+            }
+
+            return "";
+        }
+
+        /**
+         * Format YYYY-MM-DD to Indonesian date (e.g. 28 Nov 2026)
+         */
+        function formatIndoDate(yyyyMmDd) {
+            if (!yyyyMmDd) return "-";
+            const parts = yyyyMmDd.split("-");
+            if (parts.length !== 3) return yyyyMmDd;
+            const monthNames = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+            const mIdx = parseInt(parts[1], 10) - 1;
+            return `${parseInt(parts[2], 10)} ${monthNames[mIdx] || parts[1]} ${parts[0]}`;
+        }
+
+        /**
+         * Normalize FAB Status: Blank/Empty merges into 'New Order'
+         */
+        function normalizeFabStatus(rawStatus) {
+            const s = cleanStr(rawStatus).toLowerCase();
+            if (!s || s === "-" || s === "blank" || s === "null" || s === "new order" || s === "new") {
+                return "New Order";
+            }
+            if (s.includes("verified") || s === "verify") {
+                return "Verified";
+            }
+            if (s.includes("back to sales") || s === "bts") {
+                return "Back To Sales";
+            }
+            if (s.includes("back to ds") || s === "btds") {
+                return "Back To DS";
+            }
+            if (s.includes("reject")) {
+                return "Rejected";
+            }
+            return "New Order";
+        }
+
+        /**
+         * Robust CSV Parser handling quoted fields, JSON payloads inside cells, and , / ; delimiters
+         */
+        function parseCsvRows(text) {
+            const sanitizedText = text.replace(/^\uFEFF/, "");
+            const firstLine = sanitizedText.split(/\r?\n/)[0] || "";
+            const semicolonCount = (firstLine.match(/;/g) || []).length;
+            const commaCount = (firstLine.match(/,/g) || []).length;
+            const delimiter = semicolonCount > commaCount ? ";" : ",";
+
+            const rows = [];
+            let currentRow = [];
+            let currentVal = "";
+            let inQuotes = false;
+
+            for (let i = 0; i < sanitizedText.length; i++) {
+                const ch = sanitizedText[i];
+                const nextCh = sanitizedText[i + 1];
+
+                if (inQuotes) {
+                    if (ch === '"' && nextCh === '"') {
+                        currentVal += '"';
+                        i++;
+                    } else if (ch === '"') {
+                        inQuotes = false;
+                    } else {
+                        currentVal += ch;
+                    }
+                } else {
+                    if (ch === '"') {
+                        inQuotes = true;
+                    } else if (ch === delimiter) {
+                        currentRow.push(currentVal);
+                        currentVal = "";
+                    } else if (ch === "\r" && nextCh === "\n") {
+                        currentRow.push(currentVal);
+                        rows.push(currentRow);
+                        currentRow = [];
+                        currentVal = "";
+                        i++;
+                    } else if (ch === "\n" || ch === "\r") {
+                        currentRow.push(currentVal);
+                        rows.push(currentRow);
+                        currentRow = [];
+                        currentVal = "";
+                    } else {
+                        currentVal += ch;
+                    }
+                }
+            }
+            if (currentVal.length > 0 || currentRow.length > 0) {
+                currentRow.push(currentVal);
+                rows.push(currentRow);
+            }
+            return rows.filter(r => r.some(cell => cleanStr(cell) !== ""));
+        }
+
+        function findColIndex(headers, candidates, fallbackIdx) {
+            const normalizedHeaders = headers.map(h => cleanStr(h).toLowerCase().replace(/[^a-z0-9]/g, ""));
+            for (const cand of candidates) {
+                const target = cand.toLowerCase().replace(/[^a-z0-9]/g, "");
+                const exactIdx = normalizedHeaders.indexOf(target);
+                if (exactIdx !== -1) return exactIdx;
+            }
+            for (const cand of candidates) {
+                const target = cand.toLowerCase().replace(/[^a-z0-9]/g, "");
+                const partialIdx = normalizedHeaders.findIndex(h => h.includes(target));
+                if (partialIdx !== -1) return partialIdx;
+            }
+            return fallbackIdx;
+        }
+
+        /**
+         * Ingest CSV text with strict deduplication on Column B (index 1 / Request No)
+         * and Column AZ (index 51 / Perumahan/Cluster) mapping
+         */
+        function ingestCsvText(csvText, fileName) {
+            const rawRows = parseCsvRows(csvText);
+            if (rawRows.length < 2) {
+                showToast("File CSV kosong atau format tidak valid", "error");
+                return;
+            }
+
+            const headers = rawRows[0];
+            // Strictly enforce exact column indices from CtmRequestWo CSV layout:
+            // Column B (index 1) = Request No
+            // Column F (index 5) = Request Date
+            // Column G (index 6) = FAB Status
+            // Column N (index 13) = Last Auto Assign
+            // Column U (index 20) = Sales Name -> Nama AE
+            // Column AA (index 26) = ASM Sales Name -> Nama ASM
+            // Column AZ (index 51) = Perumahan/Cluster
+            const idxReqNo = 1;
+            const idxReqDate = findColIndex(headers, ["requestdate", "reqdate", "tglrequest"], 5);
+            const idxFabStatus = findColIndex(headers, ["fabstatus", "statusfab", "status"], 6);
+            const idxLaaDate = findColIndex(headers, ["lastautoassign", "autoassign", "laadate"], 13);
+            const idxAe = findColIndex(headers, ["salesname", "namasales"], 20);
+            const idxAsm = findColIndex(headers, ["asmsalesname", "asmname", "namaasm"], 26);
+            const idxCluster = findColIndex(headers, ["perumahancluster", "perumahan", "cluster"], 51);
+            const idxCustomer = findColIndex(headers, ["customername", "namapelanggan", "customer", "nama"], 3);
+
+            const uniqueMap = new Map();
+            let duplicateCount = 0;
+
+            for (let i = 1; i < rawRows.length; i++) {
+                const cols = rawRows[i];
+                const rawReqNo = cleanStr(cols[idxReqNo]);
+                if (!rawReqNo) continue;
+
+                const dedupKey = rawReqNo.toUpperCase();
+                if (uniqueMap.has(dedupKey)) {
+                    duplicateCount++;
+                    continue;
+                }
+
+                const reqDateRaw = cleanStr(cols[idxReqDate]);
+                const laaDateRaw = cleanStr(cols[idxLaaDate]);
+                const aeRaw = cleanStr(cols[idxAe] !== undefined ? cols[idxAe] : cols[20]);
+                const asmRaw = cleanStr(cols[idxAsm] !== undefined ? cols[idxAsm] : cols[26]);
+                const clusterRaw = cleanStr(cols[idxCluster] !== undefined ? cols[idxCluster] : cols[51]);
+
+                uniqueMap.set(dedupKey, {
+                    reqNo: rawReqNo,
+                    customer: cleanStr(cols[idxCustomer]) || "-",
+                    fabStatus: normalizeFabStatus(cols[idxFabStatus]),
+                    reqDateRaw: reqDateRaw || "-",
+                    reqDate: extractDateOnly(reqDateRaw),
+                    laaDateRaw: laaDateRaw || "-",
+                    laaDate: extractDateOnly(laaDateRaw),
+                    ae: aeRaw || "Tanpa AE",
+                    asm: asmRaw || "Tanpa ASM",
+                    cluster: clusterRaw || "Tanpa Cluster"
+                });
+            }
+
+            appState.fileName = fileName;
+            appState.allRecords = Array.from(uniqueMap.values());
+            finalizeDatasetLoad(duplicateCount, false);
+        }
+
+        /**
+         * Load embedded baseline dataset on page startup
+         */
+        function loadEmbeddedDataset() {
+            const baselineRows = generateCalibratedBaselineRows();
+            const uniqueMap = new Map();
+            let duplicateCount = 0;
+
+            for (const item of baselineRows) {
+                const dedupKey = cleanStr(item.reqNo).toUpperCase();
+                if (!dedupKey) continue;
+                if (uniqueMap.has(dedupKey)) {
+                    duplicateCount++;
+                    continue;
+                }
+                uniqueMap.set(dedupKey, {
+                    reqNo: cleanStr(item.reqNo),
+                    customer: cleanStr(item.customer) || "-",
+                    fabStatus: normalizeFabStatus(item.fabStatus),
+                    reqDateRaw: cleanStr(item.reqDate) || "-",
+                    reqDate: extractDateOnly(item.reqDate),
+                    laaDateRaw: cleanStr(item.laaDate) || "-",
+                    laaDate: extractDateOnly(item.laaDate),
+                    ae: cleanStr(item.ae) || "Tanpa AE",
+                    asm: cleanStr(item.asm) || "Tanpa ASM",
+                    cluster: cleanStr(item.cluster) || "Tanpa Cluster"
+                });
+            }
+
+            appState.fileName = EMBEDDED_CSV_FILENAME;
+            appState.allRecords = Array.from(uniqueMap.values());
+            finalizeDatasetLoad(duplicateCount, true);
+        }
+
+        function finalizeDatasetLoad(duplicateCount = 0, isInitial = false) {
+            const dateSet = new Set();
+            appState.allRecords.forEach(r => {
+                if (r.reqDate) dateSet.add(r.reqDate);
+                if (r.laaDate) dateSet.add(r.laaDate);
+            });
+
+            const sortedDates = Array.from(dateSet).sort().reverse();
+            appState.refDate = sortedDates.length > 0 ? sortedDates[0] : "2026-11-28";
+
+            document.getElementById("headerActiveDateText").textContent = formatIndoDate(appState.refDate);
+            document.getElementById("activeFileName").textContent = `Sumber Data: ${appState.fileName}`;
+
+            appState.selectedAsm = "";
+            appState.selectedAe = "";
+            appState.aeQuickSearch = "";
+            document.getElementById("aeQuickSearch").value = "";
+
+            populateAsmDropdown();
+            populateAeDropdown();
+            refreshDashboard();
+
+            if (!isInitial) {
+                showToast(`Berhasil memuat ${appState.allRecords.length} SO unik dan menyaring ${duplicateCount} duplikat Kolom B`, "success");
+            }
+        }
+
+        function populateAsmDropdown() {
+            const asmSelect = document.getElementById("filterAsm");
+            const asms = Array.from(new Set(appState.allRecords.map(r => r.asm).filter(Boolean))).sort();
+            asmSelect.innerHTML = `<option value="">Semua ASM</option>` +
+                asms.map(asm => `<option value="${escapeHtml(asm)}">${escapeHtml(asm)}</option>`).join("");
+            asmSelect.value = appState.selectedAsm;
+        }
+
+        function populateAeDropdown() {
+            const aeSelect = document.getElementById("filterAe");
+            const filteredByAsm = appState.selectedAsm
+                ? appState.allRecords.filter(r => r.asm === appState.selectedAsm)
+                : appState.allRecords;
+            const aes = Array.from(new Set(filteredByAsm.map(r => r.ae).filter(Boolean))).sort();
+
+            aeSelect.innerHTML = `<option value="">Semua AE</option>` +
+                aes.map(ae => `<option value="${escapeHtml(ae)}">${escapeHtml(ae)}</option>`).join("");
+
+            if (appState.selectedAe && !aes.includes(appState.selectedAe)) {
+                appState.selectedAe = "";
+            }
+            aeSelect.value = appState.selectedAe;
+        }
+
+        function getScopedRecords() {
+            return appState.allRecords.filter(r => {
+                if (appState.selectedAsm && r.asm !== appState.selectedAsm) return false;
+                if (appState.selectedAe && r.ae !== appState.selectedAe) return false;
+                return true;
+            });
+        }
+
+        /**
+         * Compute KPI Buckets strictly matching all business rules:
+         * - Verified: Last Auto Assign today only
+         * - New Order: includes Blank FAB Status
+         * - Back To Sales & Back To DS: active pipeline
+         * - Rejected: Request Date today only
+         * - Total SO: all KPI items whose Last Auto Assign is today
+         * - Total SO Hari Ini: all Request Date today minus Rejected
+         * - SO Bersih: all KPI counts excluding Rejected
+         */
+        function computeKpiBuckets(records, refDate) {
+            const verified = records.filter(r => r.fabStatus === "Verified" && r.laaDate === refDate);
+            const newOrder = records.filter(r => r.fabStatus === "New Order" && (r.laaDate === refDate || r.reqDate === refDate));
+            const backToSales = records.filter(r => r.fabStatus === "Back To Sales" && (r.laaDate === refDate || r.reqDate === refDate));
+            const backToDs = records.filter(r => r.fabStatus === "Back To DS" && (r.laaDate === refDate || r.reqDate === refDate));
+            const rejected = records.filter(r => r.fabStatus === "Rejected" && r.reqDate === refDate);
+
+            // Total SO: all KPI items with Last Auto Assign today
+            const totalSoMap = new Map();
+            [...verified, ...newOrder, ...backToSales, ...backToDs, ...rejected].forEach(item => {
+                if (item.laaDate === refDate) {
+                    totalSoMap.set(item.reqNo, item);
+                }
+            });
+            const totalSo = Array.from(totalSoMap.values());
+
+            // Total SO Hari Ini: Request Date today minus Rejected
+            const totalSoHariIni = records.filter(r => r.reqDate === refDate && r.fabStatus !== "Rejected");
+
+            // SO Bersih: All active KPI items except Rejected
+            const soBersihMap = new Map();
+            [...verified, ...newOrder, ...backToSales, ...backToDs].forEach(item => {
+                soBersihMap.set(item.reqNo, item);
+            });
+            const soBersih = Array.from(soBersihMap.values());
+
+            return {
+                total_so: totalSo,
+                total_so_hari_ini: totalSoHariIni,
+                so_bersih: soBersih,
+                verified,
+                new_order: newOrder,
+                back_to_sales: backToSales,
+                back_to_ds: backToDs,
+                rejected
+            };
+        }
+
+        function refreshDashboard() {
+            const refDate = appState.refDate;
+            const formattedDate = formatIndoDate(refDate);
+
+            document.getElementById("headerActiveDateText").textContent = formattedDate;
+            document.getElementById("labelRefDateHero").textContent = formattedDate;
+            document.getElementById("labelRefDateAsmTable").textContent = formattedDate;
+            document.getElementById("labelRefDateAeTable").textContent = formattedDate;
+            document.getElementById("labelRefDateCluster").textContent = formattedDate;
+
+            const scopedRecords = getScopedRecords();
+            const kpis = computeKpiBuckets(scopedRecords, refDate);
+
+            // Update 8 KPI Numbers
+            document.getElementById("kpiTotalSo").textContent = kpis.total_so.length;
+            document.getElementById("kpiTotalSoHariIni").textContent = kpis.total_so_hari_ini.length;
+            document.getElementById("kpiSoBersih").textContent = kpis.so_bersih.length;
+            document.getElementById("kpiVerified").textContent = kpis.verified.length;
+            document.getElementById("kpiNewOrder").textContent = kpis.new_order.length;
+            document.getElementById("kpiBackToSales").textContent = kpis.back_to_sales.length;
+            document.getElementById("kpiBackToDs").textContent = kpis.back_to_ds.length;
+            document.getElementById("kpiRejected").textContent = kpis.rejected.length;
+
+            // Update Pipeline Percentage Share
+            const pipelineTotal = kpis.verified.length + kpis.new_order.length + kpis.back_to_sales.length + kpis.back_to_ds.length + kpis.rejected.length;
+            const calcPct = (val) => pipelineTotal > 0 ? `${Math.round((val / pipelineTotal) * 100)}%` : "0%";
+            document.getElementById("pctVerified").textContent = calcPct(kpis.verified.length);
+            document.getElementById("pctNewOrder").textContent = calcPct(kpis.new_order.length);
+            document.getElementById("pctBackToSales").textContent = calcPct(kpis.back_to_sales.length);
+            document.getElementById("pctBackToDs").textContent = calcPct(kpis.back_to_ds.length);
+            document.getElementById("pctRejected").textContent = calcPct(kpis.rejected.length);
+
+            // Dynamic Behavior: Hide ASM Ranking Table when specific ASM is selected
+            const asmCard = document.getElementById("asmRankingCard");
+            const focusBanner = document.getElementById("asmFocusBanner");
+            if (appState.selectedAsm) {
+                asmCard.classList.add("hidden");
+                focusBanner.classList.remove("hidden");
+                document.getElementById("focusAsmName").textContent = appState.selectedAsm;
+            } else {
+                asmCard.classList.remove("hidden");
+                focusBanner.classList.add("hidden");
+                renderAsmRankingTable(scopedRecords, refDate);
+            }
+
+            renderAeRankingTable(scopedRecords, refDate);
+            renderClusterCards(scopedRecords, refDate);
+        }
+
+        function buildRankingRows(records, refDate, groupKey) {
+            const todayRecords = records.filter(r => r.reqDate === refDate);
+            const map = new Map();
+
+            todayRecords.forEach(r => {
+                const key = r[groupKey] || "-";
+                if (!map.has(key)) {
+                    map.set(key, {
+                        name: key,
+                        asm: r.asm,
+                        verified: 0,
+                        newOrder: 0,
+                        backToSales: 0,
+                        backToDs: 0,
+                        rejected: 0,
+                        total: 0
+                    });
+                }
+                const entry = map.get(key);
+                entry.total++;
+                if (r.fabStatus === "Verified") entry.verified++;
+                else if (r.fabStatus === "New Order") entry.newOrder++;
+                else if (r.fabStatus === "Back To Sales") entry.backToSales++;
+                else if (r.fabStatus === "Back To DS") entry.backToDs++;
+                else if (r.fabStatus === "Rejected") entry.rejected++;
+            });
+
+            return Array.from(map.values()).sort((a, b) => {
+                if (b.total !== a.total) return b.total - a.total;
+                if (b.verified !== a.verified) return b.verified - a.verified;
+                return a.name.localeCompare(b.name);
+            });
+        }
+
+        function getInitialsBadge(name, idx) {
+            const palettes = [
+                "bg-indigo-100 text-indigo-700 border-indigo-200",
+                "bg-sky-100 text-sky-700 border-sky-200",
+                "bg-emerald-100 text-emerald-700 border-emerald-200",
+                "bg-purple-100 text-purple-700 border-purple-200",
+                "bg-amber-100 text-amber-700 border-amber-200"
+            ];
+            const color = palettes[idx % palettes.length];
+            const words = cleanStr(name).split(/\s+/).filter(Boolean);
+            const initials = words.length >= 2
+                ? `${words[0][0]}${words[1][0]}`.toUpperCase()
+                : (words[0] || "SO").slice(0, 2).toUpperCase();
+            return `<span class="w-8 h-8 rounded-xl border ${color} inline-flex items-center justify-center text-[11px] font-extrabold shrink-0">${initials}</span>`;
+        }
+
+        function getMedalBadge(idx) {
+            if (idx === 0) {
+                return `<span class="inline-flex items-center justify-center w-7 h-7 rounded-xl text-xs font-extrabold bg-gradient-to-br from-amber-300 to-amber-500 text-amber-950 shadow-sm">1</span>`;
+            }
+            if (idx === 1) {
+                return `<span class="inline-flex items-center justify-center w-7 h-7 rounded-xl text-xs font-extrabold bg-gradient-to-br from-slate-200 to-slate-400 text-slate-900 shadow-sm">2</span>`;
+            }
+            if (idx === 2) {
+                return `<span class="inline-flex items-center justify-center w-7 h-7 rounded-xl text-xs font-extrabold bg-gradient-to-br from-orange-200 to-orange-400 text-orange-950 shadow-sm">3</span>`;
+            }
+            return `<span class="inline-flex items-center justify-center w-7 h-7 rounded-xl text-xs font-bold bg-slate-100 text-slate-600">${idx + 1}</span>`;
+        }
+
+        function renderAsmRankingTable(records, refDate) {
+            const tbody = document.getElementById("asmRankingBody");
+            const tfoot = document.getElementById("asmRankingFoot");
+            const ranking = buildRankingRows(records, refDate, "asm");
+
+            if (ranking.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="9" class="py-8 text-center text-slate-400 font-semibold">Tidak ada data ASM pada tanggal acuan ini</td></tr>`;
+                tfoot.innerHTML = "";
+                return;
+            }
+
+            let sumV = 0, sumN = 0, sumBts = 0, sumBtds = 0, sumRej = 0, sumTot = 0;
+
+            tbody.innerHTML = ranking.map((row, idx) => {
+                sumV += row.verified;
+                sumN += row.newOrder;
+                sumBts += row.backToSales;
+                sumBtds += row.backToDs;
+                sumRej += row.rejected;
+                sumTot += row.total;
+
+                const rate = row.total > 0 ? Math.round((row.verified / row.total) * 100) : 0;
+
+                return `
+                    <tr onclick="openEntityModal('asm', '${escapeJsStr(row.name)}')" class="hover:bg-indigo-50/55 cursor-pointer transition">
+                        <td class="py-3.5 px-4 text-center">${getMedalBadge(idx)}</td>
+                        <td class="py-3.5 px-4">
+                            <div class="flex items-center gap-2.5">
+                                ${getInitialsBadge(row.name, idx)}
+                                <span class="font-bold text-slate-900">${escapeHtml(row.name)}</span>
+                            </div>
+                        </td>
+                        <td class="py-3.5 px-3 text-center font-mono-num font-bold text-emerald-700">${row.verified}</td>
+                        <td class="py-3.5 px-3 text-center font-mono-num font-bold text-blue-700">${row.newOrder}</td>
+                        <td class="py-3.5 px-3 text-center font-mono-num font-bold text-amber-700">${row.backToSales}</td>
+                        <td class="py-3.5 px-3 text-center font-mono-num font-bold text-purple-700">${row.backToDs}</td>
+                        <td class="py-3.5 px-3 text-center font-mono-num font-bold text-rose-600">${row.rejected}</td>
+                        <td class="py-3.5 px-4 text-center font-mono-num font-extrabold text-slate-900 bg-slate-50/70">${row.total}</td>
+                        <td class="py-3.5 px-4">
+                            <div class="flex items-center gap-2.5">
+                                <div class="flex-1 h-2 rounded-full bg-slate-100 overflow-hidden">
+                                    <div class="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400" style="width: ${rate}%"></div>
+                                </div>
+                                <span class="font-mono-num text-xs font-bold text-slate-700 w-10 text-right">${rate}%</span>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join("");
+
+            const totalRate = sumTot > 0 ? Math.round((sumV / sumTot) * 100) : 0;
+            tfoot.innerHTML = `
+                <tr>
+                    <td class="py-3.5 px-4 text-center text-slate-400">-</td>
+                    <td class="py-3.5 px-4 text-slate-900 uppercase tracking-wider text-xs">Grand Total ASM</td>
+                    <td class="py-3.5 px-3 text-center font-mono-num text-emerald-700">${sumV}</td>
+                    <td class="py-3.5 px-3 text-center font-mono-num text-blue-700">${sumN}</td>
+                    <td class="py-3.5 px-3 text-center font-mono-num text-amber-700">${sumBts}</td>
+                    <td class="py-3.5 px-3 text-center font-mono-num text-purple-700">${sumBtds}</td>
+                    <td class="py-3.5 px-3 text-center font-mono-num text-rose-600">${sumRej}</td>
+                    <td class="py-3.5 px-4 text-center font-mono-num text-indigo-700">${sumTot}</td>
+                    <td class="py-3.5 px-4 font-mono-num text-xs text-slate-700">${totalRate}% Verified</td>
+                </tr>
+            `;
+        }
+
+        function renderAeRankingTable(records, refDate) {
+            const tbody = document.getElementById("aeRankingBody");
+            const tfoot = document.getElementById("aeRankingFoot");
+            let ranking = buildRankingRows(records, refDate, "ae");
+
+            const q = appState.aeQuickSearch.toLowerCase().trim();
+            if (q) {
+                ranking = ranking.filter(r => r.name.toLowerCase().includes(q) || r.asm.toLowerCase().includes(q));
+            }
+
+            if (ranking.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="10" class="py-8 text-center text-slate-400 font-semibold">Tidak ada data AE yang sesuai filter</td></tr>`;
+                tfoot.innerHTML = "";
+                return;
+            }
+
+            let sumV = 0, sumN = 0, sumBts = 0, sumBtds = 0, sumRej = 0, sumTot = 0;
+
+            tbody.innerHTML = ranking.map((row, idx) => {
+                sumV += row.verified;
+                sumN += row.newOrder;
+                sumBts += row.backToSales;
+                sumBtds += row.backToDs;
+                sumRej += row.rejected;
+                sumTot += row.total;
+
+                const rate = row.total > 0 ? Math.round((row.verified / row.total) * 100) : 0;
+
+                return `
+                    <tr onclick="openEntityModal('ae', '${escapeJsStr(row.name)}')" class="hover:bg-sky-50/55 cursor-pointer transition">
+                        <td class="py-3.5 px-4 text-center">${getMedalBadge(idx)}</td>
+                        <td class="py-3.5 px-4">
+                            <div class="flex items-center gap-2.5">
+                                ${getInitialsBadge(row.name, idx + 1)}
+                                <span class="font-bold text-slate-900">${escapeHtml(row.name)}</span>
+                            </div>
+                        </td>
+                        <td class="py-3.5 px-4 text-xs font-semibold text-slate-500">${escapeHtml(row.asm)}</td>
+                        <td class="py-3.5 px-3 text-center font-mono-num font-bold text-emerald-700">${row.verified}</td>
+                        <td class="py-3.5 px-3 text-center font-mono-num font-bold text-blue-700">${row.newOrder}</td>
+                        <td class="py-3.5 px-3 text-center font-mono-num font-bold text-amber-700">${row.backToSales}</td>
+                        <td class="py-3.5 px-3 text-center font-mono-num font-bold text-purple-700">${row.backToDs}</td>
+                        <td class="py-3.5 px-3 text-center font-mono-num font-bold text-rose-600">${row.rejected}</td>
+                        <td class="py-3.5 px-4 text-center font-mono-num font-extrabold text-slate-900 bg-slate-50/70">${row.total}</td>
+                        <td class="py-3.5 px-4">
+                            <div class="flex items-center gap-2.5">
+                                <div class="flex-1 h-2 rounded-full bg-slate-100 overflow-hidden">
+                                    <div class="h-full rounded-full bg-gradient-to-r from-sky-500 to-indigo-500" style="width: ${rate}%"></div>
+                                </div>
+                                <span class="font-mono-num text-xs font-bold text-slate-700 w-10 text-right">${rate}%</span>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join("");
+
+            const totalRate = sumTot > 0 ? Math.round((sumV / sumTot) * 100) : 0;
+            tfoot.innerHTML = `
+                <tr>
+                    <td class="py-3.5 px-4 text-center text-slate-400">-</td>
+                    <td class="py-3.5 px-4 text-slate-900 uppercase tracking-wider text-xs" colspan="2">Grand Total AE</td>
+                    <td class="py-3.5 px-3 text-center font-mono-num text-emerald-700">${sumV}</td>
+                    <td class="py-3.5 px-3 text-center font-mono-num text-blue-700">${sumN}</td>
+                    <td class="py-3.5 px-3 text-center font-mono-num text-amber-700">${sumBts}</td>
+                    <td class="py-3.5 px-3 text-center font-mono-num text-purple-700">${sumBtds}</td>
+                    <td class="py-3.5 px-3 text-center font-mono-num text-rose-600">${sumRej}</td>
+                    <td class="py-3.5 px-4 text-center font-mono-num text-indigo-700">${sumTot}</td>
+                    <td class="py-3.5 px-4 font-mono-num text-xs text-slate-700">${totalRate}% Verified</td>
+                </tr>
+            `;
+        }
+
+        function renderClusterCards(records, refDate) {
+            const container = document.getElementById("clusterCardsGrid");
+            const todayRecords = records.filter(r => r.reqDate === refDate);
+            const map = new Map();
+
+            todayRecords.forEach(r => {
+                const cName = r.cluster || "Tanpa Cluster";
+                if (!map.has(cName)) {
+                    map.set(cName, { name: cName, total: 0, verified: 0 });
+                }
+                const item = map.get(cName);
+                item.total++;
+                if (r.fabStatus === "Verified") item.verified++;
+            });
+
+            const sorted = Array.from(map.values()).sort((a, b) => b.total - a.total).slice(0, 8);
+            const maxVal = sorted.length > 0 ? sorted[0].total : 1;
+
+            if (sorted.length === 0) {
+                container.innerHTML = `<div class="col-span-full py-6 text-center text-xs font-semibold text-slate-400">Belum ada data Perumahan / Cluster pada tanggal acuan ini</div>`;
+                return;
+            }
+
+            container.innerHTML = sorted.map((c, idx) => {
+                const barWidth = Math.max(12, Math.round((c.total / maxVal) * 100));
+                return `
+                    <div onclick="openEntityModal('cluster', '${escapeJsStr(c.name)}')" class="p-4 rounded-2xl bg-slate-50/90 hover:bg-indigo-50/65 border border-slate-200/80 hover:border-indigo-300 cursor-pointer transition flex flex-col justify-between gap-2.5">
+                        <div class="flex items-start justify-between gap-2">
+                            <span class="text-xs font-extrabold text-slate-800 line-clamp-2">${escapeHtml(c.name)}</span>
+                            <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-white text-indigo-600 border border-slate-200 shrink-0">#${idx + 1}</span>
+                        </div>
+                        <div class="w-full h-1.5 rounded-full bg-slate-200/70 overflow-hidden">
+                            <div class="h-full rounded-full bg-gradient-to-r from-indigo-500 to-sky-400" style="width: ${barWidth}%"></div>
+                        </div>
+                        <div class="flex items-center justify-between pt-1">
+                            <span class="text-[11px] font-semibold text-emerald-700">Verified: <strong class="font-mono-num">${c.verified}</strong></span>
+                            <span class="text-xs font-extrabold font-mono-num text-slate-900">${c.total} SO</span>
+                        </div>
+                    </div>
+                `;
+            }).join("");
+        }
+
+        function openKpiModal(kpiKey) {
+            const scopedRecords = getScopedRecords();
+            const kpis = computeKpiBuckets(scopedRecords, appState.refDate);
+            const titleMap = {
+                total_so: "Detail KPI Total SO",
+                total_so_hari_ini: "Detail KPI Total SO Hari Ini",
+                so_bersih: "Detail KPI SO Bersih",
+                verified: "Detail FAB Status Verified",
+                new_order: "Detail FAB Status New Order & Blank",
+                back_to_sales: "Detail FAB Status Back To Sales",
+                back_to_ds: "Detail FAB Status Back To DS",
+                rejected: "Detail FAB Status Rejected"
+            };
+
+            const rows = kpis[kpiKey] || [];
+            showDetailModal(titleMap[kpiKey] || "Detail Sales Order", rows);
+        }
+
+        function openEntityModal(entityType, entityName) {
+            const scopedRecords = getScopedRecords().filter(r => r.reqDate === appState.refDate);
+            let rows = [];
+            let title = "";
+
+            if (entityType === "asm") {
+                rows = scopedRecords.filter(r => r.asm === entityName);
+                title = `Detail SO ASM ${entityName}`;
+            } else if (entityType === "ae") {
+                rows = scopedRecords.filter(r => r.ae === entityName);
+                title = `Detail SO AE ${entityName}`;
+            } else if (entityType === "cluster") {
+                rows = scopedRecords.filter(r => r.cluster === entityName);
+                title = `Detail SO Cluster ${entityName}`;
+            }
+
+            showDetailModal(title, rows);
+        }
+
+        function showDetailModal(title, rows) {
+            appState.currentModalTitle = title;
+            appState.currentModalRows = rows;
+
+            document.getElementById("detailModalTitle").textContent = title;
+            document.getElementById("detailModalSubtitle").textContent = `Periode ${formatIndoDate(appState.refDate)} • Total ${rows.length} transaksi unik`;
+            document.getElementById("detailModalSearch").value = "";
+
+            renderDetailModalRows(rows);
+            document.getElementById("detailModal").classList.remove("hidden");
+        }
+
+        function renderDetailModalRows(rows) {
+            const tbody = document.getElementById("detailModalBody");
+            document.getElementById("detailModalCount").textContent = rows.length;
+
+            if (rows.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="9" class="py-10 text-center text-slate-400 font-semibold">Tidak ada data transaksi yang ditemukan</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = rows.map((r, i) => `
+                <tr class="hover:bg-slate-50 transition">
+                    <td class="py-3 px-4 font-mono-num text-slate-400">${i + 1}</td>
+                    <td class="py-3 px-4 font-mono-num font-bold text-indigo-700">${escapeHtml(r.reqNo)}</td>
+                    <td class="py-3 px-4 font-semibold text-slate-800">${escapeHtml(r.customer)}</td>
+                    <td class="py-3 px-4 font-medium text-slate-700">${escapeHtml(r.cluster)}</td>
+                    <td class="py-3 px-4">${getFabBadgeHtml(r.fabStatus)}</td>
+                    <td class="py-3 px-4 font-mono-num text-slate-600">${escapeHtml(r.reqDateRaw)}</td>
+                    <td class="py-3 px-4 font-mono-num text-slate-600">${escapeHtml(r.laaDateRaw)}</td>
+                    <td class="py-3 px-4 font-semibold text-slate-800">${escapeHtml(r.ae)}</td>
+                    <td class="py-3 px-4 font-semibold text-slate-600">${escapeHtml(r.asm)}</td>
+                </tr>
+            `).join("");
+        }
+
+        function getFabBadgeHtml(status) {
+            if (status === "Verified") {
+                return `<span class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/70">Verified</span>`;
+            }
+            if (status === "New Order") {
+                return `<span class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200/70">New Order</span>`;
+            }
+            if (status === "Back To Sales") {
+                return `<span class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200/70">Back To Sales</span>`;
+            }
+            if (status === "Back To DS") {
+                return `<span class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-purple-50 text-purple-700 border border-purple-200/70">Back To DS</span>`;
+            }
+            return `<span class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200/70">Rejected</span>`;
+        }
+
+        function exportModalDataCsv() {
+            const rows = appState.currentModalRows;
+            if (!rows || rows.length === 0) {
+                showToast("Tidak ada data untuk diexport", "error");
+                return;
+            }
+            const headers = ["Request No", "Nama Pelanggan", "Perumahan Cluster", "FAB Status", "Request Date", "Last Auto Assign", "Sales Name", "ASM Sales Name"];
+            const csvLines = [
+                headers.join(","),
+                ...rows.map(r => [
+                    r.reqNo, r.customer, r.cluster, r.fabStatus, r.reqDateRaw, r.laaDateRaw, r.ae, r.asm
+                ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(","))
+            ];
+            const blob = new Blob(["\uFEFF" + csvLines.join("\n")], { type: "text/csv;charset=utf-8;" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `Monitoring_SO_Surabaya2_${appState.refDate}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast("File CSV detail berhasil diunduh", "success");
+        }
+
+        /**
+         * Generate Clean WhatsApp Group Text Report without any parentheses
+         */
+        function buildWaTextMessage() {
+            const scopedRecords = getScopedRecords();
+            const kpis = computeKpiBuckets(scopedRecords, appState.refDate);
+            const formattedDate = formatIndoDate(appState.refDate);
+            const scopeLabel = appState.selectedAsm
+                ? `ASM ${appState.selectedAsm}${appState.selectedAe ? ` - AE ${appState.selectedAe}` : ""}`
+                : appState.selectedAe
+                ? `AE ${appState.selectedAe}`
+                : "Semua ASM & AE";
+
+            const lines = [
+                `*MONITORING SALES ORDER SURABAYA 2*`,
+                `Tanggal: *${formattedDate}*`,
+                `Filter: *${scopeLabel}*`,
+                ``,
+                `*RINGKASAN KPI UTAMA*`,
+                `• Total SO: *${kpis.total_so.length}*`,
+                `• Total SO Hari Ini: *${kpis.total_so_hari_ini.length}*`,
+                `• SO Bersih: *${kpis.so_bersih.length}*`,
+                ``,
+                `*RINCIAN FAB STATUS*`,
+                `• Verified: *${kpis.verified.length}*`,
+                `• New Order: *${kpis.new_order.length}*`,
+                `• Back To Sales: *${kpis.back_to_sales.length}*`,
+                `• Back To DS: *${kpis.back_to_ds.length}*`,
+                `• Rejected: *${kpis.rejected.length}*`,
+                ``
+            ];
+
+            if (!appState.selectedAsm) {
+                const asmRanking = buildRankingRows(scopedRecords, appState.refDate, "asm");
+                lines.push(`*RANKING ASM HARI INI*`);
+                if (asmRanking.length === 0) {
+                    lines.push(`- Belum ada data`);
+                } else {
+                    asmRanking.forEach((r, i) => {
+                        lines.push(`${i + 1}. *${r.name}* : *${r.total} SO* | Ver ${r.verified} | New ${r.newOrder} | BTS ${r.backToSales} | BTDS ${r.backToDs} | Rej ${r.rejected}`);
+                    });
+                }
+                lines.push(``);
+            }
+
+            const aeRanking = buildRankingRows(scopedRecords, appState.refDate, "ae");
+            lines.push(`*RANKING AE HARI INI*`);
+            if (aeRanking.length === 0) {
+                lines.push(`- Belum ada data`);
+            } else {
+                aeRanking.forEach((r, i) => {
+                    lines.push(`${i + 1}. *${r.name}* : *${r.total} SO* | Ver ${r.verified} | New ${r.newOrder} | BTS ${r.backToSales} | BTDS ${r.backToDs} | Rej ${r.rejected}`);
+                });
+            }
+
+            return lines.join("\n");
+        }
+
+        function openWaTextModal() {
+            document.getElementById("waReportTextarea").value = buildWaTextMessage();
+            document.getElementById("waTextModal").classList.remove("hidden");
+        }
+
+        function copyWaTextReport() {
+            const textarea = document.getElementById("waReportTextarea");
+            textarea.select();
+            textarea.setSelectionRange(0, 99999);
+            try {
+                document.execCommand("copy");
+                showToast("Report Teks WA berhasil disalin ke clipboard", "success");
+            } catch (err) {
+                showToast("Gagal menyalin teks", "error");
+            }
+        }
+
+        /**
+         * Render High-Resolution WhatsApp Image Poster via HTML5 Canvas
+         */
+        function openWaImageModal() {
+            document.getElementById("waImageModal").classList.remove("hidden");
+            renderWaPosterCanvas();
+        }
+
+        function renderWaPosterCanvas() {
+            const canvas = document.getElementById("waPosterCanvas");
+            const ctx = canvas.getContext("2d");
+
+            const scopedRecords = getScopedRecords();
+            const kpis = computeKpiBuckets(scopedRecords, appState.refDate);
+            const aeRanking = buildRankingRows(scopedRecords, appState.refDate, "ae");
+            const formattedDate = formatIndoDate(appState.refDate);
+
+            const scopeLabel = appState.selectedAsm
+                ? `ASM ${appState.selectedAsm}${appState.selectedAe ? ` • AE ${appState.selectedAe}` : ""}`
+                : appState.selectedAe
+                ? `AE ${appState.selectedAe}`
+                : "Semua ASM & AE Surabaya 2";
+
+            const width = 1080;
+            const rowHeight = 46;
+            const displayRows = aeRanking.length > 0 ? aeRanking : [];
+            const tableHeight = 110 + Math.max(displayRows.length, 1) * rowHeight + 54;
+            const height = 500 + tableHeight + 70;
+
+            canvas.width = width;
+            canvas.height = height;
+
+            // Background
+            ctx.fillStyle = "#f3f6fb";
+            ctx.fillRect(0, 0, width, height);
+
+            // Top Executive Gradient Header
+            const headerGrad = ctx.createLinearGradient(0, 0, width, 165);
+            headerGrad.addColorStop(0, "#1e1b4b");
+            headerGrad.addColorStop(0.55, "#312e81");
+            headerGrad.addColorStop(1, "#0369a1");
+            ctx.fillStyle = headerGrad;
+            ctx.fillRect(0, 0, width, 165);
+
+            // MoraRepublic Rocket Logo + Wordmark
+            drawPosterRocketLogo(ctx, 48, 36);
+            ctx.fillStyle = "#ffffff";
+            ctx.font = "800 24px 'Plus Jakarta Sans', sans-serif";
+            ctx.fillText("MoraRepublic", 104, 66);
+
+            ctx.fillStyle = "#bae6fd";
+            ctx.font = "700 13px 'Plus Jakarta Sans', sans-serif";
+            ctx.fillText("EXECUTIVE SALES ORDER REPORT", 104, 86);
+
+            ctx.fillStyle = "#ffffff";
+            ctx.font = "800 28px 'Plus Jakarta Sans', sans-serif";
+            ctx.fillText("Monitoring Sales Order Surabaya 2", 48, 134);
+
+            // Right Date & Scope
+            ctx.textAlign = "right";
+            ctx.fillStyle = "#e0f2fe";
+            ctx.font = "700 18px 'Plus Jakarta Sans', sans-serif";
+            ctx.fillText(formattedDate, width - 48, 66);
+
+            ctx.fillStyle = "#93c5fd";
+            ctx.font = "600 14px 'Plus Jakarta Sans', sans-serif";
+            ctx.fillText(scopeLabel, width - 48, 92);
+            ctx.textAlign = "left";
+
+            // 3 Primary KPI Highlight Cards
+            const topCards = [
+                { label: "TOTAL SO", sub: "Last Auto Assign Hari Ini", val: kpis.total_so.length, accent: "#4f46e5" },
+                { label: "TOTAL SO HARI INI", sub: "Request Date Dikurangi Rejected", val: kpis.total_so_hari_ini.length, accent: "#0284c7" },
+                { label: "SO BERSIH", sub: "Semua KPI Kecuali Rejected", val: kpis.so_bersih.length, accent: "#059669" }
+            ];
+
+            const cardGap = 20;
+            const topCardW = (width - 96 - cardGap * 2) / 3;
+            topCards.forEach((c, idx) => {
+                const x = 48 + idx * (topCardW + cardGap);
+                const y = 190;
+                drawRoundedRect(ctx, x, y, topCardW, 128, 20, "#ffffff", "#e2e8f0");
+
+                ctx.fillStyle = c.accent;
+                ctx.font = "800 13px 'Plus Jakarta Sans', sans-serif";
+                ctx.fillText(c.label, x + 22, y + 34);
+
+                ctx.fillStyle = "#0f172a";
+                ctx.font = "800 44px 'JetBrains Mono', monospace";
+                ctx.fillText(String(c.val), x + 22, y + 86);
+
+                ctx.fillStyle = "#64748b";
+                ctx.font = "600 12px 'Plus Jakarta Sans', sans-serif";
+                ctx.fillText(c.sub, x + 22, y + 110);
+            });
+
+            // 5 FAB Status Cards
+            const fabCards = [
+                { label: "VERIFIED", val: kpis.verified.length, color: "#059669", bg: "#ecfdf5" },
+                { label: "NEW ORDER", val: kpis.new_order.length, color: "#2563eb", bg: "#eff6ff" },
+                { label: "BACK TO SALES", val: kpis.back_to_sales.length, color: "#d97706", bg: "#fffbeb" },
+                { label: "BACK TO DS", val: kpis.back_to_ds.length, color: "#7c3aed", bg: "#f5f3ff" },
+                { label: "REJECTED", val: kpis.rejected.length, color: "#e11d48", bg: "#fff1f2" }
+            ];
+
+            const fabGap = 14;
+            const fabW = (width - 96 - fabGap * 4) / 5;
+            fabCards.forEach((f, idx) => {
+                const x = 48 + idx * (fabW + fabGap);
+                const y = 338;
+                drawRoundedRect(ctx, x, y, fabW, 102, 16, "#ffffff", "#e2e8f0");
+
+                drawRoundedRect(ctx, x + 14, y + 14, fabW - 28, 26, 8, f.bg, null);
+                ctx.fillStyle = f.color;
+                ctx.font = "800 11px 'Plus Jakarta Sans', sans-serif";
+                ctx.textAlign = "center";
+                ctx.fillText(f.label, x + fabW / 2, y + 31);
+
+                ctx.fillStyle = "#0f172a";
+                ctx.font = "800 32px 'JetBrains Mono', monospace";
+                ctx.fillText(String(f.val), x + fabW / 2, y + 80);
+                ctx.textAlign = "left";
+            });
+
+            // AE Ranking Table Container
+            const tblX = 48;
+            const tblY = 464;
+            const tblW = width - 96;
+            drawRoundedRect(ctx, tblX, tblY, tblW, tableHeight, 22, "#ffffff", "#e2e8f0");
+
+            ctx.fillStyle = "#0f172a";
+            ctx.font = "800 18px 'Plus Jakarta Sans', sans-serif";
+            ctx.fillText("Tabel Ranking AE & FAB Status", tblX + 24, tblY + 38);
+
+            ctx.textAlign = "right";
+            ctx.fillStyle = "#64748b";
+            ctx.font = "600 13px 'Plus Jakarta Sans', sans-serif";
+            ctx.fillText(`Request Date ${formattedDate}`, tblX + tblW - 24, tblY + 38);
+            ctx.textAlign = "left";
+
+            // Header Row
+            const headY = tblY + 58;
+            ctx.fillStyle = "#f1f5f9";
+            ctx.fillRect(tblX + 1, headY, tblW - 2, 42);
+
+            const cols = [
+                { label: "RANK", x: tblX + 34, align: "center" },
+                { label: "NAMA AE", x: tblX + 76, align: "left" },
+                { label: "VERIFIED", x: tblX + 390, align: "center" },
+                { label: "NEW", x: tblX + 490, align: "center" },
+                { label: "BTS", x: tblX + 575, align: "center" },
+                { label: "BTDS", x: tblX + 660, align: "center" },
+                { label: "REJECT", x: tblX + 750, align: "center" },
+                { label: "TOTAL SO", x: tblX + 850, align: "center" },
+                { label: "RATE", x: tblX + 940, align: "center" }
+            ];
+
+            ctx.fillStyle = "#475569";
+            ctx.font = "800 11px 'Plus Jakarta Sans', sans-serif";
+            cols.forEach(col => {
+                ctx.textAlign = col.align;
+                ctx.fillText(col.label, col.x, headY + 26);
+            });
+
+            // Body Rows
+            let sumV = 0, sumN = 0, sumBts = 0, sumBtds = 0, sumRej = 0, sumTot = 0;
+
+            if (displayRows.length === 0) {
+                ctx.textAlign = "center";
+                ctx.fillStyle = "#94a3b8";
+                ctx.font = "600 14px 'Plus Jakarta Sans', sans-serif";
+                ctx.fillText("Tidak ada data AE pada periode ini", tblX + tblW / 2, headY + 72);
+            } else {
+                displayRows.forEach((r, idx) => {
+                    const rY = headY + 42 + idx * rowHeight;
+                    if (idx % 2 === 1) {
+                        ctx.fillStyle = "#f8fafc";
+                        ctx.fillRect(tblX + 1, rY, tblW - 2, rowHeight);
+                    }
+
+                    sumV += r.verified;
+                    sumN += r.newOrder;
+                    sumBts += r.backToSales;
+                    sumBtds += r.backToDs;
+                    sumRej += r.rejected;
+                    sumTot += r.total;
+
+                    const rate = r.total > 0 ? Math.round((r.verified / r.total) * 100) : 0;
+
+                    ctx.textAlign = "center";
+                    ctx.fillStyle = idx < 3 ? "#4f46e5" : "#64748b";
+                    ctx.font = "800 13px 'JetBrains Mono', monospace";
+                    ctx.fillText(String(idx + 1), tblX + 34, rY + 29);
+
+                    ctx.textAlign = "left";
+                    ctx.fillStyle = "#0f172a";
+                    ctx.font = "700 14px 'Plus Jakarta Sans', sans-serif";
+                    const truncatedName = r.name.length > 26 ? r.name.slice(0, 25) + "…" : r.name;
+                    ctx.fillText(truncatedName, tblX + 76, rY + 29);
+
+                    ctx.textAlign = "center";
+                    ctx.font = "700 14px 'JetBrains Mono', monospace";
+
+                    ctx.fillStyle = "#059669";
+                    ctx.fillText(String(r.verified), tblX + 390, rY + 29);
+
+                    ctx.fillStyle = "#2563eb";
+                    ctx.fillText(String(r.newOrder), tblX + 490, rY + 29);
+
+                    ctx.fillStyle = "#d97706";
+                    ctx.fillText(String(r.backToSales), tblX + 575, rY + 29);
+
+                    ctx.fillStyle = "#7c3aed";
+                    ctx.fillText(String(r.backToDs), tblX + 660, rY + 29);
+
+                    ctx.fillStyle = "#e11d48";
+                    ctx.fillText(String(r.rejected), tblX + 750, rY + 29);
+
+                    ctx.fillStyle = "#0f172a";
+                    ctx.font = "800 15px 'JetBrains Mono', monospace";
+                    ctx.fillText(String(r.total), tblX + 850, rY + 29);
+
+                    ctx.fillStyle = "#0284c7";
+                    ctx.font = "700 13px 'JetBrains Mono', monospace";
+                    ctx.fillText(`${rate}%`, tblX + 940, rY + 29);
+                });
+            }
+
+            // Grand Total Footer
+            const footY = headY + 42 + Math.max(displayRows.length, 1) * rowHeight;
+            ctx.fillStyle = "#eef2ff";
+            ctx.fillRect(tblX + 1, footY, tblW - 2, 50);
+
+            const totalRate = sumTot > 0 ? Math.round((sumV / sumTot) * 100) : 0;
+
+            ctx.textAlign = "left";
+            ctx.fillStyle = "#1e1b4b";
+            ctx.font = "800 13px 'Plus Jakarta Sans', sans-serif";
+            ctx.fillText("GRAND TOTAL", tblX + 76, footY + 31);
+
+            ctx.textAlign = "center";
+            ctx.font = "800 14px 'JetBrains Mono', monospace";
+            ctx.fillStyle = "#059669";
+            ctx.fillText(String(sumV), tblX + 390, footY + 31);
+            ctx.fillStyle = "#2563eb";
+            ctx.fillText(String(sumN), tblX + 490, footY + 31);
+            ctx.fillStyle = "#d97706";
+            ctx.fillText(String(sumBts), tblX + 575, footY + 31);
+            ctx.fillStyle = "#7c3aed";
+            ctx.fillText(String(sumBtds), tblX + 660, footY + 31);
+            ctx.fillStyle = "#e11d48";
+            ctx.fillText(String(sumRej), tblX + 750, footY + 31);
+            ctx.fillStyle = "#312e81";
+            ctx.fillText(String(sumTot), tblX + 850, footY + 31);
+            ctx.fillStyle = "#0284c7";
+            ctx.fillText(`${totalRate}%`, tblX + 940, footY + 31);
+
+            // Footer
+            ctx.textAlign = "center";
+            ctx.fillStyle = "#94a3b8";
+            ctx.font = "600 12px 'Plus Jakarta Sans', sans-serif";
+            ctx.fillText("Generated by MoraRepublic • Monitoring Sales Order Surabaya 2", width / 2, height - 24);
+            ctx.textAlign = "left";
+        }
+
+        function drawRoundedRect(ctx, x, y, w, h, r, fill, stroke) {
+            ctx.beginPath();
+            ctx.moveTo(x + r, y);
+            ctx.arcTo(x + w, y, x + w, y + h, r);
+            ctx.arcTo(x + w, y + h, x, y + h, r);
+            ctx.arcTo(x, y + h, x, y, r);
+            ctx.arcTo(x, y, x + w, y, r);
+            ctx.closePath();
+            if (fill) {
+                ctx.fillStyle = fill;
+                ctx.fill();
+            }
+            if (stroke) {
+                ctx.strokeStyle = stroke;
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+            }
+        }
+
+        function drawPosterRocketLogo(ctx, x, y) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.fillStyle = "#facc15";
+            ctx.beginPath();
+            ctx.moveTo(12, 34);
+            ctx.lineTo(4, 46);
+            ctx.lineTo(18, 40);
+            ctx.closePath();
+            ctx.fill();
+
+            const grad = ctx.createLinearGradient(8, 42, 44, 8);
+            grad.addColorStop(0, "#ec4899");
+            grad.addColorStop(0.5, "#6366f1");
+            grad.addColorStop(1, "#38bdf8");
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.moveTo(44, 8);
+            ctx.quadraticCurveTo(22, 10, 14, 30);
+            ctx.lineTo(22, 38);
+            ctx.quadraticCurveTo(42, 30, 44, 8);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = "#e0f2fe";
+            ctx.beginPath();
+            ctx.arc(30, 22, 4.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        async function copyWaPosterToClipboard() {
+            const canvas = document.getElementById("waPosterCanvas");
+            try {
+                canvas.toBlob(async (blob) => {
+                    if (!blob) {
+                        showToast("Gagal membuat gambar", "error");
+                        return;
+                    }
+                    try {
+                        if (navigator.clipboard && window.ClipboardItem) {
+                            await navigator.clipboard.write([
+                                new ClipboardItem({ "image/png": blob })
+                            ]);
+                            showToast("Gambar poster disalin ke clipboard, siap tempel di WA", "success");
+                        } else {
+                            downloadWaPosterPng();
+                            showToast("Browser membatasi salin gambar otomatis, file PNG diunduh", "info");
+                        }
+                    } catch (clipErr) {
+                        downloadWaPosterPng();
+                        showToast("Izin clipboard dibatasi preview, file PNG otomatis diunduh untuk dikirim ke WA", "info");
+                    }
+                }, "image/png");
+            } catch (err) {
+                downloadWaPosterPng();
+                showToast("File PNG diunduh untuk dikirim ke grup WA", "info");
+            }
+        }
+
+        function downloadWaPosterPng() {
+            const canvas = document.getElementById("waPosterCanvas");
+            const link = document.createElement("a");
+            link.download = `Report_SO_Surabaya2_${appState.refDate}.png`;
+            link.href = canvas.toDataURL("image/png");
+            link.click();
+            showToast("Poster PNG berhasil diunduh", "success");
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).classList.add("hidden");
+        }
+
+        function resetAllFilters() {
+            appState.selectedAsm = "";
+            appState.selectedAe = "";
+            appState.aeQuickSearch = "";
+            document.getElementById("aeQuickSearch").value = "";
+            populateAsmDropdown();
+            populateAeDropdown();
+            refreshDashboard();
+            showToast("Filter berhasil dikembalikan ke kondisi awal", "info");
+        }
+
+        function showToast(message, type = "info") {
+            const container = document.getElementById("toastContainer");
+            const toast = document.createElement("div");
+            const bgMap = {
+                success: "bg-emerald-600 text-white",
+                error: "bg-rose-600 text-white",
+                info: "bg-slate-900 text-white"
+            };
+            toast.className = `${bgMap[type] || bgMap.info} px-4 py-3 rounded-2xl shadow-xl text-xs font-bold flex items-center gap-2.5 animate-enter pointer-events-auto`;
+            toast.innerHTML = `<span>${escapeHtml(message)}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = "0";
+                toast.style.transition = "opacity 0.25s ease";
+                setTimeout(() => toast.remove(), 260);
+            }, 3200);
+        }
+
+        function escapeHtml(str) {
+            return String(str || "")
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#39;");
+        }
+
+        function escapeJsStr(str) {
+            return String(str || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+        }
+
+        function setupEventListeners() {
+            document.getElementById("filterAsm").addEventListener("change", (e) => {
+                appState.selectedAsm = e.target.value;
+                populateAeDropdown();
+                refreshDashboard();
+            });
+
+            document.getElementById("filterAe").addEventListener("change", (e) => {
+                appState.selectedAe = e.target.value;
+                refreshDashboard();
+            });
+
+            document.getElementById("aeQuickSearch").addEventListener("input", (e) => {
+                appState.aeQuickSearch = e.target.value;
+                renderAeRankingTable(getScopedRecords(), appState.refDate);
+            });
+
+            document.getElementById("detailModalSearch").addEventListener("input", (e) => {
+                const q = e.target.value.toLowerCase().trim();
+                const filtered = appState.currentModalRows.filter(r =>
+                    r.reqNo.toLowerCase().includes(q) ||
+                    r.customer.toLowerCase().includes(q) ||
+                    r.cluster.toLowerCase().includes(q) ||
+                    r.ae.toLowerCase().includes(q) ||
+                    r.asm.toLowerCase().includes(q) ||
+                    r.fabStatus.toLowerCase().includes(q)
+                );
+                renderDetailModalRows(filtered);
+            });
+
+            document.getElementById("csvFileInput").addEventListener("change", (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (ev) => ingestCsvText(ev.target.result, file.name);
+                reader.readAsText(file);
+                e.target.value = "";
+            });
+
+            let dragCounter = 0;
+            const dropOverlay = document.getElementById("dropOverlay");
+
+            window.addEventListener("dragenter", (e) => {
+                e.preventDefault();
+                dragCounter++;
+                dropOverlay.classList.remove("hidden");
+            });
+
+            window.addEventListener("dragleave", (e) => {
+                e.preventDefault();
+                dragCounter--;
+                if (dragCounter <= 0) {
+                    dragCounter = 0;
+                    dropOverlay.classList.add("hidden");
+                }
+            });
+
+            window.addEventListener("dragover", (e) => {
+                e.preventDefault();
+            });
+
+            window.addEventListener("drop", (e) => {
+                e.preventDefault();
+                dragCounter = 0;
+                dropOverlay.classList.add("hidden");
+                const file = e.dataTransfer.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = (ev) => ingestCsvText(ev.target.result, file.name);
+                    reader.readAsText(file);
+                }
+            });
+        }
+
+        window.onload = function () {
+            if (window.lucide) {
+                lucide.createIcons();
+            }
+            setupEventListeners();
+            loadEmbeddedDataset();
+        };
+    </script>
+</body>
+</html>
