@@ -26,7 +26,7 @@ function setupBackend() {
 
 function doGet(e) {
   const callback = String((e && e.parameter && e.parameter.callback) || "");
-  if (!/^[A-Za-z_$][0-9A-Za-z_$\\.]*$/.test(callback)) {
+  if (!/^[A-Za-z_$][0-9A-Za-z_$.]*$/.test(callback)) {
     return ContentService.createTextOutput("Callback JSONP tidak valid.")
       .setMimeType(ContentService.MimeType.TEXT);
   }
@@ -79,7 +79,7 @@ function doPost(e) {
     if (!folderId) throw new Error("Folder belum dibuat. Jalankan setupBackend().");
     const folder = DriveApp.getFolderById(folderId);
     const safeName = String(body.fileName || "monitoring-so.csv")
-      .replace(/[\\\\/:*?"<>|]/g, "_").slice(0, 120);
+      .replace(/[\\/:*?"<>|]/g, "_").slice(0, 120);
     const newFile = folder.createFile(Utilities.newBlob(csv, "text/csv", safeName));
 
     const oldId = PROP.getProperty(DATA_FILE_PROP);
