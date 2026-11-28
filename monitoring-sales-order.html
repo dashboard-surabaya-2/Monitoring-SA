@@ -143,6 +143,11 @@
                         <span>Upload CSV (Admin)</span>
                     </button>
 
+                    <button id="refreshCloudButton" onclick="manualRefreshCloud()" class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 shadow-sm transition flex items-center gap-2 active:scale-95">
+                        <i data-lucide="refresh-cw" class="w-4 h-4 text-sky-600"></i>
+                        <span>Refresh Cloud</span>
+                    </button>
+
                     <button onclick="openWaTextModal()" class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm shadow-emerald-600/20 transition flex items-center gap-2 active:scale-95">
                         <i data-lucide="message-square-text" class="w-4 h-4"></i>
                         <span>Report Teks WA</span>
@@ -604,7 +609,7 @@
         const EMBEDDED_CSV_FILENAME = "Data demo bawaan (bukan data live)";
         // Isi URL Web App Google Apps Script setelah deployment. Jangan masukkan token admin di sini.
         const CLOUD_API_URL = "https://script.google.com/macros/s/AKfycby6V5U8CwftjQFzjoWCztFXGPczSVCDUfcOt6YRojqoIKE0L1k_OVFoxl7XwwbXKQBt/exec";
-        const CLOUD_REFRESH_INTERVAL_MS = 60000;
+        const CLOUD_REFRESH_INTERVAL_MS = 30000;
 
         function generateCalibratedBaselineRows() {
             const rows = [];
@@ -730,6 +735,14 @@
             appState.fileName = "Belum ada dataset cloud";
             appState.allRecords = [];
             finalizeDatasetLoad(0, true);
+        }
+
+        function manualRefreshCloud() {
+            if (cloudLoadInProgress) {
+                showToast("Cloud sedang diperbarui. Mohon tunggu sebentar.", "info");
+                return;
+            }
+            loadCloudDataset();
         }
 
         function loadCloudDataset() {
