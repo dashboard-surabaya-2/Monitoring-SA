@@ -84,14 +84,21 @@ function doPost(e) {
     const folder = DriveApp.getFolderById(folderId);
     const safeName = String(body.fileName || "monitoring-so.csv")
       .replace(/[\\/:*?"<>|]/g, "_").slice(0, 120);
-    const newFile = folder.createFile(Utilities.newBlob(csv, "text/csv", safeName));
+    // Serialize uploads so simultaneous uploads cannot break retention ordering.
+    const lock = LockService.getScriptLock();
+    lock.waitLock(30000);
+    let newFile;
+    try {
+      newFile = folder.createFile(Utilities.newBlob(csv, "text/csv", safeName));
+      PROP.setProperty(DATA_FILE_PROP, newFile.getId());
 
-    const oldId = PROP.getProperty(DATA_FILE_PROP);
-    PROP.setProperty(DATA_FILE_PROP, newFile.getId());
-    if (oldId && oldId !== newFile.getId()) {
-      try { DriveApp.getFileById(oldId).setTrashed(true); } catch (ignored) {}
+      // Keep only the 3 newest CSV files in this cloud folder.
+      // Older files are moved to Drive trash automatically.
+      cleanupOldCsvFiles_(folder, 3);
+    } finally {
+      lock.releaseLock();
     }
-    saveLastUploadStatus_({ ok: true, fileName: newFile.getName(), timestamp: Date.now(), message: "File tersimpan." });
+    saveLastUploadStatus_({ ok: true, fileName: newFile.getName(), timestamp: Date.now(), message: "File tersimpan. Cloud menyimpan maksimal 3 upload terbaru." });
     return ContentService.createTextOutput(JSON.stringify({
       ok: true, fileName: newFile.getName(), updatedAt: newFile.getLastUpdated().toISOString()
     })).setMimeType(ContentService.MimeType.JSON);
@@ -99,6 +106,28 @@ function doPost(e) {
     saveLastUploadStatus_({ ok: false, timestamp: Date.now(), message: String(err && err.message || err).slice(0, 240) });
     return ContentService.createTextOutput(JSON.stringify({ ok: false, message: err.message }))
       .setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
+/** Keep only the newest maxFiles files in the shared cloud folder. */
+function cleanupOldCsvFiles_(folder, maxFiles) {
+  const files = [];
+  const iterator = folder.getFiles();
+  while (iterator.hasNext()) {
+    const file = iterator.next();
+    files.push({ file: file, created: file.getDateCreated().getTime() });
+  }
+  files.sort(function(a, b) { return b.created - a.created; });
+  for (let i = maxFiles; i < files.length; i++) {
+    try {
+      const oldFileId = files[i].file.getId();
+      files[i].file.setTrashed(true);
+      if (PROP.getProperty(DATA_FILE_PROP) === oldFileId) {
+        PROP.setProperty(DATA_FILE_PROP, files[0].file.getId());
+      }
+    } catch (cleanupError) {
+      Logger.log("Gagal menghapus file lama " + files[i].file.getName() + ": " + cleanupError.message);
+    }
   }
 }
 
