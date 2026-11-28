@@ -771,14 +771,20 @@
             const callbackName = "__moraSoCloudCallback";
             window[callbackName] = function(payload) {
                 cloudLoadInProgress = false;
-                if (lastUploadStartedAt > 0 && payload && payload.lastUploadStatus && Number(payload.lastUploadStatus.timestamp || 0) >= lastUploadStartedAt && Number(payload.lastUploadStatus.timestamp || 0) > lastUploadStatusShownAt) {
+                if (payload && payload.lastUploadStatus) {
                     const uploadStatus = payload.lastUploadStatus;
-                    lastUploadStatusShownAt = Number(uploadStatus.timestamp || 0);
-                    if (uploadStatus.ok) {
-                        showToast("CSV berhasil disimpan ke cloud: " + (uploadStatus.fileName || ""), "success");
-                    } else {
-                        showToast("Upload ditolak: " + (uploadStatus.message || "Kesalahan tidak diketahui"), "error");
-                        setCloudStatus("Upload gagal: " + (uploadStatus.message || "Periksa konfigurasi backend."), "error");
+                    const statusTimestamp = Number(uploadStatus.timestamp || 0);
+                    if (lastUploadStartedAt > 0 && statusTimestamp > lastUploadStatusShownAt) {
+                        lastUploadStatusShownAt = statusTimestamp;
+                        if (uploadStatus.ok) {
+                            showToast("CSV berhasil disimpan ke cloud: " + (uploadStatus.fileName || ""), "success");
+                        } else {
+                            showToast("Upload ditolak: " + (uploadStatus.message || "Kesalahan tidak diketahui"), "error");
+                            setCloudStatus("Upload gagal: " + (uploadStatus.message || "Periksa konfigurasi backend."), "error");
+                        }
+                    } else if (lastUploadStartedAt === 0 && statusTimestamp > lastUploadStatusShownAt) {
+                        // Remember the existing status on initial page load so it is not mistaken for a new upload result.
+                        lastUploadStatusShownAt = statusTimestamp;
                     }
                 }
                 if (payload && payload.ok && typeof payload.csv === "string" && payload.csv.length) {
