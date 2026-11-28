@@ -121,7 +121,7 @@ function jsonp_(callback, payload) {
 /** Run this function manually once from the Apps Script editor as the project owner.
  * It triggers Google's authorization prompt for the external_request scope.
  */
-function authorizeExternalRequest_() {
+function authorizeExternalRequest() {
   const response = UrlFetchApp.fetch("https://www.googleapis.com/", { muteHttpExceptions: true });
   Logger.log("External request authorization check: HTTP " + response.getResponseCode());
 }
