@@ -129,8 +129,9 @@
                             </span>
                         </div>
                         <p id="activeFileName" class="text-xs font-medium text-slate-500 truncate max-w-[270px] sm:max-w-lg mt-0.5">
-                            Sumber Data: CtmRequestWo - 2026-11-28T153800.172.csv
-                        </p>
+                            Sumber Data: menunggu koneksi cloud...
+                    </p>
+                    <p id="cloudSyncStatus" class="text-[10px] font-semibold text-slate-500 mt-0.5">Menghubungkan ke penyimpanan bersama...</p>
                     </div>
                 </div>
 
@@ -139,7 +140,7 @@
                     <input type="file" id="csvFileInput" accept=".csv,.txt" class="hidden">
                     <button onclick="document.getElementById('csvFileInput').click()" class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 shadow-sm transition flex items-center gap-2 active:scale-95">
                         <i data-lucide="upload-cloud" class="w-4 h-4 text-indigo-600"></i>
-                        <span>Upload CSV</span>
+                        <span>Upload CSV (Admin)</span>
                     </button>
 
                     <button onclick="openWaTextModal()" class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm shadow-emerald-600/20 transition flex items-center gap-2 active:scale-95">
@@ -600,7 +601,10 @@
          * - Back To DS = 7
          * - Rejected Request Date hari ini = 9
          */
-        const EMBEDDED_CSV_FILENAME = "CtmRequestWo - 2026-11-28T153800.172.csv";
+        const EMBEDDED_CSV_FILENAME = "Data demo bawaan (bukan data live)";
+        // Isi URL Web App Google Apps Script setelah deployment. Jangan masukkan token admin di sini.
+        const CLOUD_API_URL = "PASTE_GOOGLE_APPS_SCRIPT_WEB_APP_URL_HERE";
+        const CLOUD_REFRESH_INTERVAL_MS = 60000;
 
         function generateCalibratedBaselineRows() {
             const rows = [];
@@ -704,6 +708,98 @@
             currentModalRows: [],
             currentModalTitle: ""
         };
+
+        let cloudRefreshTimer = null;
+        let cloudLoadInProgress = false;
+
+        function setCloudStatus(message, tone = "neutral") {
+            const el = document.getElementById("cloudSyncStatus");
+            if (!el) return;
+            const tones = { neutral: "text-slate-500", success: "text-emerald-600", error: "text-rose-600", loading: "text-indigo-600" };
+            el.className = "text-[10px] font-semibold mt-0.5 " + (tones[tone] || tones.neutral);
+            el.textContent = message;
+        }
+
+        function isCloudConfigured() {
+            return CLOUD_API_URL.indexOf("https://script.google.com/macros/s/") === 0 &&
+                CLOUD_API_URL.indexOf("PASTE_GOOGLE_APPS_SCRIPT") === -1;
+        }
+
+        function loadCloudDataset() {
+            if (!isCloudConfigured()) {
+                setCloudStatus("Backend cloud belum dipasang. Menampilkan data demo bawaan.", "neutral");
+                if (!appState.allRecords.length) loadEmbeddedDataset();
+                return;
+            }
+            if (cloudLoadInProgress) return;
+            cloudLoadInProgress = true;
+            setCloudStatus("Mengambil data bersama dari cloud...", "loading");
+            const callbackName = "__moraSoCloudCallback";
+            window[callbackName] = function(payload) {
+                cloudLoadInProgress = false;
+                if (payload && payload.ok && typeof payload.csv === "string" && payload.csv.length) {
+                    appState.fileName = payload.fileName || "Dataset cloud";
+                    ingestCsvText(payload.csv, appState.fileName);
+                    setCloudStatus("Data cloud aktif • diperbarui " + (payload.updatedAt || "terakhir"), "success");
+                } else {
+                    setCloudStatus("Belum ada CSV di cloud. Admin perlu mengunggah dataset pertama.", "neutral");
+                    if (!appState.allRecords.length) loadEmbeddedDataset();
+                }
+                const pending = document.getElementById("moraCloudJsonp");
+                if (pending) pending.remove();
+                delete window[callbackName];
+            };
+            const script = document.createElement("script");
+            script.id = "moraCloudJsonp";
+            script.onerror = function() {
+                cloudLoadInProgress = false;
+                setCloudStatus("Gagal menghubungi cloud. Periksa URL deployment Apps Script.", "error");
+                if (!appState.allRecords.length) loadEmbeddedDataset();
+                script.remove();
+                delete window[callbackName];
+            };
+            script.src = CLOUD_API_URL + (CLOUD_API_URL.indexOf("?") >= 0 ? "&" : "?") +
+                "action=read&callback=" + callbackName + "&_=" + Date.now();
+            document.head.appendChild(script);
+        }
+
+        function uploadCsvToCloud(file) {
+            if (!isCloudConfigured()) {
+                showToast("Backend cloud belum dipasang. Upload bersama belum aktif.", "error");
+                return;
+            }
+            const adminToken = window.prompt("Masukkan Kunci Admin untuk mengunggah CSV:");
+            if (!adminToken) return;
+            const reader = new FileReader();
+            reader.onload = async function(event) {
+                const csvText = String(event.target.result || "");
+                if (!csvText.trim()) {
+                    showToast("File CSV kosong.", "error");
+                    return;
+                }
+                setCloudStatus("Mengirim CSV ke penyimpanan cloud...", "loading");
+                try {
+                    await fetch(CLOUD_API_URL, {
+                        method: "POST",
+                        mode: "no-cors",
+                        headers: { "Content-Type": "text/plain;charset=utf-8" },
+                        body: JSON.stringify({ action: "upload", token: adminToken, fileName: file.name, csv: csvText })
+                    });
+                    showToast("Permintaan upload dikirim. Memeriksa hasil penyimpanan cloud...", "info");
+                    setTimeout(loadCloudDataset, 3500);
+                } catch (error) {
+                    setCloudStatus("Upload gagal dikirim. Periksa koneksi internet.", "error");
+                    showToast("Gagal mengirim CSV ke cloud.", "error");
+                }
+            };
+            reader.onerror = function() { showToast("Tidak dapat membaca file CSV.", "error"); };
+            reader.readAsText(file);
+        }
+
+        function startCloudAutoRefresh() {
+            if (cloudRefreshTimer) clearInterval(cloudRefreshTimer);
+            cloudRefreshTimer = setInterval(loadCloudDataset, CLOUD_REFRESH_INTERVAL_MS);
+        }
 
         /**
          * Sanitize text values (removes BOM, zero-width chars, outer quotes, trims spaces)
@@ -1979,8 +2075,7 @@
                 const file = e.target.files[0];
                 if (!file) return;
                 const reader = new FileReader();
-                reader.onload = (ev) => ingestCsvText(ev.target.result, file.name);
-                reader.readAsText(file);
+                uploadCsvToCloud(file);
                 e.target.value = "";
             });
 
@@ -2013,8 +2108,7 @@
                 const file = e.dataTransfer.files[0];
                 if (file) {
                     const reader = new FileReader();
-                    reader.onload = (ev) => ingestCsvText(ev.target.result, file.name);
-                    reader.readAsText(file);
+                    uploadCsvToCloud(file);
                 }
             });
         }
@@ -2024,7 +2118,8 @@
                 lucide.createIcons();
             }
             setupEventListeners();
-            loadEmbeddedDataset();
+            loadCloudDataset();
+            startCloudAutoRefresh();
         };
     </script>
 </body>
