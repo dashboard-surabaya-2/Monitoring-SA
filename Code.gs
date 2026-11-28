@@ -56,12 +56,14 @@ function verifyAdminGoogleCredential_(credential) {
   );
   if (response.getResponseCode() !== 200) throw new Error("Sesi Google tidak valid atau sudah kedaluwarsa. Silakan login ulang.");
   const claims = JSON.parse(response.getContentText() || "{}");
-  const issuerValid = claims.iss === "accounts.google.com" || claims.iss === "https://accounts.google.com";
-  if (!issuerValid || claims.aud !== GOOGLE_CLIENT_ID ||
+  // tokeninfo is called directly over HTTPS from Google's OAuth endpoint.
+  // Validate audience, exact admin email, verified email, and expiry.
+  // Do not require an "iss" field: Google's tokeninfo response may omit it.
+  if (claims.aud !== GOOGLE_CLIENT_ID ||
       String(claims.email || "").toLowerCase() !== ADMIN_EMAIL ||
-      String(claims.email_verified) !== "true" ||
+      String(claims.email_verified).toLowerCase() !== "true" ||
       Number(claims.exp || 0) * 1000 <= Date.now()) {
-    throw new Error("Akun Google ini tidak memiliki izin upload.");
+    throw new Error("Akun Google tidak cocok dengan admin yang diizinkan. Pastikan login memakai " + ADMIN_EMAIL + ".");
   }
   return claims.email;
 }
