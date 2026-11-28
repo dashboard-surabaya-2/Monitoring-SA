@@ -726,10 +726,16 @@
                 CLOUD_API_URL.indexOf("PASTE_GOOGLE_APPS_SCRIPT") === -1;
         }
 
+        function showEmptyCloudDataset() {
+            appState.fileName = "Belum ada dataset cloud";
+            appState.allRecords = [];
+            finalizeDatasetLoad(0, true);
+        }
+
         function loadCloudDataset() {
             if (!isCloudConfigured()) {
                 setCloudStatus("Backend cloud belum dipasang. Menampilkan data demo bawaan.", "neutral");
-                if (!appState.allRecords.length) loadEmbeddedDataset();
+                if (!appState.allRecords.length) showEmptyCloudDataset();
                 return;
             }
             if (cloudLoadInProgress) return;
@@ -748,7 +754,7 @@
                     setCloudStatus("Data cloud aktif • diperbarui " + (payload.updatedAt || "terakhir"), "success");
                 } else {
                     setCloudStatus("Belum ada CSV di cloud. Admin perlu mengunggah dataset pertama.", "neutral");
-                    if (!appState.allRecords.length) loadEmbeddedDataset();
+                    if (!appState.allRecords.length) showEmptyCloudDataset();
                 }
                 const pending = document.getElementById("moraCloudJsonp");
                 if (pending) pending.remove();
@@ -759,7 +765,7 @@
             script.onerror = function() {
                 cloudLoadInProgress = false;
                 setCloudStatus("Gagal menghubungi cloud. Periksa URL deployment Apps Script.", "error");
-                if (!appState.allRecords.length) loadEmbeddedDataset();
+                if (!appState.allRecords.length) showEmptyCloudDataset();
                 script.remove();
                 delete window[callbackName];
             };
@@ -2079,7 +2085,6 @@
             document.getElementById("csvFileInput").addEventListener("change", (e) => {
                 const file = e.target.files[0];
                 if (!file) return;
-                const reader = new FileReader();
                 uploadCsvToCloud(file);
                 e.target.value = "";
             });
@@ -2112,7 +2117,6 @@
                 dropOverlay.classList.add("hidden");
                 const file = e.dataTransfer.files[0];
                 if (file) {
-                    const reader = new FileReader();
                     uploadCsvToCloud(file);
                 }
             });
