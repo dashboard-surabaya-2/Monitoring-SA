@@ -622,6 +622,8 @@
         const ADMIN_EMAIL = "bennyhad1205@gmail.com";
         const ADMIN_CREDENTIAL_KEY = "moraSoGoogleCredential";
         let adminGoogleCredential = "";
+        let lastUploadStartedAt = 0;
+        let lastUploadStatusShownAt = 0;
 
         function generateCalibratedBaselineRows() {
             const rows = [];
@@ -769,7 +771,17 @@
             const callbackName = "__moraSoCloudCallback";
             window[callbackName] = function(payload) {
                 cloudLoadInProgress = false;
-                if (payload && payload.ok && typeof payload.csv === "string" && payload.csv.length) {
+                if (payload && payload.lastUploadStatus && Number(payload.lastUploadStatus.timestamp || 0) >= lastUploadStartedAt && Number(payload.lastUploadStatus.timestamp || 0) > lastUploadStatusShownAt) {
+                    const uploadStatus = payload.lastUploadStatus;
+                    lastUploadStatusShownAt = Number(uploadStatus.timestamp || 0);
+                    if (uploadStatus.ok) {
+                        showToast("CSV berhasil disimpan ke cloud: " + (uploadStatus.fileName || ""), "success");
+                    } else {
+                        showToast("Upload ditolak: " + (uploadStatus.message || "Kesalahan tidak diketahui"), "error");
+                        setCloudStatus("Upload gagal: " + (uploadStatus.message || "Periksa konfigurasi backend."), "error");
+                    }
+                }
+                if (payload && payload.ok && typeof payload.csv === "string" && payload.csv.length)
                     const cloudVersion = String(payload.updatedAt || payload.fileName || "");
                     if (cloudVersion !== lastCloudUpdatedAt) {
                         lastCloudUpdatedAt = cloudVersion;
@@ -885,6 +897,7 @@
                     return;
                 }
                 setCloudStatus("Mengirim CSV ke penyimpanan cloud...", "loading");
+                lastUploadStartedAt = Date.now();
                 try {
                     await fetch(CLOUD_API_URL, {
                         method: "POST",
