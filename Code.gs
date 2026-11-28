@@ -1,44 +1,32 @@
 /**
- * MoraRepublic Monitoring SO - Shared CSV Backend
+ * MoraRepublic Monitoring SO - Shared CSV Backend with Google Admin Verification
  * Deploy as Web App: Execute as Me; Who has access: Anyone.
  *
- * Setup:
- * 1. Create a project at https://script.google.com and paste this into Code.gs.
- * 2. Run setupBackend() once; approve the Google Drive permission request.
- * 3. Open Execution log and copy ADMIN_TOKEN. Keep it private.
- * 4. Deploy > New deployment > Web app; Execute as Me; access Anyone.
- * 5. Paste the /exec URL into CLOUD_API_URL in monitoring-sales-order.html.
- *
- * CSV is stored in a private Drive folder. Public visitors can read the latest
- * CSV because the dashboard itself is publicly accessible. Upload needs ADMIN_TOKEN.
+ * Public read remains available. Upload is accepted only after Google verifies
+ * the ID token and the exact admin email below.
  */
 const PROP = PropertiesService.getScriptProperties();
 const DATA_FILE_PROP = "MORA_SO_DATA_FILE_ID";
 const FOLDER_PROP = "MORA_SO_FOLDER_ID";
-const TOKEN_PROP = "MORA_SO_ADMIN_TOKEN";
+const GOOGLE_CLIENT_ID = "114192723523-47jfb459po71uef2dh8pe968td8cv42d.apps.googleusercontent.com";
+const ADMIN_EMAIL = "bennyhad1205@gmail.com";
 const MAX_CSV_BYTES = 40 * 1024 * 1024;
 
 function setupBackend() {
-  let token = PROP.getProperty(TOKEN_PROP);
-  if (!token) {
-    token = Utilities.getUuid() + "-" + Utilities.getUuid();
-    PROP.setProperty(TOKEN_PROP, token);
-  }
   let folderId = PROP.getProperty(FOLDER_PROP);
   if (!folderId) {
     const folder = DriveApp.createFolder("MoraRepublic Monitoring SO Cloud Data");
     folderId = folder.getId();
     PROP.setProperty(FOLDER_PROP, folderId);
   }
-  Logger.log("Backend siap. Simpan token ini secara pribadi:");
-  Logger.log("ADMIN_TOKEN=" + token);
+  Logger.log("Backend cloud siap.");
   Logger.log("Folder Drive ID=" + folderId);
-  return "Setup selesai. Salin ADMIN_TOKEN dari Execution log.";
+  return "Setup selesai. Folder penyimpanan cloud siap.";
 }
 
 function doGet(e) {
   const callback = String((e && e.parameter && e.parameter.callback) || "");
-  if (!/^[A-Za-z_$][0-9A-Za-z_$\.]*$/.test(callback)) {
+  if (!/^[A-Za-z_$][0-9A-Za-z_$\\.]*$/.test(callback)) {
     return ContentService.createTextOutput("Callback JSONP tidak valid.")
       .setMimeType(ContentService.MimeType.TEXT);
   }
@@ -58,12 +46,29 @@ function doGet(e) {
   }
 }
 
+function verifyAdminGoogleCredential_(credential) {
+  if (!credential || typeof credential !== "string") throw new Error("Login Google admin diperlukan.");
+  const response = UrlFetchApp.fetch(
+    "https://oauth2.googleapis.com/tokeninfo?id_token=" + encodeURIComponent(credential),
+    { muteHttpExceptions: true }
+  );
+  if (response.getResponseCode() !== 200) throw new Error("Sesi Google tidak valid atau sudah kedaluwarsa. Silakan login ulang.");
+  const claims = JSON.parse(response.getContentText() || "{}");
+  const issuerValid = claims.iss === "accounts.google.com" || claims.iss === "https://accounts.google.com";
+  if (!issuerValid || claims.aud !== GOOGLE_CLIENT_ID ||
+      String(claims.email || "").toLowerCase() !== ADMIN_EMAIL ||
+      String(claims.email_verified) !== "true" ||
+      Number(claims.exp || 0) * 1000 <= Date.now()) {
+    throw new Error("Akun Google ini tidak memiliki izin upload.");
+  }
+  return claims.email;
+}
+
 function doPost(e) {
   try {
     const body = JSON.parse((e && e.postData && e.postData.contents) || "{}");
     if (body.action !== "upload") throw new Error("Aksi tidak dikenal.");
-    const expected = PROP.getProperty(TOKEN_PROP);
-    if (!expected || !body.token || body.token !== expected) throw new Error("Kunci Admin tidak valid.");
+    verifyAdminGoogleCredential_(body.credential);
 
     const csv = String(body.csv || "");
     if (!csv.trim()) throw new Error("File CSV kosong.");
@@ -74,7 +79,7 @@ function doPost(e) {
     if (!folderId) throw new Error("Folder belum dibuat. Jalankan setupBackend().");
     const folder = DriveApp.getFolderById(folderId);
     const safeName = String(body.fileName || "monitoring-so.csv")
-      .replace(/[\\/:*?"<>|]/g, "_").slice(0, 120);
+      .replace(/[\\\\/:*?"<>|]/g, "_").slice(0, 120);
     const newFile = folder.createFile(Utilities.newBlob(csv, "text/csv", safeName));
 
     const oldId = PROP.getProperty(DATA_FILE_PROP);
