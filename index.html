@@ -18,7 +18,7 @@
     function getSavedMainDashboard() {
       try {
         const requested = new URLSearchParams(window.location.search).get('dashboard');
-        if (['sa', 'ctj', 'wo'].includes(requested)) {
+        if (['sa', 'ctj', 'wo', 'so'].includes(requested)) {
           localStorage.setItem(MAIN_DASHBOARD_STORAGE_KEY, requested);
           return requested;
         }
@@ -31,7 +31,7 @@
     }
 
     function switchMainDashboard(view) {
-      const views = ['sa', 'ctj', 'wo'];
+      const views = ['sa', 'ctj', 'wo', 'so'];
       if (!views.includes(view)) view = 'sa';
       document.body.classList.toggle('embedded-dashboard-view', view !== 'sa');
       try {
@@ -47,8 +47,8 @@
       } catch (error) {
         console.warn('URL dashboard aktif tidak dapat diperbarui.', error);
       }
-      const labels = { sa: 'mainTabSA', ctj: 'mainTabCTJ', wo: 'mainTabWO' };
-      const panels = { sa: 'mainSAView', ctj: 'mainCTJView', wo: 'mainWOView' };
+      const labels = { sa: 'mainTabSA', ctj: 'mainTabCTJ', wo: 'mainTabWO', so: 'mainTabSO' };
+      const panels = { sa: 'mainSAView', ctj: 'mainCTJView', wo: 'mainWOView', so: 'mainSOView' };
       const activeClass = 'px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-indigo-600 text-white shadow-lg shadow-indigo-600/20 transition';
       const inactiveClass = 'px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 transition';
       views.forEach(key => {
@@ -68,12 +68,13 @@
       if (event.origin !== window.location.origin) return;
       const frames = [
         document.getElementById('woDashboardFrame'),
-        document.getElementById('ctjDashboardFrame')
+        document.getElementById('ctjDashboardFrame'),
+        document.getElementById('soDashboardFrame')
       ].filter(Boolean);
       if (!frames.some(frame => frame.contentWindow === event.source)) return;
       const message = event.data;
       if (!message || message.type !== 'MORA_DASHBOARD_NAVIGATE') return;
-      if (['sa', 'wo', 'ctj'].includes(message.dashboard)) {
+      if (['sa', 'wo', 'ctj', 'so'].includes(message.dashboard)) {
         switchMainDashboard(message.dashboard);
       }
     });
@@ -119,7 +120,7 @@
  html{-webkit-text-size-adjust:100%} body{overflow-x:hidden}
  body>div.relative{padding-left:.75rem!important;padding-right:.75rem!important;padding-top:1rem!important}
  button,select,input{min-height:40px}
- #mainTabSA,#mainTabCTJ,#mainTabWO{flex:1 1 auto;justify-content:center;padding:.65rem .55rem!important;font-size:.72rem!important}
+ #mainTabSA,#mainTabCTJ,#mainTabWO,#mainTabSO{flex:1 1 auto;justify-content:center;padding:.65rem .55rem!important;font-size:.72rem!important}
  [role=tablist]{display:flex;flex-wrap:wrap;gap:.4rem}
  table{font-size:.72rem}.overflow-x-auto{-webkit-overflow-scrolling:touch}
  #sheetModal>div,#waModal>div{width:calc(100vw - 1rem)!important;max-width:calc(100vw - 1rem)!important;max-height:92dvh!important;margin:.5rem}
@@ -133,7 +134,7 @@
     body>div.relative{padding-bottom:1.25rem!important}
     header{gap:.75rem!important}
     header h1{font-size:1.15rem!important;line-height:1.35!important}
-    #mainTabSA,#mainTabCTJ,#mainTabWO{min-height:44px!important;border-radius:.85rem!important;line-height:1.25!important}
+    #mainTabSA,#mainTabCTJ,#mainTabWO,#mainTabSO{min-height:44px!important;border-radius:.85rem!important;line-height:1.25!important}
     #tabBtn1,#tabBtn2{min-height:42px!important;white-space:normal!important;line-height:1.25!important}
     select,input,button{font-size: max(12px, .82rem)}
     .glass-card{border-radius:1rem!important}
@@ -144,7 +145,7 @@
     #waPreviewText{min-height:42vh!important;max-height:58vh!important;font-size:13px!important;line-height:1.55!important}
   }
   @media (max-width:380px){
-    #mainTabSA,#mainTabCTJ,#mainTabWO{font-size:.68rem!important;padding:.55rem .35rem!important}
+    #mainTabSA,#mainTabCTJ,#mainTabWO,#mainTabSO{font-size:.68rem!important;padding:.55rem .35rem!important}
     .glass-card{padding:.8rem!important}
   }
 
@@ -164,8 +165,8 @@
     header>div:last-child button[onclick="window.print()"]{display:none!important}
     header>div:last-child button[onclick="openSheetModal()"]{flex:1;justify-content:center}
     header>div:last-child button#themeBtn{flex:0 0 auto}
-    nav[aria-label="Navigasi dashboard"]{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem!important;margin-top:.6rem!important;margin-bottom:.7rem!important}
-    #mainTabSA,#mainTabWO,#mainTabCTJ{min-width:0!important;min-height:48px!important;padding:.45rem .3rem!important;font-size:.68rem!important;white-space:normal!important;text-align:center!important}
+    nav[aria-label="Navigasi dashboard"]{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:.35rem!important;margin-top:.6rem!important;margin-bottom:.7rem!important}
+    #mainTabSA,#mainTabWO,#mainTabCTJ,#mainTabSO{min-width:0!important;min-height:48px!important;padding:.45rem .3rem!important;font-size:.68rem!important;white-space:normal!important;text-align:center!important}
     #mainTabSA span,#mainTabWO span,#mainTabCTJ span{display:block;margin:0!important}
   }
 
@@ -174,7 +175,8 @@
     body.embedded-dashboard-view>div.relative>header,
     body.embedded-dashboard-view>div.relative>nav[aria-label="Navigasi dashboard"]{display:none!important}
     body.embedded-dashboard-view>div.relative>section#mainCTJView,
-    body.embedded-dashboard-view>div.relative>section#mainWOView{margin-top:0!important;border:0!important;border-radius:0!important;min-height:0!important}
+    body.embedded-dashboard-view>div.relative>section#mainWOView,
+    body.embedded-dashboard-view>div.relative>section#mainSOView{margin-top:0!important;border:0!important;border-radius:0!important;min-height:0!important}
     body.embedded-dashboard-view>div.relative{padding-top:0!important;padding-left:0!important;padding-right:0!important}
   }
 
@@ -188,9 +190,11 @@
   @media(max-width:640px){
     body.embedded-dashboard-view>div.relative{min-height:100dvh!important;padding-bottom:0!important}
     body.embedded-dashboard-view>div.relative>section#mainCTJView,
-    body.embedded-dashboard-view>div.relative>section#mainWOView{height:100dvh!important;min-height:100dvh!important;overflow:hidden!important}
+    body.embedded-dashboard-view>div.relative>section#mainWOView,
+    body.embedded-dashboard-view>div.relative>section#mainSOView{height:100dvh!important;min-height:100dvh!important;overflow:hidden!important}
     body.embedded-dashboard-view>div.relative>section#mainCTJView iframe,
-    body.embedded-dashboard-view>div.relative>section#mainWOView iframe{display:block!important;width:100%!important;height:100dvh!important;min-height:100dvh!important}
+    body.embedded-dashboard-view>div.relative>section#mainWOView iframe,
+    body.embedded-dashboard-view>div.relative>section#mainSOView iframe{display:block!important;width:100%!important;height:100dvh!important;min-height:100dvh!important}
   }
 
 /* Accessibility contrast correction for both shared themes */
@@ -312,6 +316,9 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
       <button id="mainTabCTJ" onclick="switchMainDashboard('ctj')" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 transition">
         <span class="mr-1.5">📍</span> Monitoring CTJ
       </button>
+      <button id="mainTabSO" onclick="switchMainDashboard('so')" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 transition">
+        <span class="mr-1.5">🧾</span> Monitoring Sales Order
+      </button>
     </nav>
 
     <section id="mainCTJView" class="hidden mt-4 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-white min-h-[85vh]">
@@ -330,6 +337,17 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
         id="woDashboardFrame"
         title="Monitoring Work Order Surabaya dan Sidoarjo"
         src="./monitoring-wo.html"
+        class="w-full border-0"
+        style="height: 88vh; min-height: 900px;"
+        loading="lazy"
+      ></iframe>
+    </section>
+
+    <section id="mainSOView" class="hidden mt-4 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-white min-h-[85vh]">
+      <iframe
+        id="soDashboardFrame"
+        title="Monitoring Sales Order Surabaya 2"
+        src="./monitoring-sales-order.html"
         class="w-full border-0"
         style="height: 88vh; min-height: 900px;"
         loading="lazy"
@@ -2198,8 +2216,10 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
       const buildStamp = Date.now();
       const woFrame = document.getElementById('woDashboardFrame');
       const ctjFrame = document.getElementById('ctjDashboardFrame');
+      const soFrame = document.getElementById('soDashboardFrame');
       if (woFrame) woFrame.src = './monitoring-wo.html?v=' + buildStamp;
       if (ctjFrame) ctjFrame.src = './monitoring-ctj.html?v=' + buildStamp;
+      if (soFrame) soFrame.src = './monitoring-sales-order.html?v=' + buildStamp;
       // Pulihkan dashboard utama terakhir yang dibuka.
       switchMainDashboard(getSavedMainDashboard());
       syncFromGoogleSheet(true);
