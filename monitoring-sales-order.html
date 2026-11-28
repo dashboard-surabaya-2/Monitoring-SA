@@ -771,7 +771,7 @@
             const callbackName = "__moraSoCloudCallback";
             window[callbackName] = function(payload) {
                 cloudLoadInProgress = false;
-                if (payload && payload.lastUploadStatus && Number(payload.lastUploadStatus.timestamp || 0) >= lastUploadStartedAt && Number(payload.lastUploadStatus.timestamp || 0) > lastUploadStatusShownAt) {
+                if (lastUploadStartedAt > 0 && payload && payload.lastUploadStatus && Number(payload.lastUploadStatus.timestamp || 0) >= lastUploadStartedAt && Number(payload.lastUploadStatus.timestamp || 0) > lastUploadStatusShownAt) {
                     const uploadStatus = payload.lastUploadStatus;
                     lastUploadStatusShownAt = Number(uploadStatus.timestamp || 0);
                     if (uploadStatus.ok) {
@@ -781,7 +781,7 @@
                         setCloudStatus("Upload gagal: " + (uploadStatus.message || "Periksa konfigurasi backend."), "error");
                     }
                 }
-                if (payload && payload.ok && typeof payload.csv === "string" && payload.csv.length)
+                if (payload && payload.ok && typeof payload.csv === "string" && payload.csv.length) {
                     const cloudVersion = String(payload.updatedAt || payload.fileName || "");
                     if (cloudVersion !== lastCloudUpdatedAt) {
                         lastCloudUpdatedAt = cloudVersion;
