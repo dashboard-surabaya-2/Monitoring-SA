@@ -6,6 +6,7 @@
     <title>Monitoring Sales Order Surabaya 2 - MoraRepublic</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -137,11 +138,18 @@
 
                 <!-- Header Action Buttons -->
                 <div class="flex flex-wrap items-center gap-2 sm:gap-2.5">
-                    <input type="file" id="csvFileInput" accept=".csv,.txt" class="hidden">
-                    <button onclick="document.getElementById('csvFileInput').click()" class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 shadow-sm transition flex items-center gap-2 active:scale-95">
-                        <i data-lucide="upload-cloud" class="w-4 h-4 text-indigo-600"></i>
-                        <span>Upload CSV (Admin)</span>
-                    </button>
+                    <div id="adminLoginArea" class="flex items-center gap-2">
+                        <div id="googleSignInButton"></div>
+                    </div>
+                    <div id="adminControls" class="hidden items-center gap-2">
+                        <span id="adminIdentity" class="text-xs font-bold text-emerald-700"></span>
+                        <input type="file" id="csvFileInput" accept=".csv,.txt" class="hidden">
+                        <button id="adminUploadButton" onclick="document.getElementById('csvFileInput').click()" class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 shadow-sm transition flex items-center gap-2 active:scale-95">
+                            <i data-lucide="upload-cloud" class="w-4 h-4 text-indigo-600"></i>
+                            <span>Upload CSV</span>
+                        </button>
+                        <button onclick="adminLogout()" class="px-3 py-2.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition">Logout</button>
+                    </div>
 
                     <button id="refreshCloudButton" onclick="manualRefreshCloud()" class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 shadow-sm transition flex items-center gap-2 active:scale-95">
                         <i data-lucide="refresh-cw" class="w-4 h-4 text-sky-600"></i>
@@ -610,6 +618,10 @@
         // Isi URL Web App Google Apps Script setelah deployment. Jangan masukkan token admin di sini.
         const CLOUD_API_URL = "https://script.google.com/macros/s/AKfycby6V5U8CwftjQFzjoWCztFXGPczSVCDUfcOt6YRojqoIKE0L1k_OVFoxl7XwwbXKQBt/exec";
         const CLOUD_REFRESH_INTERVAL_MS = 30000;
+        const GOOGLE_CLIENT_ID = "114192723523-47jfb459po71uef2dh8pe968td8cv42d.apps.googleusercontent.com";
+        const ADMIN_EMAIL = "bennyhad1205@gmail.com";
+        const ADMIN_CREDENTIAL_KEY = "moraSoGoogleCredential";
+        let adminGoogleCredential = "";
 
         function generateCalibratedBaselineRows() {
             const rows = [];
@@ -787,13 +799,84 @@
             document.head.appendChild(script);
         }
 
+        function decodeGoogleCredential(credential) {
+            try {
+                const payload = credential.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+                return JSON.parse(decodeURIComponent(Array.prototype.map.call(atob(payload), c => "%" + c.charCodeAt(0).toString(16).padStart(2, "0")).join("")));
+            } catch (error) { return null; }
+        }
+
+        function applyAdminSession(credential, showMessage = false) {
+            const claims = decodeGoogleCredential(credential);
+            const valid = claims && claims.email === ADMIN_EMAIL && claims.email_verified === true &&
+                claims.aud === GOOGLE_CLIENT_ID && Number(claims.exp || 0) * 1000 > Date.now();
+            if (!valid) {
+                adminGoogleCredential = "";
+                sessionStorage.removeItem(ADMIN_CREDENTIAL_KEY);
+                updateAdminUi(false);
+                if (showMessage) showToast("Login ditolak. Gunakan akun admin yang telah ditentukan.", "error");
+                return false;
+            }
+            adminGoogleCredential = credential;
+            sessionStorage.setItem(ADMIN_CREDENTIAL_KEY, credential);
+            updateAdminUi(true);
+            if (showMessage) showToast("Login admin berhasil: " + ADMIN_EMAIL, "success");
+            return true;
+        }
+
+        function updateAdminUi(isAdmin) {
+            const loginArea = document.getElementById("adminLoginArea");
+            const controls = document.getElementById("adminControls");
+            if (loginArea) loginArea.classList.toggle("hidden", isAdmin);
+            if (controls) {
+                controls.classList.toggle("hidden", !isAdmin);
+                controls.classList.toggle("flex", isAdmin);
+            }
+            const identity = document.getElementById("adminIdentity");
+            if (identity) identity.textContent = isAdmin ? ADMIN_EMAIL : "";
+        }
+
+        function handleGoogleCredentialResponse(response) {
+            if (!response || !response.credential || !applyAdminSession(response.credential, true)) return;
+        }
+
+        function initializeGoogleAdminLogin() {
+            const savedCredential = sessionStorage.getItem(ADMIN_CREDENTIAL_KEY);
+            if (savedCredential) applyAdminSession(savedCredential, false);
+            const renderButton = () => {
+                if (!window.google || !google.accounts || !google.accounts.id) return false;
+                google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: handleGoogleCredentialResponse });
+                const target = document.getElementById("googleSignInButton");
+                if (target && !target.dataset.rendered) {
+                    google.accounts.id.renderButton(target, { type: "standard", theme: "outline", size: "large", text: "signin_with", shape: "rectangular", width: 190 });
+                    target.dataset.rendered = "true";
+                }
+                return true;
+            };
+            if (renderButton()) return;
+            let attempts = 0;
+            const waitForGoogle = setInterval(() => {
+                attempts++;
+                if (renderButton() || attempts >= 30) clearInterval(waitForGoogle);
+            }, 300);
+        }
+
+        function adminLogout() {
+            adminGoogleCredential = "";
+            sessionStorage.removeItem(ADMIN_CREDENTIAL_KEY);
+            updateAdminUi(false);
+            showToast("Anda telah logout dari akses admin.", "info");
+        }
+
         function uploadCsvToCloud(file) {
             if (!isCloudConfigured()) {
                 showToast("Backend cloud belum dipasang. Upload bersama belum aktif.", "error");
                 return;
             }
-            const adminToken = window.prompt("Masukkan Kunci Admin untuk mengunggah CSV:");
-            if (!adminToken) return;
+            if (!adminGoogleCredential || !applyAdminSession(adminGoogleCredential, false)) {
+                showToast("Silakan login menggunakan akun Google admin terlebih dahulu.", "error");
+                return;
+            }
             const reader = new FileReader();
             reader.onload = async function(event) {
                 const csvText = String(event.target.result || "");
@@ -807,7 +890,7 @@
                         method: "POST",
                         mode: "no-cors",
                         headers: { "Content-Type": "text/plain;charset=utf-8" },
-                        body: JSON.stringify({ action: "upload", token: adminToken, fileName: file.name, csv: csvText })
+                        body: JSON.stringify({ action: "upload", credential: adminGoogleCredential, fileName: file.name, csv: csvText })
                     });
                     showToast("Permintaan upload dikirim. Memeriksa hasil penyimpanan cloud...", "info");
                     setTimeout(loadCloudDataset, 3500);
@@ -2140,6 +2223,8 @@
                 lucide.createIcons();
             }
             setupEventListeners();
+            initializeGoogleAdminLogin();
+            updateAdminUi(!!adminGoogleCredential);
             loadCloudDataset();
             startCloudAutoRefresh();
         };
