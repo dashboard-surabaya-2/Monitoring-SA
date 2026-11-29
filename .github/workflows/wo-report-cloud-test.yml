@@ -1,6 +1,9 @@
 name: Test Cloud Report Monitoring WO
 
 on:
+  push:
+    paths:
+      - '.github/workflows/wo-report-cloud-test.yml'
   workflow_dispatch:
     inputs:
       dashboard_url:
@@ -36,7 +39,7 @@ jobs:
 
       - name: Open dashboard and run existing report function
         env:
-          DASHBOARD_URL: ${{ inputs.dashboard_url }}
+          DASHBOARD_URL: ${{ inputs.dashboard_url || 'https://dashboard-surabaya-2.github.io/Monitoring-SA/monitoring-wo.html' }}
         run: |
           cat > capture-wo.cjs <<'NODE'
           const { chromium } = require('playwright');
