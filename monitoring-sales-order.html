@@ -1863,7 +1863,7 @@
                 : "Semua ASM • Surabaya 2";
 
             const width = 1080;
-            const rowHeight = 60;
+            const rowHeight = 66;
             const displayRows = asmRanking;
             const tableHeight = 116 + Math.max(displayRows.length, 1) * rowHeight + 54;
             const height = 500 + tableHeight + 70;
@@ -2009,26 +2009,26 @@
 
                     ctx.textAlign = "center";
                     ctx.fillStyle = idx === 0 ? "#d97706" : idx === 1 ? "#64748b" : idx === 2 ? "#c2410c" : "#64748b";
-                    ctx.font = "800 17px 'JetBrains Mono', monospace";
-                    ctx.fillText(String(idx + 1), 82, rY + 38);
+                    ctx.font = "800 20px 'JetBrains Mono', monospace";
+                    ctx.fillText(String(idx + 1), 82, rY + 42);
 
                     ctx.textAlign = "left";
                     ctx.fillStyle = "#0f172a";
-                    ctx.font = "700 16px 'Plus Jakarta Sans', sans-serif";
+                    ctx.font = "800 18px 'Plus Jakarta Sans', sans-serif";
                     const name = String(r.name || "-");
-                    ctx.fillText(name.length > 29 ? name.slice(0, 29) + "…" : name, 150, rY + 38);
+                    ctx.fillText(name.length > 29 ? name.slice(0, 29) + "…" : name, 150, rY + 42);
 
                     ctx.textAlign = "center";
-                    ctx.font = "700 17px 'JetBrains Mono', monospace";
-                    ctx.fillStyle = "#059669"; ctx.fillText(String(r.verified), 475, rY + 38);
-                    ctx.fillStyle = "#2563eb"; ctx.fillText(String(r.newOrder), 570, rY + 38);
-                    ctx.fillStyle = "#d97706"; ctx.fillText(String(r.backToSales), 665, rY + 38);
-                    ctx.fillStyle = "#7c3aed"; ctx.fillText(String(r.backToDs), 760, rY + 38);
-                    ctx.fillStyle = "#e11d48"; ctx.fillText(String(r.rejected), 850, rY + 38);
-                    ctx.fillStyle = "#0f172a"; ctx.font = "800 18px 'JetBrains Mono', monospace";
-                    ctx.fillText(String(r.total), 925, rY + 38);
-                    ctx.fillStyle = "#0284c7"; ctx.font = "700 16px 'JetBrains Mono', monospace";
-                    ctx.fillText(`${rate}%`, 1000, rY + 38);
+                    ctx.font = "800 20px 'JetBrains Mono', monospace";
+                    ctx.fillStyle = "#059669"; ctx.fillText(String(r.verified), 475, rY + 42);
+                    ctx.fillStyle = "#2563eb"; ctx.fillText(String(r.newOrder), 570, rY + 42);
+                    ctx.fillStyle = "#d97706"; ctx.fillText(String(r.backToSales), 665, rY + 42);
+                    ctx.fillStyle = "#7c3aed"; ctx.fillText(String(r.backToDs), 760, rY + 42);
+                    ctx.fillStyle = "#e11d48"; ctx.fillText(String(r.rejected), 850, rY + 42);
+                    ctx.fillStyle = "#0f172a"; ctx.font = "800 22px 'JetBrains Mono', monospace";
+                    ctx.fillText(String(r.total), 925, rY + 42);
+                    ctx.fillStyle = "#0284c7"; ctx.font = "800 19px 'JetBrains Mono', monospace";
+                    ctx.fillText(`${rate}%`, 1000, rY + 42);
                 });
             }
 
@@ -2038,17 +2038,17 @@
             const totalRate = sumTot > 0 ? Math.round((sumV / sumTot) * 100) : 0;
             ctx.textAlign = "left";
             ctx.fillStyle = "#1e1b4b";
-            ctx.font = "800 15px 'Plus Jakarta Sans', sans-serif";
-            ctx.fillText("GRAND TOTAL", 150, footY + 36);
+            ctx.font = "800 17px 'Plus Jakarta Sans', sans-serif";
+            ctx.fillText("GRAND TOTAL", 150, footY + 40);
             ctx.textAlign = "center";
-            ctx.font = "800 17px 'JetBrains Mono', monospace";
-            ctx.fillStyle = "#059669"; ctx.fillText(String(sumV), 475, footY + 36);
-            ctx.fillStyle = "#2563eb"; ctx.fillText(String(sumN), 570, footY + 36);
-            ctx.fillStyle = "#d97706"; ctx.fillText(String(sumBts), 665, footY + 36);
-            ctx.fillStyle = "#7c3aed"; ctx.fillText(String(sumBtds), 760, footY + 36);
-            ctx.fillStyle = "#e11d48"; ctx.fillText(String(sumRej), 850, footY + 36);
-            ctx.fillStyle = "#312e81"; ctx.fillText(String(sumTot), 925, footY + 36);
-            ctx.fillStyle = "#0284c7"; ctx.fillText(`${totalRate}%`, 1000, footY + 36);
+            ctx.font = "800 20px 'JetBrains Mono', monospace";
+            ctx.fillStyle = "#059669"; ctx.fillText(String(sumV), 475, footY + 40);
+            ctx.fillStyle = "#2563eb"; ctx.fillText(String(sumN), 570, footY + 40);
+            ctx.fillStyle = "#d97706"; ctx.fillText(String(sumBts), 665, footY + 40);
+            ctx.fillStyle = "#7c3aed"; ctx.fillText(String(sumBtds), 760, footY + 40);
+            ctx.fillStyle = "#e11d48"; ctx.fillText(String(sumRej), 850, footY + 40);
+            ctx.fillStyle = "#312e81"; ctx.fillText(String(sumTot), 925, footY + 40);
+            ctx.fillStyle = "#0284c7"; ctx.fillText(`${totalRate}%`, 1000, footY + 40);
 
             ctx.textAlign = "center";
             ctx.fillStyle = "#94a3b8";
