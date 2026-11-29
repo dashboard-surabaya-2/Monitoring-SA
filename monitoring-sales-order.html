@@ -2014,9 +2014,24 @@
 
                     ctx.textAlign = "left";
                     ctx.fillStyle = "#0f172a";
-                    ctx.font = "800 18px 'Plus Jakarta Sans', sans-serif";
                     const name = String(r.name || "-");
-                    ctx.fillText(name.length > 29 ? name.slice(0, 29) + "…" : name, 150, rY + 42);
+                    // Fit each ASM name inside its own column; never let it touch Verified.
+                    const nameX = 150;
+                    const nameMaxWidth = 270; // ends at x=420, leaving clear space before Verified at x=475
+                    let nameFontSize = 18;
+                    ctx.font = `800 ${nameFontSize}px 'Plus Jakarta Sans', sans-serif`;
+                    while (nameFontSize > 10 && ctx.measureText(name).width > nameMaxWidth) {
+                        nameFontSize -= 1;
+                        ctx.font = `800 ${nameFontSize}px 'Plus Jakarta Sans', sans-serif`;
+                    }
+                    let fittedName = name;
+                    if (ctx.measureText(fittedName).width > nameMaxWidth) {
+                        while (fittedName.length > 1 && ctx.measureText(fittedName + "…").width > nameMaxWidth) {
+                            fittedName = fittedName.slice(0, -1);
+                        }
+                        fittedName += "…";
+                    }
+                    ctx.fillText(fittedName, nameX, rY + 42);
 
                     ctx.textAlign = "center";
                     ctx.font = "800 20px 'JetBrains Mono', monospace";
