@@ -95,10 +95,10 @@
   .mobile-dashboard-nav{display:none}
   @media(max-width:640px){
     body{padding-bottom:calc(72px + env(safe-area-inset-bottom))!important}
-    .mobile-dashboard-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.25rem;position:fixed;left:0;right:0;bottom:0;z-index:80;padding:.45rem .5rem calc(.45rem + env(safe-area-inset-bottom));background:rgba(255,255,255,.97);border-top:1px solid #dbe2ea;box-shadow:0 -5px 18px rgba(15,23,42,.10);backdrop-filter:blur(12px)}
+    .mobile-dashboard-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.25rem;position:fixed;left:0;right:0;bottom:0;z-index:80;padding:.45rem .5rem calc(.45rem + env(safe-area-inset-bottom));background:rgba(255,255,255,.97);border-top:1px solid #dbe2ea;box-shadow:0 -5px 18px rgba(15,23,42,.10);backdrop-filter:blur(12px)}
     .mobile-dashboard-nav a{display:flex;min-width:0;min-height:52px;flex-direction:column;align-items:center;justify-content:center;gap:.12rem;border-radius:.75rem;color:#475569;text-decoration:none;font-weight:700}
     .mobile-dashboard-nav a span{font-size:1.25rem;line-height:1.25}
-    .mobile-dashboard-nav a small{font-size:.68rem;line-height:1.2;white-space:nowrap}
+    .mobile-dashboard-nav a small{font-size:.61rem;line-height:1.15;white-space:nowrap}
     .mobile-dashboard-nav a.active{background:#e0e7ff;color:#4338ca}
   }
 
@@ -155,7 +155,8 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
       <a href="index.html?dashboard=sa" onclick="event.preventDefault(); if(window.parent!==window){window.parent.postMessage({type:'MORA_DASHBOARD_NAVIGATE',dashboard:'sa'},window.location.origin);}else{window.location.href='index.html?dashboard=sa';} return false;"><span aria-hidden="true">⌂</span><small>Dashboard</small></a>
       <a href="index.html?dashboard=wo" onclick="event.preventDefault(); if(window.parent!==window){window.parent.postMessage({type:'MORA_DASHBOARD_NAVIGATE',dashboard:'wo'},window.location.origin);}else{window.location.href='index.html?dashboard=wo';} return false;" class="active" aria-current="page"><span aria-hidden="true">▣</span><small>Monitoring WO</small></a>
       <a href="index.html?dashboard=ctj" onclick="event.preventDefault(); if(window.parent!==window){window.parent.postMessage({type:'MORA_DASHBOARD_NAVIGATE',dashboard:'ctj'},window.location.origin);}else{window.location.href='index.html?dashboard=ctj';} return false;"><span aria-hidden="true">⌖</span><small>Monitoring CTJ</small></a>
-    </nav>
+      <a href="index.html?dashboard=so" onclick="event.preventDefault(); if(window.parent!==window){window.parent.postMessage({type:'MORA_DASHBOARD_NAVIGATE',dashboard:'so'},window.location.origin);}else{window.location.href='index.html?dashboard=so';} return false;"><span aria-hidden="true">▤</span><small>Monitoring SO</small></a>
+  </nav>
 
 
     <!-- Toast Notification Container -->
