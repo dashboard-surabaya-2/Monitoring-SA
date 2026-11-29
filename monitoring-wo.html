@@ -676,12 +676,12 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
           <div class="overflow-x-auto rounded-xl border border-slate-200"><table class="w-full min-w-[1050px] text-sm text-left">
             <thead class="bg-slate-100 text-slate-600 uppercase text-[11px] tracking-wider"><tr>
               <th class="px-3 py-3 text-center">Rank</th><th class="px-3 py-3 min-w-[190px]">Nama Cluster</th>
-              <th class="px-3 py-3 text-center">Total WO</th><th class="px-3 py-3 text-center">Avg Repetition</th>
+              <th class="px-3 py-3 text-center">Total WO</th>
               <th class="px-3 py-3 text-center">WO Bersih</th><th class="px-3 py-3 text-center">Completed</th>
               <th class="px-3 py-3 text-center">New</th><th class="px-3 py-3 text-center">In Progress</th>
               <th class="px-3 py-3 text-center">Cancelled</th><th class="px-3 py-3 text-center">Unsuccessful</th>
             </tr></thead>
-            <tbody id="cluster-ranking-tbody" class="divide-y divide-slate-100"><tr><td colspan="10" class="px-3 py-6 text-center text-slate-400">Belum ada data cluster</td></tr></tbody>
+            <tbody id="cluster-ranking-tbody" class="divide-y divide-slate-100"><tr><td colspan="9" class="px-3 py-6 text-center text-slate-400">Belum ada data cluster</td></tr></tbody>
             <tfoot id="cluster-ranking-tfoot" class="bg-slate-900 text-white font-extrabold"></tfoot>
           </table></div>
         </section>
@@ -1509,10 +1509,9 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
             const stats = new Map();
             filteredWorkOrders.forEach(wo => {
                 const name = cleanText(wo.clusterName) || "Tidak diketahui";
-                if (!stats.has(name)) stats.set(name, {total:0,repTotal:0,completed:0,progress:0,newCount:0,unsuccessful:0,cancelled:0});
+                if (!stats.has(name)) stats.set(name, {total:0,completed:0,progress:0,newCount:0,unsuccessful:0,cancelled:0});
                 const item = stats.get(name);
                 item.total++;
-                item.repTotal += Number(wo.woRepitation) || 1;
                 const status = normalizeStatus(wo.appointmentStatus || wo.statusWO || "");
                 if (status === "Completed") item.completed++;
                 else if (status === "In Progress") item.progress++;
@@ -1521,8 +1520,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
                 else if (status === "Cancelled") item.cancelled++;
             });
             const rows = Array.from(stats.entries()).map(([name,item]) => ({
-                name,...item,clean:item.completed+item.newCount+item.progress,
-                avgRep:item.total ? item.repTotal/item.total : 0
+                name,...item,clean:item.completed+item.newCount+item.progress
             })).sort((a,b) => b.total-a.total || a.name.localeCompare(b.name,"id"));
             if (totalLabel) totalLabel.textContent = rows.length.toLocaleString("id-ID") + " Cluster";
             if (!rows.length) {
@@ -1536,7 +1534,6 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
                 "<td class='px-3 py-3 text-center font-extrabold "+(index<3?"text-amber-600":"text-slate-500")+"'>"+(index+1)+"</td>"+
                 "<td class='px-3 py-3 font-bold text-slate-800'>"+safe(r.name)+"</td>"+
                 "<td class='px-3 py-3 text-center font-extrabold text-amber-800'>"+fmt(r.total)+"</td>"+
-                "<td class='px-3 py-3 text-center font-semibold text-slate-700'>"+r.avgRep.toFixed(2)+"x</td>"+
                 "<td class='px-3 py-3 text-center font-bold text-cyan-700'>"+fmt(r.clean)+"</td>"+
                 "<td class='px-3 py-3 text-center font-bold text-emerald-700'>"+fmt(r.completed)+"</td>"+
                 "<td class='px-3 py-3 text-center font-semibold text-indigo-700'>"+fmt(r.newCount)+"</td>"+
@@ -1544,12 +1541,11 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
                 "<td class='px-3 py-3 text-center font-semibold text-slate-600'>"+fmt(r.cancelled)+"</td>"+
                 "<td class='px-3 py-3 text-center font-semibold text-rose-700'>"+fmt(r.unsuccessful)+"</td></tr>").join("");
             const totals = rows.reduce((sum,r) => {
-                ["total","repTotal","clean","completed","newCount","progress","cancelled","unsuccessful"].forEach(k => sum[k]+=r[k]);
+                ["total","clean","completed","newCount","progress","cancelled","unsuccessful"].forEach(k => sum[k]+=r[k]);
                 return sum;
             },{total:0,repTotal:0,clean:0,completed:0,newCount:0,progress:0,cancelled:0,unsuccessful:0});
             tfoot.innerHTML = "<tr><td colspan='2' class='px-3 py-3 uppercase tracking-wider text-xs'>Grand Total</td>"+
                 "<td class='px-3 py-3 text-center'>"+fmt(totals.total)+"</td>"+
-                "<td class='px-3 py-3 text-center'>"+(totals.total?(totals.repTotal/totals.total).toFixed(2):"0.00")+"x</td>"+
                 "<td class='px-3 py-3 text-center'>"+fmt(totals.clean)+"</td>"+
                 "<td class='px-3 py-3 text-center'>"+fmt(totals.completed)+"</td>"+
                 "<td class='px-3 py-3 text-center'>"+fmt(totals.newCount)+"</td>"+
