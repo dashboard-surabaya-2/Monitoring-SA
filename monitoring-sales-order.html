@@ -1921,7 +1921,9 @@
                 ctx.fillText(c.label, x + 22, y + 34);
                 ctx.fillStyle = "#0f172a";
                 ctx.font = "800 44px 'JetBrains Mono', monospace";
-                ctx.fillText(String(c.val), x + 22, y + 86);
+                ctx.textAlign = "center";
+                ctx.fillText(String(c.val), x + topCardW / 2, y + 86);
+                ctx.textAlign = "left";
                 ctx.fillStyle = "#64748b";
                 ctx.font = "600 12px 'Plus Jakarta Sans', sans-serif";
                 ctx.fillText(c.sub, x + 22, y + 110);
