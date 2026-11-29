@@ -61,6 +61,7 @@ jobs:
                 typeof filteredWorkOrders !== 'undefined' &&
                 Array.isArray(filteredWorkOrders) &&
                 filteredWorkOrders.length > 0,
+                null,
                 { timeout: 120000 }
               );
 
