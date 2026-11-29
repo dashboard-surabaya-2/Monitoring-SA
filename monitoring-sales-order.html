@@ -730,12 +730,20 @@
 
         let cloudRefreshTimer = null;
         let cloudLoadInProgress = false;
+        let cloudRequestSequence = 0;
+        let cloudRequestTimeout = null;
         let lastCloudUpdatedAt = "";
 
         function setCloudStatus(message, tone = "neutral") {
             const el = document.getElementById("cloudSyncStatus");
             if (!el) return;
-            const tones = { neutral: "text-slate-500", success: "text-emerald-600", error: "text-rose-600", loading: "text-indigo-600" };
+            const tones = {
+                neutral: "text-slate-500",
+                success: "text-emerald-600",
+                error: "text-rose-600",
+                loading: "text-indigo-600",
+                warning: "text-amber-600"
+            };
             el.className = "text-[10px] font-semibold mt-0.5 " + (tones[tone] || tones.neutral);
             el.textContent = message;
         }
@@ -751,26 +759,59 @@
             finalizeDatasetLoad(0, true);
         }
 
+        function finishCloudRequest(script, callbackName) {
+            if (cloudRequestTimeout) {
+                clearTimeout(cloudRequestTimeout);
+                cloudRequestTimeout = null;
+            }
+            cloudLoadInProgress = false;
+            if (script && script.parentNode) script.parentNode.removeChild(script);
+            if (callbackName && Object.prototype.hasOwnProperty.call(window, callbackName)) {
+                try { delete window[callbackName]; } catch (ignored) { window[callbackName] = undefined; }
+            }
+        }
+
         function manualRefreshCloud() {
             if (cloudLoadInProgress) {
                 showToast("Cloud sedang diperbarui. Mohon tunggu sebentar.", "info");
                 return;
             }
-            loadCloudDataset();
+            loadCloudDataset(true);
         }
 
-        function loadCloudDataset() {
+        function loadCloudDataset(manual = false) {
             if (!isCloudConfigured()) {
                 setCloudStatus("Backend cloud belum dipasang. Menampilkan data demo bawaan.", "neutral");
                 if (!appState.allRecords.length) showEmptyCloudDataset();
                 return;
             }
             if (cloudLoadInProgress) return;
+
             cloudLoadInProgress = true;
-            setCloudStatus("Mengambil data bersama dari cloud...", "loading");
-            const callbackName = "__moraSoCloudCallback";
+            if (!appState.allRecords.length) {
+                setCloudStatus("Mengambil data bersama dari cloud...", "loading");
+            } else if (manual) {
+                setCloudStatus("Memperbarui cloud • data terakhir tetap tersedia...", "loading");
+            }
+
+            const requestId = ++cloudRequestSequence;
+            const callbackName = "__moraSoCloudCallback_" + requestId;
+            let completed = false;
+            const script = document.createElement("script");
+            script.id = "moraCloudJsonp_" + requestId;
+            script.async = true;
+            script.referrerPolicy = "no-referrer";
+
+            const complete = function() {
+                if (completed) return;
+                completed = true;
+                finishCloudRequest(script, callbackName);
+            };
+
             window[callbackName] = function(payload) {
-                cloudLoadInProgress = false;
+                if (completed) return;
+                complete();
+
                 if (payload && payload.lastUploadStatus) {
                     const uploadStatus = payload.lastUploadStatus;
                     const statusTimestamp = Number(uploadStatus.timestamp || 0);
@@ -780,40 +821,71 @@
                             showToast("CSV berhasil disimpan ke cloud: " + (uploadStatus.fileName || ""), "success");
                         } else {
                             showToast("Upload ditolak: " + (uploadStatus.message || "Kesalahan tidak diketahui"), "error");
-                            setCloudStatus("Upload gagal: " + (uploadStatus.message || "Periksa konfigurasi backend."), "error");
                         }
                     } else if (lastUploadStartedAt === 0 && statusTimestamp > lastUploadStatusShownAt) {
-                        // Remember the existing status on initial page load so it is not mistaken for a new upload result.
                         lastUploadStatusShownAt = statusTimestamp;
                     }
                 }
-                if (payload && payload.ok && typeof payload.csv === "string" && payload.csv.length) {
-                    const cloudVersion = String(payload.updatedAt || payload.fileName || "");
-                    if (cloudVersion !== lastCloudUpdatedAt) {
-                        lastCloudUpdatedAt = cloudVersion;
-                        appState.fileName = payload.fileName || "Dataset cloud";
-                        ingestCsvText(payload.csv, appState.fileName);
+
+                if (payload && payload.ok && typeof payload.csv === "string" && payload.csv.trim()) {
+                    try {
+                        const cloudVersion = String(payload.updatedAt || payload.fileName || "");
+                        if (cloudVersion !== lastCloudUpdatedAt || !appState.allRecords.length) {
+                            appState.fileName = payload.fileName || "Dataset cloud";
+                            ingestCsvText(payload.csv, appState.fileName);
+                            lastCloudUpdatedAt = cloudVersion;
+                        }
+                        setCloudStatus("Data cloud aktif • diperbarui " + (payload.updatedAt || "terakhir"), "success");
+                    } catch (parseError) {
+                        if (appState.allRecords.length) {
+                            setCloudStatus("CSV terbaru gagal diproses • data terakhir tetap ditampilkan", "warning");
+                        } else {
+                            setCloudStatus("Gagal memproses CSV cloud: " + String(parseError.message || parseError), "error");
+                            showEmptyCloudDataset();
+                        }
                     }
-                    setCloudStatus("Data cloud aktif • diperbarui " + (payload.updatedAt || "terakhir"), "success");
-                } else {
-                    setCloudStatus("Belum ada CSV di cloud. Admin perlu mengunggah dataset pertama.", "neutral");
-                    if (!appState.allRecords.length) showEmptyCloudDataset();
+                    return;
                 }
-                const pending = document.getElementById("moraCloudJsonp");
-                if (pending) pending.remove();
-                delete window[callbackName];
+
+                const noDataset = payload && payload.ok === false &&
+                    /belum ada dataset/i.test(String(payload.message || ""));
+                if (noDataset && !appState.allRecords.length) {
+                    setCloudStatus("Belum ada CSV di cloud. Admin perlu mengunggah dataset pertama.", "neutral");
+                    showEmptyCloudDataset();
+                } else if (appState.allRecords.length) {
+                    setCloudStatus("Cloud belum merespons data terbaru • menampilkan dataset terakhir yang berhasil dimuat", "warning");
+                } else {
+                    setCloudStatus("Cloud merespons tanpa dataset yang valid. " + String(payload && payload.message || "Periksa penyimpanan cloud."), "error");
+                    showEmptyCloudDataset();
+                }
             };
-            const script = document.createElement("script");
-            script.id = "moraCloudJsonp";
+
             script.onerror = function() {
-                cloudLoadInProgress = false;
-                setCloudStatus("Gagal menghubungi cloud. Periksa URL deployment Apps Script.", "error");
-                if (!appState.allRecords.length) showEmptyCloudDataset();
-                script.remove();
-                delete window[callbackName];
+                if (completed) return;
+                complete();
+                if (appState.allRecords.length) {
+                    setCloudStatus("Koneksi cloud sementara terganggu • data terakhir tetap ditampilkan", "warning");
+                } else {
+                    setCloudStatus("Gagal menghubungi cloud. Periksa deployment Apps Script.", "error");
+                    showEmptyCloudDataset();
+                }
             };
-            script.src = CLOUD_API_URL + (CLOUD_API_URL.indexOf("?") >= 0 ? "&" : "?") +
-                "action=read&callback=" + callbackName + "&_=" + Date.now();
+
+            cloudRequestTimeout = setTimeout(function() {
+                if (completed) return;
+                complete();
+                if (appState.allRecords.length) {
+                    setCloudStatus("Cloud belum merespons • data terakhir tetap ditampilkan", "warning");
+                } else {
+                    setCloudStatus("Waktu koneksi cloud habis. Coba Refresh Cloud kembali.", "error");
+                    showEmptyCloudDataset();
+                }
+            }, 15000);
+
+            const separator = CLOUD_API_URL.indexOf("?") >= 0 ? "&" : "?";
+            script.src = CLOUD_API_URL + separator +
+                "action=read&callback=" + encodeURIComponent(callbackName) +
+                "&_mora_refresh=" + Date.now() + "_" + requestId;
             document.head.appendChild(script);
         }
 
