@@ -275,7 +275,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
 <body class="antialiased min-h-screen flex flex-col">
   <!-- Navigasi cepat dashboard untuk HP -->
   <nav class="mobile-dashboard-nav" aria-label="Navigasi dashboard">
-    <a href="index.html?dashboard=sa" onclick="event.preventDefault(); if(window.parent!==window){window.parent.postMessage({type:'MORA_DASHBOARD_NAVIGATE',dashboard:'sa'},window.location.origin);}else{window.location.href='index.html?dashboard=sa';} return false;"><span aria-hidden="true">⌂</span><small>Dashboard</small></a>
+    <a href="index.html?dashboard=sa" onclick="event.preventDefault(); if(window.parent!==window){window.parent.postMessage({type:'MORA_DASHBOARD_NAVIGATE',dashboard:'sa'},window.location.origin);}else{window.location.href='index.html?dashboard=sa';} return false;"><span aria-hidden="true">⌂</span><small>Monitoring SA</small></a>
     <a href="index.html?dashboard=wo" onclick="event.preventDefault(); if(window.parent!==window){window.parent.postMessage({type:'MORA_DASHBOARD_NAVIGATE',dashboard:'wo'},window.location.origin);}else{window.location.href='index.html?dashboard=wo';} return false;"><span aria-hidden="true">▣</span><small>Monitoring WO</small></a>
     <a href="index.html?dashboard=ctj" onclick="event.preventDefault(); if(window.parent!==window){window.parent.postMessage({type:'MORA_DASHBOARD_NAVIGATE',dashboard:'ctj'},window.location.origin);}else{window.location.href='index.html?dashboard=ctj';} return false;" class="active" aria-current="page"><span aria-hidden="true">⌖</span><small>Monitoring CTJ</small></a>
       <a href="index.html?dashboard=so" onclick="event.preventDefault(); if(window.parent!==window){window.parent.postMessage({type:'MORA_DASHBOARD_NAVIGATE',dashboard:'so'},window.location.origin);}else{window.location.href='index.html?dashboard=so';} return false;"><span aria-hidden="true">▤</span><small>Monitoring SO</small></a>
@@ -3246,20 +3246,19 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
 (function(){
   const nav=document.querySelector('.mobile-dashboard-nav');
   if(!nav) return;
-  let idleTimer=null;
-  const nearBottom=()=>window.innerHeight+window.scrollY>=document.documentElement.scrollHeight-28;
-  const show=()=>nav.classList.add('is-visible');
+  let initialTimer=null;
   const hide=()=>nav.classList.remove('is-visible');
+  if(window.innerWidth<=640){
+    nav.classList.add('is-visible');
+    initialTimer=setTimeout(hide,4000);
+  }
   const onScroll=()=>{
-    show();
-    if(idleTimer) clearTimeout(idleTimer);
-    if(nearBottom()) return;
-    idleTimer=setTimeout(()=>{ if(!nearBottom()) hide(); },850);
+    if(initialTimer){clearTimeout(initialTimer);initialTimer=null;}
+    hide();
   };
   window.addEventListener('scroll',onScroll,{passive:true});
   window.addEventListener('touchmove',onScroll,{passive:true});
-  window.addEventListener('resize',()=>{ if(nearBottom()) show(); });
-  if(nearBottom()) show();
+  window.addEventListener('resize',()=>{if(window.innerWidth>640) hide();},{passive:true});
 })();
 </script>
 
