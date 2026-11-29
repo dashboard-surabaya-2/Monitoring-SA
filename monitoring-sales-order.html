@@ -441,8 +441,8 @@
                             <tr class="bg-slate-50/95 border-b border-slate-200/80 text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
                                 <th class="py-3.5 px-4 text-center w-16">Rank</th>
                                 <th class="py-3.5 px-4">Nama AE</th>
-                                <th class="py-3.5 px-4 text-center text-slate-900">Total SO</th>
                                 <th class="py-3.5 px-4">Nama ASM</th>
+                                <th class="py-3.5 px-4 text-center text-slate-900">Total SO</th>
                                 <th class="py-3.5 px-3 text-center text-emerald-700">Verified</th>
                                 <th class="py-3.5 px-3 text-center text-blue-700">New Order</th>
                                 <th class="py-3.5 px-3 text-center text-amber-700">Back To Sales</th>
@@ -1485,7 +1485,7 @@
                 return;
             }
 
-            let sumV = 0, sumN = 0, sumBts = 0, sumBtds = 0, sumRej = 0, sumTot = 0;
+            let sumV = 0, sumN = 0, sumBts = 0, sumBtds = 0, sumRej = 0, sumTot = 0, sumSoHariIni = 0;
 
             tbody.innerHTML = ranking.map((row, idx) => {
                 sumV += row.verified;
@@ -1577,8 +1577,8 @@
                                 <span class="font-bold text-slate-900">${escapeHtml(row.name)}</span>
                             </div>
                         </td>
-                        <td class="py-3.5 px-4 text-center font-mono-num font-extrabold text-slate-900 bg-slate-50/70">${row.total}</td>
                         <td class="py-3.5 px-4 text-xs font-semibold text-slate-500">${escapeHtml(row.asm)}</td>
+                        <td class="py-3.5 px-4 text-center font-mono-num font-extrabold text-slate-900 bg-slate-50/70">${row.total}</td>
                         <td class="py-3.5 px-3 text-center font-mono-num font-bold text-emerald-700">${row.verified}</td>
                         <td class="py-3.5 px-3 text-center font-mono-num font-bold text-blue-700">${row.newOrder}</td>
                         <td class="py-3.5 px-3 text-center font-mono-num font-bold text-amber-700">${row.backToSales}</td>
@@ -1857,8 +1857,24 @@
 
             const scopedRecords = getScopedRecords();
             const kpis = computeKpiBuckets(scopedRecords, appState.refDate);
-            // Report gambar hanya menampilkan ranking ASM, bukan ranking AE.
-            const asmRanking = buildRankingRows(scopedRecords, appState.refDate, "asm");
+            // Total SO = Last Auto Assign hari ini; SO Hari Ini = Request Date hari ini tanpa Rejected.
+            const asmRankingBase = buildRankingRows(scopedRecords, appState.refDate, "asm");
+            const totalSoByAsm = new Map();
+            const seenSoByAsm = new Map();
+            kpis.total_so.forEach(item => {
+                const asmName = item.asm || "-";
+                if (!seenSoByAsm.has(asmName)) seenSoByAsm.set(asmName, new Set());
+                const seen = seenSoByAsm.get(asmName);
+                if (!seen.has(item.reqNo)) {
+                    seen.add(item.reqNo);
+                    totalSoByAsm.set(asmName, (totalSoByAsm.get(asmName) || 0) + 1);
+                }
+            });
+            const asmRanking = asmRankingBase.map(row => ({
+                ...row,
+                totalLaa: totalSoByAsm.get(row.name) || 0,
+                soHariIni: row.total
+            }));
             const formattedDate = formatIndoDate(appState.refDate);
 
             const scopeLabel = appState.selectedAsm
@@ -1976,12 +1992,13 @@
             const cols = [
                 { label: "RANK", x: 82, align: "center" },
                 { label: "NAMA ASM", x: 150, align: "left" },
-                { label: "TOTAL SO", x: 435, align: "center" },
-                { label: "VERIFIED", x: 535, align: "center" },
-                { label: "NEW ORDER", x: 625, align: "center" },
-                { label: "BACK TO SALES", x: 715, align: "center" },
-                { label: "BACK TO DS", x: 805, align: "center" },
-                { label: "REJECTED", x: 895, align: "center" },
+                { label: "TOTAL SO", x: 365, align: "center" },
+                { label: "SO HARI INI", x: 455, align: "center" },
+                { label: "VERIFIED", x: 555, align: "center" },
+                { label: "NEW ORDER", x: 645, align: "center" },
+                { label: "BACK TO SALES", x: 735, align: "center" },
+                { label: "BACK TO DS", x: 825, align: "center" },
+                { label: "REJECTED", x: 910, align: "center" },
                 { label: "RATE", x: 1000, align: "center" }
             ];
             ctx.fillStyle = "#475569";
@@ -2009,8 +2026,9 @@
                     sumBts += r.backToSales;
                     sumBtds += r.backToDs;
                     sumRej += r.rejected;
-                    sumTot += r.total;
-                    const rate = r.total > 0 ? Math.round((r.verified / r.total) * 100) : 0;
+                    sumTot += r.totalLaa;
+                    sumSoHariIni += r.soHariIni;
+                    const rate = r.totalLaa > 0 ? Math.round((r.verified / r.totalLaa) * 100) : 0;
 
                     ctx.textAlign = "center";
                     ctx.fillStyle = idx === 0 ? "#d97706" : idx === 1 ? "#64748b" : idx === 2 ? "#c2410c" : "#64748b";
@@ -2022,7 +2040,7 @@
                     const name = String(r.name || "-");
                     // Fit each ASM name inside its own column; never let it touch Verified.
                     const nameX = 150;
-                    const nameMaxWidth = 230; // ends at x=380, leaving clear space before Total SO at x=435
+                    const nameMaxWidth = 175; // leaves room for Total SO and SO Hari Ini columns
                     let nameFontSize = 18;
                     ctx.font = `800 ${nameFontSize}px 'Plus Jakarta Sans', sans-serif`;
                     while (nameFontSize > 10 && ctx.measureText(name).width > nameMaxWidth) {
@@ -2041,13 +2059,14 @@
                     ctx.textAlign = "center";
                     ctx.font = "800 20px 'JetBrains Mono', monospace";
                     ctx.fillStyle = "#0f172a"; ctx.font = "800 22px 'JetBrains Mono', monospace";
-                    ctx.fillText(String(r.total), 435, rY + 42);
-                    ctx.font = "800 20px 'JetBrains Mono', monospace";
-                    ctx.fillStyle = "#059669"; ctx.fillText(String(r.verified), 535, rY + 42);
-                    ctx.fillStyle = "#2563eb"; ctx.fillText(String(r.newOrder), 625, rY + 42);
-                    ctx.fillStyle = "#d97706"; ctx.fillText(String(r.backToSales), 715, rY + 42);
-                    ctx.fillStyle = "#7c3aed"; ctx.fillText(String(r.backToDs), 805, rY + 42);
-                    ctx.fillStyle = "#e11d48"; ctx.fillText(String(r.rejected), 895, rY + 42);
+                    ctx.fillText(String(r.totalLaa), 365, rY + 42);
+                    ctx.fillStyle = "#0284c7"; ctx.font = "800 20px 'JetBrains Mono', monospace";
+                    ctx.fillText(String(r.soHariIni), 455, rY + 42);
+                    ctx.fillStyle = "#059669"; ctx.fillText(String(r.verified), 555, rY + 42);
+                    ctx.fillStyle = "#2563eb"; ctx.fillText(String(r.newOrder), 645, rY + 42);
+                    ctx.fillStyle = "#d97706"; ctx.fillText(String(r.backToSales), 735, rY + 42);
+                    ctx.fillStyle = "#7c3aed"; ctx.fillText(String(r.backToDs), 825, rY + 42);
+                    ctx.fillStyle = "#e11d48"; ctx.fillText(String(r.rejected), 910, rY + 42);
                     ctx.fillStyle = "#0284c7"; ctx.font = "800 19px 'JetBrains Mono', monospace";
                     ctx.fillText(`${rate}%`, 1000, rY + 42);
                 });
@@ -2063,12 +2082,13 @@
             ctx.fillText("GRAND TOTAL", 150, footY + 40);
             ctx.textAlign = "center";
             ctx.font = "800 20px 'JetBrains Mono', monospace";
-            ctx.fillStyle = "#312e81"; ctx.fillText(String(sumTot), 435, footY + 40);
-            ctx.fillStyle = "#059669"; ctx.fillText(String(sumV), 535, footY + 40);
-            ctx.fillStyle = "#2563eb"; ctx.fillText(String(sumN), 625, footY + 40);
-            ctx.fillStyle = "#d97706"; ctx.fillText(String(sumBts), 715, footY + 40);
-            ctx.fillStyle = "#7c3aed"; ctx.fillText(String(sumBtds), 805, footY + 40);
-            ctx.fillStyle = "#e11d48"; ctx.fillText(String(sumRej), 895, footY + 40);
+            ctx.fillStyle = "#312e81"; ctx.fillText(String(sumTot), 365, footY + 40);
+            ctx.fillStyle = "#0284c7"; ctx.fillText(String(sumSoHariIni), 455, footY + 40);
+            ctx.fillStyle = "#059669"; ctx.fillText(String(sumV), 555, footY + 40);
+            ctx.fillStyle = "#2563eb"; ctx.fillText(String(sumN), 645, footY + 40);
+            ctx.fillStyle = "#d97706"; ctx.fillText(String(sumBts), 735, footY + 40);
+            ctx.fillStyle = "#7c3aed"; ctx.fillText(String(sumBtds), 825, footY + 40);
+            ctx.fillStyle = "#e11d48"; ctx.fillText(String(sumRej), 910, footY + 40);
             ctx.fillStyle = "#0284c7"; ctx.fillText(`${totalRate}%`, 1000, footY + 40);
 
             ctx.textAlign = "center";
