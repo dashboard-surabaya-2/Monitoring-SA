@@ -1317,7 +1317,7 @@
          * - Verified: Last Auto Assign today only
          * - New Order: includes Blank FAB Status
          * - Back To Sales & Back To DS: active pipeline
-         * - Rejected: Request Date today only
+         * - Rejected: Last Auto Assign today only
          * - Total SO: all KPI items whose Last Auto Assign is today
          * - Total SO Hari Ini: all Request Date today minus Rejected
          * - SO Bersih: all KPI counts excluding Rejected
@@ -1327,7 +1327,7 @@
             const newOrder = records.filter(r => r.fabStatus === "New Order" && (r.laaDate === refDate || r.reqDate === refDate));
             const backToSales = records.filter(r => r.fabStatus === "Back To Sales" && (r.laaDate === refDate || r.reqDate === refDate));
             const backToDs = records.filter(r => r.fabStatus === "Back To DS" && (r.laaDate === refDate || r.reqDate === refDate));
-            const rejected = records.filter(r => r.fabStatus === "Rejected" && r.reqDate === refDate);
+            const rejected = records.filter(r => r.fabStatus === "Rejected" && r.laaDate === refDate);
 
             // Total SO: all KPI items with Last Auto Assign today
             const totalSoMap = new Map();
