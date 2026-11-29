@@ -1577,14 +1577,13 @@
                                 <span class="font-bold text-slate-900">${escapeHtml(row.name)}</span>
                             </div>
                         </td>
-                        <td class="py-3.5 px-4 text-xs font-semibold text-slate-500">${escapeHtml(row.asm)}</td>
                         <td class="py-3.5 px-4 text-center font-mono-num font-extrabold text-slate-900 bg-slate-50/70">${row.total}</td>
+                        <td class="py-3.5 px-4 text-xs font-semibold text-slate-500">${escapeHtml(row.asm)}</td>
                         <td class="py-3.5 px-3 text-center font-mono-num font-bold text-emerald-700">${row.verified}</td>
                         <td class="py-3.5 px-3 text-center font-mono-num font-bold text-blue-700">${row.newOrder}</td>
                         <td class="py-3.5 px-3 text-center font-mono-num font-bold text-amber-700">${row.backToSales}</td>
                         <td class="py-3.5 px-3 text-center font-mono-num font-bold text-purple-700">${row.backToDs}</td>
                         <td class="py-3.5 px-3 text-center font-mono-num font-bold text-rose-600">${row.rejected}</td>
-                        <td class="py-3.5 px-4 text-center font-mono-num font-extrabold text-slate-900 bg-slate-50/70">${row.total}</td>
                         <td class="py-3.5 px-4">
                             <div class="flex items-center gap-2.5">
                                 <div class="flex-1 h-2 rounded-full bg-slate-100 overflow-hidden">
@@ -1601,8 +1600,9 @@
             tfoot.innerHTML = `
                 <tr>
                     <td class="py-3.5 px-4 text-center text-slate-400">-</td>
-                    <td class="py-3.5 px-4 text-slate-900 uppercase tracking-wider text-xs" colspan="2">Grand Total AE</td>
+                    <td class="py-3.5 px-4 text-slate-900 uppercase tracking-wider text-xs">Grand Total AE</td>
                     <td class="py-3.5 px-4 text-center font-mono-num text-indigo-700">${sumTot}</td>
+                    <td class="py-3.5 px-4"></td>
                     <td class="py-3.5 px-3 text-center font-mono-num text-emerald-700">${sumV}</td>
                     <td class="py-3.5 px-3 text-center font-mono-num text-blue-700">${sumN}</td>
                     <td class="py-3.5 px-3 text-center font-mono-num text-amber-700">${sumBts}</td>
