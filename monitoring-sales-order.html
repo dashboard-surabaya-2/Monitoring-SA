@@ -1868,8 +1868,12 @@
             const tableHeight = 116 + Math.max(displayRows.length, 1) * rowHeight + 54;
             const height = 500 + tableHeight + 70;
 
-            canvas.width = width;
-            canvas.height = height;
+            // Render at 2x backing resolution for sharper text and table details.
+            // CSS keeps the preview at its normal responsive display size.
+            const exportScale = 2;
+            canvas.width = width * exportScale;
+            canvas.height = height * exportScale;
+            ctx.setTransform(exportScale, 0, 0, exportScale, 0, 0);
 
             ctx.fillStyle = "#f3f6fb";
             ctx.fillRect(0, 0, width, height);
@@ -2111,7 +2115,7 @@
             }
 
             try {
-                const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", 0.92));
+                const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", 0.98));
                 if (!blob) throw new Error("Gagal membuat file PNG.");
 
                 const file = new File(
@@ -2141,7 +2145,7 @@
             const canvas = document.getElementById("waPosterCanvas");
             const link = document.createElement("a");
             link.download = `Report_SO_Surabaya2_${appState.refDate}.jpg`;
-            link.href = canvas.toDataURL("image/jpeg", 0.92);
+            link.href = canvas.toDataURL("image/jpeg", 0.98);
             link.click();
             showToast("Poster JPG berhasil diunduh", "success");
         }
