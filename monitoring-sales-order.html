@@ -583,7 +583,7 @@
                     </button>
                     <button onclick="downloadWaPosterPng()" class="flex-1 sm:flex-none justify-center px-2.5 sm:px-3.5 py-2 rounded-xl text-[11px] sm:text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white transition flex items-center gap-1.5">
                         <i data-lucide="download" class="w-3.5 h-3.5"></i>
-                        <span>Download PNG</span>
+                        <span>Download JPG</span>
                     </button>
                     <button onclick="closeModal('waImageModal')" class="p-2 rounded-xl bg-white hover:bg-slate-100 text-slate-500 border border-slate-200">
                         <i data-lucide="x" class="w-4 h-4"></i>
@@ -2111,13 +2111,13 @@
             }
 
             try {
-                const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+                const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", 0.92));
                 if (!blob) throw new Error("Gagal membuat file PNG.");
 
                 const file = new File(
                     [blob],
-                    `Report_SO_Surabaya2_${appState.refDate}.png`,
-                    { type: "image/png" }
+                    `Report_SO_Surabaya2_${appState.refDate}.jpg`,
+                    { type: "image/jpeg" }
                 );
 
                 if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -2133,17 +2133,17 @@
             } catch (err) {
                 if (err && err.name === "AbortError") return;
                 console.error("Share poster error:", err);
-                showToast("Berbagi gambar tidak berhasil di browser ini. Coba Chrome Android. Jika perlu, gunakan tombol Download PNG secara terpisah.", "error");
+                showToast("Berbagi gambar tidak berhasil di browser ini. Coba Chrome Android. Jika perlu, gunakan tombol Download JPG secara terpisah.", "error");
             }
         }
 
         function downloadWaPosterPng() {
             const canvas = document.getElementById("waPosterCanvas");
             const link = document.createElement("a");
-            link.download = `Report_SO_Surabaya2_${appState.refDate}.png`;
-            link.href = canvas.toDataURL("image/png");
+            link.download = `Report_SO_Surabaya2_${appState.refDate}.jpg`;
+            link.href = canvas.toDataURL("image/jpeg", 0.92);
             link.click();
-            showToast("Poster PNG berhasil diunduh", "success");
+            showToast("Poster JPG berhasil diunduh", "success");
         }
 
         function closeModal(id) {
