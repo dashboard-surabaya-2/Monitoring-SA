@@ -573,7 +573,7 @@
                     </div>
                     <div>
                         <h3 class="text-base font-extrabold text-slate-900">Report Gambar Group WhatsApp</h3>
-                        <p class="text-xs text-slate-500">Highlight KPI, rincian FAB Status, dan Ranking AE lengkap</p>
+                        <p class="text-xs text-slate-500">Highlight KPI, rincian FAB Status, dan Tabel Ranking ASM</p>
                     </div>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
@@ -1854,29 +1854,26 @@
 
             const scopedRecords = getScopedRecords();
             const kpis = computeKpiBuckets(scopedRecords, appState.refDate);
-            const aeRanking = buildRankingRows(scopedRecords, appState.refDate, "ae");
+            // Report gambar hanya menampilkan ranking ASM, bukan ranking AE.
+            const asmRanking = buildRankingRows(scopedRecords, appState.refDate, "asm");
             const formattedDate = formatIndoDate(appState.refDate);
 
             const scopeLabel = appState.selectedAsm
-                ? `ASM ${appState.selectedAsm}${appState.selectedAe ? ` • AE ${appState.selectedAe}` : ""}`
-                : appState.selectedAe
-                ? `AE ${appState.selectedAe}`
-                : "Semua ASM & AE Surabaya 2";
+                ? `ASM ${appState.selectedAsm}`
+                : "Semua ASM • Surabaya 2";
 
             const width = 1080;
-            const rowHeight = 46;
-            const displayRows = aeRanking.length > 0 ? aeRanking : [];
-            const tableHeight = 110 + Math.max(displayRows.length, 1) * rowHeight + 54;
+            const rowHeight = 52;
+            const displayRows = asmRanking;
+            const tableHeight = 116 + Math.max(displayRows.length, 1) * rowHeight + 54;
             const height = 500 + tableHeight + 70;
 
             canvas.width = width;
             canvas.height = height;
 
-            // Background
             ctx.fillStyle = "#f3f6fb";
             ctx.fillRect(0, 0, width, height);
 
-            // Top Executive Gradient Header
             const headerGrad = ctx.createLinearGradient(0, 0, width, 165);
             headerGrad.addColorStop(0, "#1e1b4b");
             headerGrad.addColorStop(0.55, "#312e81");
@@ -1884,59 +1881,48 @@
             ctx.fillStyle = headerGrad;
             ctx.fillRect(0, 0, width, 165);
 
-            // MoraRepublic Rocket Logo + Wordmark
             drawPosterRocketLogo(ctx, 48, 36);
             ctx.fillStyle = "#ffffff";
             ctx.font = "800 24px 'Plus Jakarta Sans', sans-serif";
             ctx.fillText("MoraRepublic", 104, 66);
-
             ctx.fillStyle = "#bae6fd";
             ctx.font = "700 13px 'Plus Jakarta Sans', sans-serif";
             ctx.fillText("EXECUTIVE SALES ORDER REPORT", 104, 86);
-
             ctx.fillStyle = "#ffffff";
             ctx.font = "800 28px 'Plus Jakarta Sans', sans-serif";
             ctx.fillText("Monitoring Sales Order Surabaya 2", 48, 134);
 
-            // Right Date & Scope
             ctx.textAlign = "right";
             ctx.fillStyle = "#e0f2fe";
             ctx.font = "700 18px 'Plus Jakarta Sans', sans-serif";
             ctx.fillText(formattedDate, width - 48, 66);
-
             ctx.fillStyle = "#93c5fd";
             ctx.font = "600 14px 'Plus Jakarta Sans', sans-serif";
             ctx.fillText(scopeLabel, width - 48, 92);
             ctx.textAlign = "left";
 
-            // 3 Primary KPI Highlight Cards
             const topCards = [
                 { label: "TOTAL SO", sub: "Last Auto Assign Hari Ini", val: kpis.total_so.length, accent: "#4f46e5" },
                 { label: "TOTAL SO HARI INI", sub: "Request Date Dikurangi Rejected", val: kpis.total_so_hari_ini.length, accent: "#0284c7" },
                 { label: "SO BERSIH", sub: "Semua KPI Kecuali Rejected", val: kpis.so_bersih.length, accent: "#059669" }
             ];
-
             const cardGap = 20;
             const topCardW = (width - 96 - cardGap * 2) / 3;
             topCards.forEach((c, idx) => {
                 const x = 48 + idx * (topCardW + cardGap);
                 const y = 190;
                 drawRoundedRect(ctx, x, y, topCardW, 128, 20, "#ffffff", "#e2e8f0");
-
                 ctx.fillStyle = c.accent;
                 ctx.font = "800 13px 'Plus Jakarta Sans', sans-serif";
                 ctx.fillText(c.label, x + 22, y + 34);
-
                 ctx.fillStyle = "#0f172a";
                 ctx.font = "800 44px 'JetBrains Mono', monospace";
                 ctx.fillText(String(c.val), x + 22, y + 86);
-
                 ctx.fillStyle = "#64748b";
                 ctx.font = "600 12px 'Plus Jakarta Sans', sans-serif";
                 ctx.fillText(c.sub, x + 22, y + 110);
             });
 
-            // 5 FAB Status Cards
             const fabCards = [
                 { label: "VERIFIED", val: kpis.verified.length, color: "#059669", bg: "#ecfdf5" },
                 { label: "NEW ORDER", val: kpis.new_order.length, color: "#2563eb", bg: "#eff6ff" },
@@ -1944,74 +1930,64 @@
                 { label: "BACK TO DS", val: kpis.back_to_ds.length, color: "#7c3aed", bg: "#f5f3ff" },
                 { label: "REJECTED", val: kpis.rejected.length, color: "#e11d48", bg: "#fff1f2" }
             ];
-
             const fabGap = 14;
             const fabW = (width - 96 - fabGap * 4) / 5;
             fabCards.forEach((f, idx) => {
                 const x = 48 + idx * (fabW + fabGap);
                 const y = 338;
                 drawRoundedRect(ctx, x, y, fabW, 102, 16, "#ffffff", "#e2e8f0");
-
                 drawRoundedRect(ctx, x + 14, y + 14, fabW - 28, 26, 8, f.bg, null);
                 ctx.fillStyle = f.color;
                 ctx.font = "800 11px 'Plus Jakarta Sans', sans-serif";
                 ctx.textAlign = "center";
                 ctx.fillText(f.label, x + fabW / 2, y + 31);
-
                 ctx.fillStyle = "#0f172a";
                 ctx.font = "800 32px 'JetBrains Mono', monospace";
                 ctx.fillText(String(f.val), x + fabW / 2, y + 80);
                 ctx.textAlign = "left";
             });
 
-            // AE Ranking Table Container
+            // Tabel Ranking ASM: format ringkas dan lebar kolom seimbang untuk dibaca di grup WhatsApp.
             const tblX = 48;
             const tblY = 464;
             const tblW = width - 96;
             drawRoundedRect(ctx, tblX, tblY, tblW, tableHeight, 22, "#ffffff", "#e2e8f0");
-
             ctx.fillStyle = "#0f172a";
-            ctx.font = "800 18px 'Plus Jakarta Sans', sans-serif";
-            ctx.fillText("Tabel Ranking AE & FAB Status", tblX + 24, tblY + 38);
-
+            ctx.font = "800 20px 'Plus Jakarta Sans', sans-serif";
+            ctx.fillText("Tabel Ranking ASM", tblX + 24, tblY + 39);
             ctx.textAlign = "right";
             ctx.fillStyle = "#64748b";
             ctx.font = "600 13px 'Plus Jakarta Sans', sans-serif";
-            ctx.fillText(`Request Date ${formattedDate}`, tblX + tblW - 24, tblY + 38);
+            ctx.fillText(`Request Date ${formattedDate}`, tblX + tblW - 24, tblY + 39);
             ctx.textAlign = "left";
 
-            // Header Row
             const headY = tblY + 58;
             ctx.fillStyle = "#f1f5f9";
             ctx.fillRect(tblX + 1, headY, tblW - 2, 42);
-
             const cols = [
-                { label: "RANK", x: tblX + 34, align: "center" },
-                { label: "NAMA AE", x: tblX + 76, align: "left" },
-                { label: "VERIFIED", x: tblX + 390, align: "center" },
-                { label: "NEW", x: tblX + 490, align: "center" },
-                { label: "BTS", x: tblX + 575, align: "center" },
-                { label: "BTDS", x: tblX + 660, align: "center" },
-                { label: "REJECT", x: tblX + 750, align: "center" },
-                { label: "TOTAL SO", x: tblX + 850, align: "center" },
-                { label: "RATE", x: tblX + 940, align: "center" }
+                { label: "RANK", x: 82, align: "center" },
+                { label: "NAMA ASM", x: 150, align: "left" },
+                { label: "VERIFIED", x: 470, align: "center" },
+                { label: "NEW ORDER", x: 570, align: "center" },
+                { label: "BACK TO SALES", x: 680, align: "center" },
+                { label: "BACK TO DS", x: 790, align: "center" },
+                { label: "REJECTED", x: 880, align: "center" },
+                { label: "TOTAL SO", x: 970, align: "center" },
+                { label: "RATE", x: 1020, align: "center" }
             ];
-
             ctx.fillStyle = "#475569";
-            ctx.font = "800 11px 'Plus Jakarta Sans', sans-serif";
+            ctx.font = "800 10px 'Plus Jakarta Sans', sans-serif";
             cols.forEach(col => {
                 ctx.textAlign = col.align;
                 ctx.fillText(col.label, col.x, headY + 26);
             });
 
-            // Body Rows
             let sumV = 0, sumN = 0, sumBts = 0, sumBtds = 0, sumRej = 0, sumTot = 0;
-
-            if (displayRows.length === 0) {
+            if (!displayRows.length) {
                 ctx.textAlign = "center";
                 ctx.fillStyle = "#94a3b8";
                 ctx.font = "600 14px 'Plus Jakarta Sans', sans-serif";
-                ctx.fillText("Tidak ada data AE pada periode ini", tblX + tblW / 2, headY + 72);
+                ctx.fillText("Tidak ada data ASM pada periode ini", tblX + tblW / 2, headY + 72);
             } else {
                 displayRows.forEach((r, idx) => {
                     const rY = headY + 42 + idx * rowHeight;
@@ -2019,85 +1995,57 @@
                         ctx.fillStyle = "#f8fafc";
                         ctx.fillRect(tblX + 1, rY, tblW - 2, rowHeight);
                     }
-
                     sumV += r.verified;
                     sumN += r.newOrder;
                     sumBts += r.backToSales;
                     sumBtds += r.backToDs;
                     sumRej += r.rejected;
                     sumTot += r.total;
-
                     const rate = r.total > 0 ? Math.round((r.verified / r.total) * 100) : 0;
 
                     ctx.textAlign = "center";
-                    ctx.fillStyle = idx < 3 ? "#4f46e5" : "#64748b";
-                    ctx.font = "800 13px 'JetBrains Mono', monospace";
-                    ctx.fillText(String(idx + 1), tblX + 34, rY + 29);
+                    ctx.fillStyle = idx === 0 ? "#d97706" : idx === 1 ? "#64748b" : idx === 2 ? "#c2410c" : "#64748b";
+                    ctx.font = "800 14px 'JetBrains Mono', monospace";
+                    ctx.fillText(String(idx + 1), 82, rY + 33);
 
                     ctx.textAlign = "left";
                     ctx.fillStyle = "#0f172a";
-                    ctx.font = "700 14px 'Plus Jakarta Sans', sans-serif";
-                    const truncatedName = r.name.length > 26 ? r.name.slice(0, 25) + "…" : r.name;
-                    ctx.fillText(truncatedName, tblX + 76, rY + 29);
+                    ctx.font = "700 13px 'Plus Jakarta Sans', sans-serif";
+                    const name = String(r.name || "-");
+                    ctx.fillText(name.length > 29 ? name.slice(0, 29) + "…" : name, 150, rY + 33);
 
                     ctx.textAlign = "center";
                     ctx.font = "700 14px 'JetBrains Mono', monospace";
-
-                    ctx.fillStyle = "#059669";
-                    ctx.fillText(String(r.verified), tblX + 390, rY + 29);
-
-                    ctx.fillStyle = "#2563eb";
-                    ctx.fillText(String(r.newOrder), tblX + 490, rY + 29);
-
-                    ctx.fillStyle = "#d97706";
-                    ctx.fillText(String(r.backToSales), tblX + 575, rY + 29);
-
-                    ctx.fillStyle = "#7c3aed";
-                    ctx.fillText(String(r.backToDs), tblX + 660, rY + 29);
-
-                    ctx.fillStyle = "#e11d48";
-                    ctx.fillText(String(r.rejected), tblX + 750, rY + 29);
-
-                    ctx.fillStyle = "#0f172a";
-                    ctx.font = "800 15px 'JetBrains Mono', monospace";
-                    ctx.fillText(String(r.total), tblX + 850, rY + 29);
-
-                    ctx.fillStyle = "#0284c7";
-                    ctx.font = "700 13px 'JetBrains Mono', monospace";
-                    ctx.fillText(`${rate}%`, tblX + 940, rY + 29);
+                    ctx.fillStyle = "#059669"; ctx.fillText(String(r.verified), 470, rY + 33);
+                    ctx.fillStyle = "#2563eb"; ctx.fillText(String(r.newOrder), 570, rY + 33);
+                    ctx.fillStyle = "#d97706"; ctx.fillText(String(r.backToSales), 680, rY + 33);
+                    ctx.fillStyle = "#7c3aed"; ctx.fillText(String(r.backToDs), 790, rY + 33);
+                    ctx.fillStyle = "#e11d48"; ctx.fillText(String(r.rejected), 880, rY + 33);
+                    ctx.fillStyle = "#0f172a"; ctx.font = "800 15px 'JetBrains Mono', monospace";
+                    ctx.fillText(String(r.total), 970, rY + 33);
+                    ctx.fillStyle = "#0284c7"; ctx.font = "700 13px 'JetBrains Mono', monospace";
+                    ctx.fillText(`${rate}%`, 1020, rY + 33);
                 });
             }
 
-            // Grand Total Footer
             const footY = headY + 42 + Math.max(displayRows.length, 1) * rowHeight;
             ctx.fillStyle = "#eef2ff";
             ctx.fillRect(tblX + 1, footY, tblW - 2, 50);
-
             const totalRate = sumTot > 0 ? Math.round((sumV / sumTot) * 100) : 0;
-
             ctx.textAlign = "left";
             ctx.fillStyle = "#1e1b4b";
             ctx.font = "800 13px 'Plus Jakarta Sans', sans-serif";
-            ctx.fillText("GRAND TOTAL", tblX + 76, footY + 31);
-
+            ctx.fillText("GRAND TOTAL", 150, footY + 31);
             ctx.textAlign = "center";
             ctx.font = "800 14px 'JetBrains Mono', monospace";
-            ctx.fillStyle = "#059669";
-            ctx.fillText(String(sumV), tblX + 390, footY + 31);
-            ctx.fillStyle = "#2563eb";
-            ctx.fillText(String(sumN), tblX + 490, footY + 31);
-            ctx.fillStyle = "#d97706";
-            ctx.fillText(String(sumBts), tblX + 575, footY + 31);
-            ctx.fillStyle = "#7c3aed";
-            ctx.fillText(String(sumBtds), tblX + 660, footY + 31);
-            ctx.fillStyle = "#e11d48";
-            ctx.fillText(String(sumRej), tblX + 750, footY + 31);
-            ctx.fillStyle = "#312e81";
-            ctx.fillText(String(sumTot), tblX + 850, footY + 31);
-            ctx.fillStyle = "#0284c7";
-            ctx.fillText(`${totalRate}%`, tblX + 940, footY + 31);
+            ctx.fillStyle = "#059669"; ctx.fillText(String(sumV), 470, footY + 31);
+            ctx.fillStyle = "#2563eb"; ctx.fillText(String(sumN), 570, footY + 31);
+            ctx.fillStyle = "#d97706"; ctx.fillText(String(sumBts), 680, footY + 31);
+            ctx.fillStyle = "#7c3aed"; ctx.fillText(String(sumBtds), 790, footY + 31);
+            ctx.fillStyle = "#e11d48"; ctx.fillText(String(sumRej), 880, footY + 31);
+            ctx.fillStyle = "#312e81"; ctx.fillText(String(sumTot), 970, footY + 31);
+            ctx.fillStyle = "#0284c7"; ctx.fillText(`${totalRate}%`, 1020, footY + 31);
 
-            // Footer
             ctx.textAlign = "center";
             ctx.fillStyle = "#94a3b8";
             ctx.font = "600 12px 'Plus Jakarta Sans', sans-serif";
