@@ -1410,10 +1410,13 @@
         }
 
         function buildRankingRows(records, refDate, groupKey) {
-            const todayRecords = records.filter(r => r.reqDate === refDate);
+            // Status selain Rejected dan Total SO mengikuti Request Date hari ini.
+            const requestDateRecords = records.filter(r => r.reqDate === refDate);
+            // Rejected mengikuti KPI Rejected: Last Auto Assign hari ini.
+            const rejectedLaaRecords = records.filter(r => r.fabStatus === "Rejected" && r.laaDate === refDate);
             const map = new Map();
 
-            todayRecords.forEach(r => {
+            const ensureEntry = (r) => {
                 const key = r[groupKey] || "-";
                 if (!map.has(key)) {
                     map.set(key, {
@@ -1427,15 +1430,26 @@
                         total: 0
                     });
                 }
-                const entry = map.get(key);
-                // Ranking Total SO mengikuti KPI Total SO Hari Ini:
-                // Request Date hari ini, dikurangi seluruh status Rejected Request Date hari ini.
+                return map.get(key);
+            };
+
+            requestDateRecords.forEach(r => {
+                const entry = ensureEntry(r);
                 if (r.fabStatus !== "Rejected") entry.total++;
                 if (r.fabStatus === "Verified") entry.verified++;
                 else if (r.fabStatus === "New Order") entry.newOrder++;
                 else if (r.fabStatus === "Back To Sales") entry.backToSales++;
                 else if (r.fabStatus === "Back To DS") entry.backToDs++;
-                else if (r.fabStatus === "Rejected") entry.rejected++;
+            });
+
+            // Deduplicate by Request No so grand total and KPI count use the same basis.
+            const seenRejected = new Set();
+            rejectedLaaRecords.forEach(r => {
+                const key = r[groupKey] || "-";
+                const uniqueKey = String(r.reqNo || "") + "|" + key;
+                if (seenRejected.has(uniqueKey)) return;
+                seenRejected.add(uniqueKey);
+                ensureEntry(r).rejected++;
             });
 
             return Array.from(map.values()).sort((a, b) => {
