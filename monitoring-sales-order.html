@@ -2128,14 +2128,12 @@
                     });
                     showToast("Pilih WhatsApp, lalu pilih grup tujuan untuk mengirim gambar.", "success");
                 } else {
-                    downloadWaPosterPng();
-                    showToast("Browser ini belum mendukung kirim gambar langsung. PNG diunduh; lampirkan ke grup WhatsApp.", "info");
+                    showToast("Browser ini belum mendukung berbagi file gambar. Coba buka dashboard di Chrome Android, lalu tekan Kirim ke Group WA.", "error");
                 }
             } catch (err) {
                 if (err && err.name === "AbortError") return;
                 console.error("Share poster error:", err);
-                downloadWaPosterPng();
-                showToast("Gambar diunduh. Silakan lampirkan ke grup WhatsApp.", "info");
+                showToast("Berbagi gambar tidak berhasil di browser ini. Coba Chrome Android. Jika perlu, gunakan tombol Download PNG secara terpisah.", "error");
             }
         }
 
