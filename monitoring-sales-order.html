@@ -565,7 +565,7 @@
 
     <!-- Modal 3: WhatsApp Image Report Poster -->
     <div id="waImageModal" class="fixed inset-0 z-50 hidden bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
-        <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 max-w-4xl w-full max-h-[92vh] flex flex-col overflow-hidden animate-enter">
+        <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 max-w-6xl w-full max-h-[94vh] flex flex-col overflow-hidden animate-enter">
             <div class="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-indigo-50/70">
                 <div class="flex items-center gap-2.5">
                     <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center">
@@ -592,7 +592,7 @@
             </div>
 
             <div class="p-4 sm:p-6 overflow-auto custom-scrollbar bg-slate-100/80 flex justify-center">
-                <canvas id="waPosterCanvas" class="max-w-full h-auto rounded-2xl shadow-xl border border-slate-200 bg-white"></canvas>
+                <canvas id="waPosterCanvas" class="w-full max-w-[1080px] h-auto rounded-2xl shadow-xl border border-slate-200 bg-white"></canvas>
             </div>
         </div>
     </div>
@@ -1967,13 +1967,13 @@
             const cols = [
                 { label: "RANK", x: 82, align: "center" },
                 { label: "NAMA ASM", x: 150, align: "left" },
-                { label: "VERIFIED", x: 470, align: "center" },
+                { label: "VERIFIED", x: 475, align: "center" },
                 { label: "NEW ORDER", x: 570, align: "center" },
-                { label: "BACK TO SALES", x: 680, align: "center" },
-                { label: "BACK TO DS", x: 790, align: "center" },
-                { label: "REJECTED", x: 880, align: "center" },
-                { label: "TOTAL SO", x: 970, align: "center" },
-                { label: "RATE", x: 1020, align: "center" }
+                { label: "BACK TO SALES", x: 665, align: "center" },
+                { label: "BACK TO DS", x: 760, align: "center" },
+                { label: "REJECTED", x: 850, align: "center" },
+                { label: "TOTAL SO", x: 925, align: "center" },
+                { label: "RATE", x: 1000, align: "center" }
             ];
             ctx.fillStyle = "#475569";
             ctx.font = "800 10px 'Plus Jakarta Sans', sans-serif";
@@ -2016,15 +2016,15 @@
 
                     ctx.textAlign = "center";
                     ctx.font = "700 14px 'JetBrains Mono', monospace";
-                    ctx.fillStyle = "#059669"; ctx.fillText(String(r.verified), 470, rY + 33);
+                    ctx.fillStyle = "#059669"; ctx.fillText(String(r.verified), 475, rY + 33);
                     ctx.fillStyle = "#2563eb"; ctx.fillText(String(r.newOrder), 570, rY + 33);
-                    ctx.fillStyle = "#d97706"; ctx.fillText(String(r.backToSales), 680, rY + 33);
-                    ctx.fillStyle = "#7c3aed"; ctx.fillText(String(r.backToDs), 790, rY + 33);
-                    ctx.fillStyle = "#e11d48"; ctx.fillText(String(r.rejected), 880, rY + 33);
+                    ctx.fillStyle = "#d97706"; ctx.fillText(String(r.backToSales), 665, rY + 33);
+                    ctx.fillStyle = "#7c3aed"; ctx.fillText(String(r.backToDs), 760, rY + 33);
+                    ctx.fillStyle = "#e11d48"; ctx.fillText(String(r.rejected), 850, rY + 33);
                     ctx.fillStyle = "#0f172a"; ctx.font = "800 15px 'JetBrains Mono', monospace";
-                    ctx.fillText(String(r.total), 970, rY + 33);
+                    ctx.fillText(String(r.total), 925, rY + 33);
                     ctx.fillStyle = "#0284c7"; ctx.font = "700 13px 'JetBrains Mono', monospace";
-                    ctx.fillText(`${rate}%`, 1020, rY + 33);
+                    ctx.fillText(`${rate}%`, 1000, rY + 33);
                 });
             }
 
@@ -2038,13 +2038,13 @@
             ctx.fillText("GRAND TOTAL", 150, footY + 31);
             ctx.textAlign = "center";
             ctx.font = "800 14px 'JetBrains Mono', monospace";
-            ctx.fillStyle = "#059669"; ctx.fillText(String(sumV), 470, footY + 31);
+            ctx.fillStyle = "#059669"; ctx.fillText(String(sumV), 475, footY + 31);
             ctx.fillStyle = "#2563eb"; ctx.fillText(String(sumN), 570, footY + 31);
-            ctx.fillStyle = "#d97706"; ctx.fillText(String(sumBts), 680, footY + 31);
-            ctx.fillStyle = "#7c3aed"; ctx.fillText(String(sumBtds), 790, footY + 31);
-            ctx.fillStyle = "#e11d48"; ctx.fillText(String(sumRej), 880, footY + 31);
-            ctx.fillStyle = "#312e81"; ctx.fillText(String(sumTot), 970, footY + 31);
-            ctx.fillStyle = "#0284c7"; ctx.fillText(`${totalRate}%`, 1020, footY + 31);
+            ctx.fillStyle = "#d97706"; ctx.fillText(String(sumBts), 665, footY + 31);
+            ctx.fillStyle = "#7c3aed"; ctx.fillText(String(sumBtds), 760, footY + 31);
+            ctx.fillStyle = "#e11d48"; ctx.fillText(String(sumRej), 850, footY + 31);
+            ctx.fillStyle = "#312e81"; ctx.fillText(String(sumTot), 925, footY + 31);
+            ctx.fillStyle = "#0284c7"; ctx.fillText(`${totalRate}%`, 1000, footY + 31);
 
             ctx.textAlign = "center";
             ctx.fillStyle = "#94a3b8";
