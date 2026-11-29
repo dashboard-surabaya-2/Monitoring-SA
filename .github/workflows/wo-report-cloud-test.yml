@@ -78,12 +78,26 @@ jobs:
                 if (typeof captureDashboardImage !== 'function') throw new Error('Fungsi captureDashboardImage tidak ditemukan');
                 await captureDashboardImage();
                 if (!(typeof captureReportBlob !== 'undefined') || !captureReportBlob) {
-                  throw new Error('Report PNG tidak berhasil dibuat oleh fungsi dashboard');
+                  throw new Error('Report gambar tidak berhasil dibuat oleh fungsi dashboard');
                 }
               });
 
               const image = await page.evaluate(async () => {
-                const buffer = await captureReportBlob.arrayBuffer();
+                const sourceBlob = captureReportBlob;
+                const bitmap = await createImageBitmap(sourceBlob);
+                const canvas = document.createElement('canvas');
+                canvas.width = bitmap.width;
+                canvas.height = bitmap.height;
+                const context = canvas.getContext('2d', { alpha: false });
+                context.fillStyle = '#ffffff';
+                context.fillRect(0, 0, canvas.width, canvas.height);
+                context.drawImage(bitmap, 0, 0);
+                bitmap.close();
+
+                const jpegBlob = await new Promise((resolve, reject) => {
+                  canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Konversi JPG gagal')), 'image/jpeg', 0.95);
+                });
+                const buffer = await jpegBlob.arrayBuffer();
                 let binary = '';
                 const bytes = new Uint8Array(buffer);
                 const chunk = 0x8000;
@@ -92,18 +106,21 @@ jobs:
                 }
                 return {
                   base64: btoa(binary),
-                  filename: captureReportFileName || 'Laporan_Monitoring_WO.png',
-                  type: captureReportBlob.type,
-                  size: captureReportBlob.size
+                  filename: (captureReportFileName || 'Laporan_Monitoring_WO').replace(/\\.png$/i, '') + '.jpg',
+                  type: jpegBlob.type,
+                  size: jpegBlob.size,
+                  width: canvas.width,
+                  height: canvas.height,
+                  quality: 0.95
                 };
               });
 
-              if (image.type !== 'image/png' || image.size < 10000) {
-                throw new Error('File report tidak valid: ' + JSON.stringify({type:image.type,size:image.size}));
+              if (image.type !== 'image/jpeg' || image.size < 10000 || image.width !== 3200 || image.height !== 1800) {
+                throw new Error('File report JPG tidak valid: ' + JSON.stringify({type:image.type,size:image.size,width:image.width,height:image.height}));
               }
-              fs.writeFileSync('Laporan_Monitoring_WO.png', Buffer.from(image.base64, 'base64'));
-              fs.writeFileSync('wo-report-test.json', JSON.stringify({ url, counts, image: { filename:image.filename, type:image.type, size:image.size }, capturedAt:new Date().toISOString() }, null, 2));
-              console.log('Berhasil membuat report PNG:', image.filename, image.size, 'bytes');
+              fs.writeFileSync('Laporan_Monitoring_WO.jpg', Buffer.from(image.base64, 'base64'));
+              fs.writeFileSync('wo-report-test.json', JSON.stringify({ url, counts, image: { filename:'Laporan_Monitoring_WO.jpg', type:image.type, size:image.size, width:image.width, height:image.height, quality:image.quality }, capturedAt:new Date().toISOString() }, null, 2));
+              console.log('Berhasil membuat report JPG:', image.size, 'bytes', image.width + 'x' + image.height, 'quality', image.quality);
             } finally {
               await browser.close();
             }
@@ -116,6 +133,6 @@ jobs:
         with:
           name: monitoring-wo-report-test
           path: |
-            Laporan_Monitoring_WO.png
+            Laporan_Monitoring_WO.jpg
             wo-report-test.json
           retention-days: 7
