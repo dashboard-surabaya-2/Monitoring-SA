@@ -1428,7 +1428,9 @@
                     });
                 }
                 const entry = map.get(key);
-                entry.total++;
+                // Ranking Total SO mengikuti KPI Total SO Hari Ini:
+                // Request Date hari ini, dikurangi seluruh status Rejected Request Date hari ini.
+                if (r.fabStatus !== "Rejected") entry.total++;
                 if (r.fabStatus === "Verified") entry.verified++;
                 else if (r.fabStatus === "New Order") entry.newOrder++;
                 else if (r.fabStatus === "Back To Sales") entry.backToSales++;
