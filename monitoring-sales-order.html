@@ -1976,12 +1976,12 @@
             const cols = [
                 { label: "RANK", x: 82, align: "center" },
                 { label: "NAMA ASM", x: 150, align: "left" },
-                { label: "VERIFIED", x: 475, align: "center" },
-                { label: "NEW ORDER", x: 570, align: "center" },
-                { label: "BACK TO SALES", x: 665, align: "center" },
-                { label: "BACK TO DS", x: 760, align: "center" },
-                { label: "REJECTED", x: 850, align: "center" },
-                { label: "TOTAL SO", x: 925, align: "center" },
+                { label: "TOTAL SO", x: 435, align: "center" },
+                { label: "VERIFIED", x: 535, align: "center" },
+                { label: "NEW ORDER", x: 625, align: "center" },
+                { label: "BACK TO SALES", x: 715, align: "center" },
+                { label: "BACK TO DS", x: 805, align: "center" },
+                { label: "REJECTED", x: 895, align: "center" },
                 { label: "RATE", x: 1000, align: "center" }
             ];
             ctx.fillStyle = "#475569";
@@ -2022,7 +2022,7 @@
                     const name = String(r.name || "-");
                     // Fit each ASM name inside its own column; never let it touch Verified.
                     const nameX = 150;
-                    const nameMaxWidth = 270; // ends at x=420, leaving clear space before Verified at x=475
+                    const nameMaxWidth = 230; // ends at x=380, leaving clear space before Total SO at x=435
                     let nameFontSize = 18;
                     ctx.font = `800 ${nameFontSize}px 'Plus Jakarta Sans', sans-serif`;
                     while (nameFontSize > 10 && ctx.measureText(name).width > nameMaxWidth) {
@@ -2040,13 +2040,14 @@
 
                     ctx.textAlign = "center";
                     ctx.font = "800 20px 'JetBrains Mono', monospace";
-                    ctx.fillStyle = "#059669"; ctx.fillText(String(r.verified), 475, rY + 42);
-                    ctx.fillStyle = "#2563eb"; ctx.fillText(String(r.newOrder), 570, rY + 42);
-                    ctx.fillStyle = "#d97706"; ctx.fillText(String(r.backToSales), 665, rY + 42);
-                    ctx.fillStyle = "#7c3aed"; ctx.fillText(String(r.backToDs), 760, rY + 42);
-                    ctx.fillStyle = "#e11d48"; ctx.fillText(String(r.rejected), 850, rY + 42);
                     ctx.fillStyle = "#0f172a"; ctx.font = "800 22px 'JetBrains Mono', monospace";
-                    ctx.fillText(String(r.total), 925, rY + 42);
+                    ctx.fillText(String(r.total), 435, rY + 42);
+                    ctx.font = "800 20px 'JetBrains Mono', monospace";
+                    ctx.fillStyle = "#059669"; ctx.fillText(String(r.verified), 535, rY + 42);
+                    ctx.fillStyle = "#2563eb"; ctx.fillText(String(r.newOrder), 625, rY + 42);
+                    ctx.fillStyle = "#d97706"; ctx.fillText(String(r.backToSales), 715, rY + 42);
+                    ctx.fillStyle = "#7c3aed"; ctx.fillText(String(r.backToDs), 805, rY + 42);
+                    ctx.fillStyle = "#e11d48"; ctx.fillText(String(r.rejected), 895, rY + 42);
                     ctx.fillStyle = "#0284c7"; ctx.font = "800 19px 'JetBrains Mono', monospace";
                     ctx.fillText(`${rate}%`, 1000, rY + 42);
                 });
@@ -2062,12 +2063,12 @@
             ctx.fillText("GRAND TOTAL", 150, footY + 40);
             ctx.textAlign = "center";
             ctx.font = "800 20px 'JetBrains Mono', monospace";
-            ctx.fillStyle = "#059669"; ctx.fillText(String(sumV), 475, footY + 40);
-            ctx.fillStyle = "#2563eb"; ctx.fillText(String(sumN), 570, footY + 40);
-            ctx.fillStyle = "#d97706"; ctx.fillText(String(sumBts), 665, footY + 40);
-            ctx.fillStyle = "#7c3aed"; ctx.fillText(String(sumBtds), 760, footY + 40);
-            ctx.fillStyle = "#e11d48"; ctx.fillText(String(sumRej), 850, footY + 40);
-            ctx.fillStyle = "#312e81"; ctx.fillText(String(sumTot), 925, footY + 40);
+            ctx.fillStyle = "#312e81"; ctx.fillText(String(sumTot), 435, footY + 40);
+            ctx.fillStyle = "#059669"; ctx.fillText(String(sumV), 535, footY + 40);
+            ctx.fillStyle = "#2563eb"; ctx.fillText(String(sumN), 625, footY + 40);
+            ctx.fillStyle = "#d97706"; ctx.fillText(String(sumBts), 715, footY + 40);
+            ctx.fillStyle = "#7c3aed"; ctx.fillText(String(sumBtds), 805, footY + 40);
+            ctx.fillStyle = "#e11d48"; ctx.fillText(String(sumRej), 895, footY + 40);
             ctx.fillStyle = "#0284c7"; ctx.fillText(`${totalRate}%`, 1000, footY + 40);
 
             ctx.textAlign = "center";
