@@ -402,8 +402,8 @@
                         <thead>
                             <tr class="bg-slate-50/95 border-b border-slate-200/80 text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
                                 <th class="py-3.5 px-4 text-center w-16">Rank</th>
-                                <th class="py-3.5 px-4 text-center text-slate-900">Total SO</th>
                                 <th class="py-3.5 px-4">Nama ASM</th>
+                                <th class="py-3.5 px-4 text-center text-slate-900">Total SO</th>
                                 <th class="py-3.5 px-3 text-center text-emerald-700">Verified</th>
                                 <th class="py-3.5 px-3 text-center text-blue-700">New Order</th>
                                 <th class="py-3.5 px-3 text-center text-amber-700">Back To Sales</th>
@@ -440,15 +440,14 @@
                         <thead>
                             <tr class="bg-slate-50/95 border-b border-slate-200/80 text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
                                 <th class="py-3.5 px-4 text-center w-16">Rank</th>
-                                <th class="py-3.5 px-4 text-center text-slate-900">Total SO</th>
                                 <th class="py-3.5 px-4">Nama AE</th>
+                                <th class="py-3.5 px-4 text-center text-slate-900">Total SO</th>
                                 <th class="py-3.5 px-4">Nama ASM</th>
                                 <th class="py-3.5 px-3 text-center text-emerald-700">Verified</th>
                                 <th class="py-3.5 px-3 text-center text-blue-700">New Order</th>
                                 <th class="py-3.5 px-3 text-center text-amber-700">Back To Sales</th>
                                 <th class="py-3.5 px-3 text-center text-purple-700">Back To DS</th>
                                 <th class="py-3.5 px-3 text-center text-rose-700">Rejected</th>
-                                <th class="py-3.5 px-4 text-center text-slate-900">Total SO</th>
                                 <th class="py-3.5 px-4 min-w-[155px]">Verification Rate</th>
                             </tr>
                         </thead>
@@ -1501,13 +1500,13 @@
                 return `
                     <tr onclick="openEntityModal('asm', '${escapeJsStr(row.name)}')" class="hover:bg-indigo-50/55 cursor-pointer transition">
                         <td class="py-3.5 px-4 text-center">${getMedalBadge(idx)}</td>
-                        <td class="py-3.5 px-4 text-center font-mono-num font-extrabold text-slate-900 bg-slate-50/70">${row.total}</td>
                         <td class="py-3.5 px-4">
                             <div class="flex items-center gap-2.5">
                                 ${getInitialsBadge(row.name, idx)}
                                 <span class="font-bold text-slate-900">${escapeHtml(row.name)}</span>
                             </div>
                         </td>
+                        <td class="py-3.5 px-4 text-center font-mono-num font-extrabold text-slate-900 bg-slate-50/70">${row.total}</td>
                         <td class="py-3.5 px-3 text-center font-mono-num font-bold text-emerald-700">${row.verified}</td>
                         <td class="py-3.5 px-3 text-center font-mono-num font-bold text-blue-700">${row.newOrder}</td>
                         <td class="py-3.5 px-3 text-center font-mono-num font-bold text-amber-700">${row.backToSales}</td>
@@ -1529,8 +1528,8 @@
             tfoot.innerHTML = `
                 <tr>
                     <td class="py-3.5 px-4 text-center text-slate-400">-</td>
-                    <td class="py-3.5 px-4 text-center font-mono-num text-indigo-700">${sumTot}</td>
                     <td class="py-3.5 px-4 text-slate-900 uppercase tracking-wider text-xs">Grand Total ASM</td>
+                    <td class="py-3.5 px-4 text-center font-mono-num text-indigo-700">${sumTot}</td>
                     <td class="py-3.5 px-3 text-center font-mono-num text-emerald-700">${sumV}</td>
                     <td class="py-3.5 px-3 text-center font-mono-num text-blue-700">${sumN}</td>
                     <td class="py-3.5 px-3 text-center font-mono-num text-amber-700">${sumBts}</td>
@@ -1579,6 +1578,7 @@
                             </div>
                         </td>
                         <td class="py-3.5 px-4 text-xs font-semibold text-slate-500">${escapeHtml(row.asm)}</td>
+                        <td class="py-3.5 px-4 text-center font-mono-num font-extrabold text-slate-900 bg-slate-50/70">${row.total}</td>
                         <td class="py-3.5 px-3 text-center font-mono-num font-bold text-emerald-700">${row.verified}</td>
                         <td class="py-3.5 px-3 text-center font-mono-num font-bold text-blue-700">${row.newOrder}</td>
                         <td class="py-3.5 px-3 text-center font-mono-num font-bold text-amber-700">${row.backToSales}</td>
@@ -1601,8 +1601,8 @@
             tfoot.innerHTML = `
                 <tr>
                     <td class="py-3.5 px-4 text-center text-slate-400">-</td>
-                    <td class="py-3.5 px-4 text-center font-mono-num text-indigo-700">${sumTot}</td>
                     <td class="py-3.5 px-4 text-slate-900 uppercase tracking-wider text-xs" colspan="2">Grand Total AE</td>
+                    <td class="py-3.5 px-4 text-center font-mono-num text-indigo-700">${sumTot}</td>
                     <td class="py-3.5 px-3 text-center font-mono-num text-emerald-700">${sumV}</td>
                     <td class="py-3.5 px-3 text-center font-mono-num text-blue-700">${sumN}</td>
                     <td class="py-3.5 px-3 text-center font-mono-num text-amber-700">${sumBts}</td>
