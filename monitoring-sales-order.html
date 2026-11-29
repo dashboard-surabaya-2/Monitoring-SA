@@ -103,7 +103,7 @@
 <body class="antialiased selection:bg-indigo-600 selection:text-white">
     <!-- Navigasi cepat antar-dashboard untuk HP -->
     <nav class="mobile-dashboard-nav" aria-label="Navigasi dashboard">
-      <a href="index.html?dashboard=sa" onclick="event.preventDefault(); if(window.parent!==window){window.parent.postMessage({type:'MORA_DASHBOARD_NAVIGATE',dashboard:'sa'},window.location.origin);}else{window.location.href='index.html?dashboard=sa';} return false;"><span aria-hidden="true">⌂</span><small>Performa SA</small></a>
+      <a href="index.html?dashboard=sa" onclick="event.preventDefault(); if(window.parent!==window){window.parent.postMessage({type:'MORA_DASHBOARD_NAVIGATE',dashboard:'sa'},window.location.origin);}else{window.location.href='index.html?dashboard=sa';} return false;"><span aria-hidden="true">⌂</span><small>Monitoring SA</small></a>
       <a href="index.html?dashboard=wo" onclick="event.preventDefault(); if(window.parent!==window){window.parent.postMessage({type:'MORA_DASHBOARD_NAVIGATE',dashboard:'wo'},window.location.origin);}else{window.location.href='index.html?dashboard=wo';} return false;"><span aria-hidden="true">▣</span><small>Monitoring WO</small></a>
       <a href="index.html?dashboard=ctj" onclick="event.preventDefault(); if(window.parent!==window){window.parent.postMessage({type:'MORA_DASHBOARD_NAVIGATE',dashboard:'ctj'},window.location.origin);}else{window.location.href='index.html?dashboard=ctj';} return false;"><span aria-hidden="true">⌖</span><small>Monitoring CTJ</small></a>
       <a href="index.html?dashboard=so" onclick="event.preventDefault(); if(window.parent!==window){window.parent.postMessage({type:'MORA_DASHBOARD_NAVIGATE',dashboard:'so'},window.location.origin);}else{window.location.href='index.html?dashboard=so';} return false;" class="active" aria-current="page"><span aria-hidden="true">▤</span><small>Monitoring SO</small></a>
@@ -2363,24 +2363,25 @@
             startCloudAutoRefresh();
         };
     
-        // Tampilkan navigasi bawah saat pengguna mulai scroll, seperti dashboard WO/CTJ.
+        // Tampilkan navigasi bawah selama 4 detik saat halaman dibuka; scroll langsung menyembunyikannya.
         (() => {
             const nav = document.querySelector(".mobile-dashboard-nav");
             if (!nav) return;
-            let hideTimer;
-            const showNav = () => {
+            let initialTimer = null;
+            const hideNav = () => nav.classList.remove("is-visible");
+            if (window.innerWidth <= 640) {
                 nav.classList.add("is-visible");
-                clearTimeout(hideTimer);
-                if (window.innerWidth <= 640 && window.scrollY + window.innerHeight < document.documentElement.scrollHeight - 24) {
-                    hideTimer = setTimeout(() => nav.classList.remove("is-visible"), 1800);
-                }
+                initialTimer = setTimeout(hideNav, 4000);
+            }
+            const onScroll = () => {
+                if (initialTimer) { clearTimeout(initialTimer); initialTimer = null; }
+                hideNav();
             };
-            window.addEventListener("scroll", showNav, { passive:true });
-            window.addEventListener("touchstart", showNav, { passive:true });
+            window.addEventListener("scroll", onScroll, { passive:true });
+            window.addEventListener("touchmove", onScroll, { passive:true });
             window.addEventListener("resize", () => {
-                if (window.innerWidth > 640) nav.classList.remove("is-visible");
+                if (window.innerWidth > 640) hideNav();
             }, { passive:true });
-            if (window.scrollY > 0) showNav();
         })();
 </script>
 </body>
