@@ -577,9 +577,9 @@
                     </div>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
-                    <button onclick="copyWaPosterToClipboard()" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition flex items-center gap-1.5">
-                        <i data-lucide="clipboard-copy" class="w-3.5 h-3.5"></i>
-                        <span>Salin Gambar</span>
+                    <button onclick="sendWaPosterToGroup()" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition flex items-center gap-1.5">
+                        <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                        <span>Kirim ke Group WA</span>
                     </button>
                     <button onclick="downloadWaPosterPng()" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white transition flex items-center gap-1.5">
                         <i data-lucide="download" class="w-3.5 h-3.5"></i>
@@ -2103,32 +2103,39 @@
             ctx.restore();
         }
 
-        async function copyWaPosterToClipboard() {
+        async function sendWaPosterToGroup() {
             const canvas = document.getElementById("waPosterCanvas");
+            if (!canvas) {
+                showToast("Preview gambar belum tersedia.", "error");
+                return;
+            }
+
             try {
-                canvas.toBlob(async (blob) => {
-                    if (!blob) {
-                        showToast("Gagal membuat gambar", "error");
-                        return;
-                    }
-                    try {
-                        if (navigator.clipboard && window.ClipboardItem) {
-                            await navigator.clipboard.write([
-                                new ClipboardItem({ "image/png": blob })
-                            ]);
-                            showToast("Gambar poster disalin ke clipboard, siap tempel di WA", "success");
-                        } else {
-                            downloadWaPosterPng();
-                            showToast("Browser membatasi salin gambar otomatis, file PNG diunduh", "info");
-                        }
-                    } catch (clipErr) {
-                        downloadWaPosterPng();
-                        showToast("Izin clipboard dibatasi preview, file PNG otomatis diunduh untuk dikirim ke WA", "info");
-                    }
-                }, "image/png");
+                const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+                if (!blob) throw new Error("Gagal membuat file PNG.");
+
+                const file = new File(
+                    [blob],
+                    `Report_SO_Surabaya2_${appState.refDate}.png`,
+                    { type: "image/png" }
+                );
+
+                if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+                    await navigator.share({
+                        files: [file],
+                        title: "Report Monitoring SO Surabaya 2",
+                        text: `Report Monitoring SO Surabaya 2 • ${formatIndoDate(appState.refDate)}`
+                    });
+                    showToast("Pilih WhatsApp, lalu pilih grup tujuan untuk mengirim gambar.", "success");
+                } else {
+                    downloadWaPosterPng();
+                    showToast("Browser ini belum mendukung kirim gambar langsung. PNG diunduh; lampirkan ke grup WhatsApp.", "info");
+                }
             } catch (err) {
+                if (err && err.name === "AbortError") return;
+                console.error("Share poster error:", err);
                 downloadWaPosterPng();
-                showToast("File PNG diunduh untuk dikirim ke grup WA", "info");
+                showToast("Gambar diunduh. Silakan lampirkan ke grup WhatsApp.", "info");
             }
         }
 
