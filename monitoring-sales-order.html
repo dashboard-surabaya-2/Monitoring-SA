@@ -2363,24 +2363,29 @@
             startCloudAutoRefresh();
         };
     
-        // Tampilkan navigasi bawah selama 4 detik saat halaman dibuka; scroll langsung menyembunyikannya.
+        // Navigasi tampil 4 detik saat halaman dibuka dan setiap kali pengguna scroll.
         (() => {
             const nav = document.querySelector(".mobile-dashboard-nav");
             if (!nav) return;
-            let initialTimer = null;
-            const hideNav = () => nav.classList.remove("is-visible");
-            if (window.innerWidth <= 640) {
-                nav.classList.add("is-visible");
-                initialTimer = setTimeout(hideNav, 4000);
-            }
-            const onScroll = () => {
-                if (initialTimer) { clearTimeout(initialTimer); initialTimer = null; }
-                hideNav();
+            let hideTimer = null;
+            const hideNav = () => {
+                nav.classList.remove("is-visible");
+                hideTimer = null;
             };
-            window.addEventListener("scroll", onScroll, { passive:true });
-            window.addEventListener("touchmove", onScroll, { passive:true });
+            const showForFourSeconds = () => {
+                if (window.innerWidth > 640) return;
+                nav.classList.add("is-visible");
+                if (hideTimer) clearTimeout(hideTimer);
+                hideTimer = setTimeout(hideNav, 4000);
+            };
+            showForFourSeconds();
+            window.addEventListener("scroll", showForFourSeconds, { passive:true });
+            window.addEventListener("touchmove", showForFourSeconds, { passive:true });
             window.addEventListener("resize", () => {
-                if (window.innerWidth > 640) hideNav();
+                if (window.innerWidth > 640) {
+                    if (hideTimer) clearTimeout(hideTimer);
+                    hideNav();
+                }
             }, { passive:true });
         })();
 </script>
