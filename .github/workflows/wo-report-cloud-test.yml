@@ -1,0 +1,117 @@
+name: Test Cloud Report Monitoring WO
+
+on:
+  workflow_dispatch:
+    inputs:
+      dashboard_url:
+        description: "URL dashboard WO (default GitHub Pages)"
+        required: false
+        default: "https://dashboard-surabaya-2.github.io/Monitoring-SA/monitoring-wo.html"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wo-report-cloud-test
+  cancel-in-progress: false
+
+jobs:
+  capture-wo-report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install Playwright
+        run: |
+          npm init -y
+          npm install --save-dev playwright
+          npx playwright install --with-deps chromium
+
+      - name: Open dashboard and run existing report function
+        env:
+          DASHBOARD_URL: ${{ inputs.dashboard_url }}
+        run: |
+          cat > capture-wo.cjs <<'NODE'
+          const { chromium } = require('playwright');
+          const fs = require('fs');
+
+          (async () => {
+            const browser = await chromium.launch({ headless: true });
+            const page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 1 });
+            page.on('console', msg => { if (msg.type() === 'error') console.error('[browser]', msg.text()); });
+            page.on('pageerror', err => console.error('[pageerror]', err.message));
+
+            try {
+              const url = process.env.DASHBOARD_URL;
+              console.log('Membuka dashboard:', url);
+              const response = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 90000 });
+              if (!response || !response.ok()) throw new Error('Dashboard gagal dibuka. HTTP: ' + (response && response.status()));
+
+              await page.waitForFunction(() =>
+                typeof rawWorkOrders !== 'undefined' &&
+                Array.isArray(rawWorkOrders) &&
+                rawWorkOrders.length > 0 &&
+                typeof filteredWorkOrders !== 'undefined' &&
+                Array.isArray(filteredWorkOrders) &&
+                filteredWorkOrders.length > 0,
+                { timeout: 120000 }
+              );
+
+              const counts = await page.evaluate(() => ({
+                total: rawWorkOrders.length,
+                filtered: filteredWorkOrders.length
+              }));
+              console.log('Data dashboard siap:', JSON.stringify(counts));
+
+              await page.evaluate(async () => {
+                if (typeof captureDashboardImage !== 'function') throw new Error('Fungsi captureDashboardImage tidak ditemukan');
+                await captureDashboardImage();
+                if (!(typeof captureReportBlob !== 'undefined') || !captureReportBlob) {
+                  throw new Error('Report PNG tidak berhasil dibuat oleh fungsi dashboard');
+                }
+              });
+
+              const image = await page.evaluate(async () => {
+                const buffer = await captureReportBlob.arrayBuffer();
+                let binary = '';
+                const bytes = new Uint8Array(buffer);
+                const chunk = 0x8000;
+                for (let i = 0; i < bytes.length; i += chunk) {
+                  binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+                }
+                return {
+                  base64: btoa(binary),
+                  filename: captureReportFileName || 'Laporan_Monitoring_WO.png',
+                  type: captureReportBlob.type,
+                  size: captureReportBlob.size
+                };
+              });
+
+              if (image.type !== 'image/png' || image.size < 10000) {
+                throw new Error('File report tidak valid: ' + JSON.stringify({type:image.type,size:image.size}));
+              }
+              fs.writeFileSync('Laporan_Monitoring_WO.png', Buffer.from(image.base64, 'base64'));
+              fs.writeFileSync('wo-report-test.json', JSON.stringify({ url, counts, image: { filename:image.filename, type:image.type, size:image.size }, capturedAt:new Date().toISOString() }, null, 2));
+              console.log('Berhasil membuat report PNG:', image.filename, image.size, 'bytes');
+            } finally {
+              await browser.close();
+            }
+          })().catch(err => { console.error(err); process.exit(1); });
+          NODE
+          node capture-wo.cjs
+
+      - name: Upload hasil uji report
+        uses: actions/upload-artifact@v4
+        with:
+          name: monitoring-wo-report-test
+          path: |
+            Laporan_Monitoring_WO.png
+            wo-report-test.json
+          retention-days: 7
