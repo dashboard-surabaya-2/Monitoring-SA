@@ -1,9 +1,6 @@
 name: Test Cloud Report Monitoring WO
 
 on:
-  push:
-    paths:
-      - '.github/workflows/wo-report-cloud-test.yml'
   workflow_dispatch:
     inputs:
       dashboard_url:
