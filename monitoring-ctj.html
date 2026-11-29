@@ -3246,19 +3246,20 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
 (function(){
   const nav=document.querySelector('.mobile-dashboard-nav');
   if(!nav) return;
-  let initialTimer=null;
-  const hide=()=>nav.classList.remove('is-visible');
-  if(window.innerWidth<=640){
+  let hideTimer=null;
+  const hide=()=>{nav.classList.remove('is-visible');hideTimer=null;};
+  const showForFourSeconds=()=>{
+    if(window.innerWidth>640) return;
     nav.classList.add('is-visible');
-    initialTimer=setTimeout(hide,4000);
-  }
-  const onScroll=()=>{
-    if(initialTimer){clearTimeout(initialTimer);initialTimer=null;}
-    hide();
+    if(hideTimer) clearTimeout(hideTimer);
+    hideTimer=setTimeout(hide,4000);
   };
-  window.addEventListener('scroll',onScroll,{passive:true});
-  window.addEventListener('touchmove',onScroll,{passive:true});
-  window.addEventListener('resize',()=>{if(window.innerWidth>640) hide();},{passive:true});
+  // Tampil 4 detik saat halaman dibuka.
+  showForFourSeconds();
+  // Setiap scroll menampilkan kembali navigasi selama 4 detik.
+  window.addEventListener('scroll',showForFourSeconds,{passive:true});
+  window.addEventListener('touchmove',showForFourSeconds,{passive:true});
+  window.addEventListener('resize',()=>{if(window.innerWidth>640){if(hideTimer)clearTimeout(hideTimer);hide();}},{passive:true});
 })();
 </script>
 
