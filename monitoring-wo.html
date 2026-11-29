@@ -669,15 +669,22 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
         <!-- Ranking Cluster WO Terbanyak -->
         <section class="bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-6 shadow-xs">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-            <div><h3 class="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2"><i data-lucide="trophy" class="w-5 h-5 text-amber-500"></i>Ranking Cluster WO Terbanyak</h3>
-            <p class="text-xs text-slate-500 mt-1">Urutan cluster berdasarkan jumlah WO tertinggi pada filter aktif</p></div>
+            <div><h3 class="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2"><i data-lucide="trophy" class="w-5 h-5 text-amber-500"></i>Ranking Nama Cluster WO Terbanyak</h3>
+            <p class="text-xs text-slate-500 mt-1">Ranking berdasarkan Total WO; seluruh nilai dan persentase KPI dihitung per cluster mengikuti filter aktif</p></div>
             <span id="cluster-ranking-total" class="text-xs font-bold text-slate-600 bg-slate-100 rounded-full px-3 py-1">0 Cluster</span>
           </div>
-          <div class="overflow-x-auto rounded-xl border border-slate-200"><table class="w-full min-w-[850px] text-sm text-left">
+          <div class="overflow-x-auto rounded-xl border border-slate-200"><table class="w-full min-w-[1450px] text-sm text-left">
             <thead class="bg-slate-100 text-slate-600 uppercase text-[11px] tracking-wider"><tr>
-              <th class="px-3 py-3 text-center">Rank</th><th class="px-3 py-3">Nama Cluster</th><th class="px-3 py-3 text-center">Total WO</th><th class="px-3 py-3 text-center">WO Bersih</th><th class="px-3 py-3 text-center">Completed</th><th class="px-3 py-3 text-center">In Progress</th><th class="px-3 py-3 text-center">New</th><th class="px-3 py-3 text-center">Unsuccessful</th><th class="px-3 py-3 text-center">Cancelled</th>
+              <th class="px-3 py-3 text-center">Rank</th><th class="px-3 py-3 min-w-[190px]">Nama Cluster</th>
+              <th class="px-3 py-3 text-center">Total WO</th><th class="px-3 py-3 text-center">Avg Repetition</th>
+              <th class="px-3 py-3 text-center">WO Bersih</th><th class="px-3 py-3 text-center">Bersih %</th>
+              <th class="px-3 py-3 text-center">Completed</th><th class="px-3 py-3 text-center">Success Rate</th>
+              <th class="px-3 py-3 text-center">New</th><th class="px-3 py-3 text-center">New %</th>
+              <th class="px-3 py-3 text-center">In Progress</th><th class="px-3 py-3 text-center">Progress %</th>
+              <th class="px-3 py-3 text-center">Cancelled</th><th class="px-3 py-3 text-center">Cancelled %</th>
+              <th class="px-3 py-3 text-center">Unsuccessful</th><th class="px-3 py-3 text-center">Unsuccessful %</th>
             </tr></thead>
-            <tbody id="cluster-ranking-tbody" class="divide-y divide-slate-100"><tr><td colspan="9" class="px-3 py-6 text-center text-slate-400">Belum ada data cluster</td></tr></tbody>
+            <tbody id="cluster-ranking-tbody" class="divide-y divide-slate-100"><tr><td colspan="16" class="px-3 py-6 text-center text-slate-400">Belum ada data cluster</td></tr></tbody>
             <tfoot id="cluster-ranking-tfoot" class="bg-slate-900 text-white font-extrabold"></tfoot>
           </table></div>
         </section>
@@ -1505,8 +1512,10 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
             const stats = new Map();
             filteredWorkOrders.forEach(wo => {
                 const name = cleanText(wo.clusterName) || "Tidak diketahui";
-                if (!stats.has(name)) stats.set(name, {total:0,completed:0,progress:0,newCount:0,unsuccessful:0,cancelled:0});
-                const item = stats.get(name); item.total++;
+                if (!stats.has(name)) stats.set(name, {total:0,repTotal:0,completed:0,progress:0,newCount:0,unsuccessful:0,cancelled:0});
+                const item = stats.get(name);
+                item.total++;
+                item.repTotal += Number(wo.woRepitation) || 1;
                 const status = normalizeStatus(wo.appointmentStatus || wo.statusWO || "");
                 if (status === "Completed") item.completed++;
                 else if (status === "In Progress") item.progress++;
@@ -1514,33 +1523,53 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
                 else if (status === "Unsuccessful") item.unsuccessful++;
                 else if (status === "Cancelled") item.cancelled++;
             });
-            const rows = Array.from(stats.entries()).map(([name,item]) => ({name,...item,clean:item.completed+item.progress+item.newCount}))
-                .sort((a,b) => b.total-a.total || a.name.localeCompare(b.name,"id"));
+            const rows = Array.from(stats.entries()).map(([name,item]) => {
+                const clean = item.completed + item.newCount + item.progress;
+                const pct = value => item.total ? (value / item.total * 100) : 0;
+                return {name,...item,clean,avgRep:item.total ? item.repTotal/item.total : 0,
+                    cleanPct:pct(clean),successRate:pct(item.completed),newPct:pct(item.newCount),
+                    progressPct:pct(item.progress),cancelledPct:pct(item.cancelled),unsuccessfulPct:pct(item.unsuccessful)};
+            }).sort((a,b) => b.total-a.total || a.name.localeCompare(b.name,"id"));
             if (totalLabel) totalLabel.textContent = rows.length.toLocaleString("id-ID") + " Cluster";
             if (!rows.length) {
-                tbody.innerHTML = "<tr><td colspan='9' class='px-3 py-6 text-center text-slate-400'>Tidak ada data cluster pada filter aktif</td></tr>";
+                tbody.innerHTML = "<tr><td colspan='16' class='px-3 py-6 text-center text-slate-400'>Tidak ada data cluster pada filter aktif</td></tr>";
                 tfoot.innerHTML = ""; return;
             }
+            const fmt = value => Number(value || 0).toLocaleString("id-ID");
+            const pct = value => Number(value || 0).toFixed(1).replace(".",",") + "%";
             const safe = value => String(value).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
             tbody.innerHTML = rows.map((r,index) =>
-                "<tr class='hover:bg-amber-50/60 transition'><td class='px-3 py-3 text-center font-extrabold "+(index<3?"text-amber-600":"text-slate-500")+"'>"+(index+1)+"</td>"+
+                "<tr class='hover:bg-amber-50/60 transition'>"+
+                "<td class='px-3 py-3 text-center font-extrabold "+(index<3?"text-amber-600":"text-slate-500")+"'>"+(index+1)+"</td>"+
                 "<td class='px-3 py-3 font-bold text-slate-800'>"+safe(r.name)+"</td>"+
-                "<td class='px-3 py-3 text-center'><span class='inline-flex min-w-10 justify-center rounded-lg bg-amber-50 border border-amber-200 px-2 py-1 font-extrabold text-amber-800'>"+r.total.toLocaleString("id-ID")+"</span></td>"+
-                "<td class='px-3 py-3 text-center font-bold text-cyan-700'>"+r.clean.toLocaleString("id-ID")+"</td>"+
-                "<td class='px-3 py-3 text-center font-bold text-emerald-700'>"+r.completed.toLocaleString("id-ID")+"</td>"+
-                "<td class='px-3 py-3 text-center font-semibold text-amber-700'>"+r.progress.toLocaleString("id-ID")+"</td>"+
-                "<td class='px-3 py-3 text-center font-semibold text-blue-700'>"+r.newCount.toLocaleString("id-ID")+"</td>"+
-                "<td class='px-3 py-3 text-center font-semibold text-rose-700'>"+r.unsuccessful.toLocaleString("id-ID")+"</td>"+
-                "<td class='px-3 py-3 text-center font-semibold text-slate-600'>"+r.cancelled.toLocaleString("id-ID")+"</td></tr>").join("");
-            const totals = rows.reduce((sum,r) => {["total","clean","completed","progress","newCount","unsuccessful","cancelled"].forEach(k => sum[k]+=r[k]); return sum;},{total:0,clean:0,completed:0,progress:0,newCount:0,unsuccessful:0,cancelled:0});
+                "<td class='px-3 py-3 text-center font-extrabold text-amber-800'>"+fmt(r.total)+"</td>"+
+                "<td class='px-3 py-3 text-center font-semibold text-slate-700'>"+r.avgRep.toFixed(2)+"x</td>"+
+                "<td class='px-3 py-3 text-center font-bold text-cyan-700'>"+fmt(r.clean)+"</td>"+
+                "<td class='px-3 py-3 text-center text-cyan-700'>"+pct(r.cleanPct)+"</td>"+
+                "<td class='px-3 py-3 text-center font-bold text-emerald-700'>"+fmt(r.completed)+"</td>"+
+                "<td class='px-3 py-3 text-center text-emerald-700'>"+pct(r.successRate)+"</td>"+
+                "<td class='px-3 py-3 text-center font-semibold text-indigo-700'>"+fmt(r.newCount)+"</td>"+
+                "<td class='px-3 py-3 text-center text-indigo-700'>"+pct(r.newPct)+"</td>"+
+                "<td class='px-3 py-3 text-center font-semibold text-amber-700'>"+fmt(r.progress)+"</td>"+
+                "<td class='px-3 py-3 text-center text-amber-700'>"+pct(r.progressPct)+"</td>"+
+                "<td class='px-3 py-3 text-center font-semibold text-slate-600'>"+fmt(r.cancelled)+"</td>"+
+                "<td class='px-3 py-3 text-center text-slate-600'>"+pct(r.cancelledPct)+"</td>"+
+                "<td class='px-3 py-3 text-center font-semibold text-rose-700'>"+fmt(r.unsuccessful)+"</td>"+
+                "<td class='px-3 py-3 text-center text-rose-700'>"+pct(r.unsuccessfulPct)+"</td></tr>").join("");
+            const totals = rows.reduce((sum,r) => {
+                ["total","repTotal","clean","completed","newCount","progress","cancelled","unsuccessful"].forEach(k => sum[k]+=r[k]);
+                return sum;
+            },{total:0,repTotal:0,clean:0,completed:0,newCount:0,progress:0,cancelled:0,unsuccessful:0});
+            const rate = value => totals.total ? value/totals.total*100 : 0;
             tfoot.innerHTML = "<tr><td colspan='2' class='px-3 py-3 uppercase tracking-wider text-xs'>Grand Total</td>"+
-                "<td class='px-3 py-3 text-center'>"+totals.total.toLocaleString("id-ID")+"</td>"+
-                "<td class='px-3 py-3 text-center'>"+totals.clean.toLocaleString("id-ID")+"</td>"+
-                "<td class='px-3 py-3 text-center'>"+totals.completed.toLocaleString("id-ID")+"</td>"+
-                "<td class='px-3 py-3 text-center'>"+totals.progress.toLocaleString("id-ID")+"</td>"+
-                "<td class='px-3 py-3 text-center'>"+totals.newCount.toLocaleString("id-ID")+"</td>"+
-                "<td class='px-3 py-3 text-center'>"+totals.unsuccessful.toLocaleString("id-ID")+"</td>"+
-                "<td class='px-3 py-3 text-center'>"+totals.cancelled.toLocaleString("id-ID")+"</td></tr>";
+                "<td class='px-3 py-3 text-center'>"+fmt(totals.total)+"</td>"+
+                "<td class='px-3 py-3 text-center'>"+(totals.total? (totals.repTotal/totals.total).toFixed(2):"0.00")+"x</td>"+
+                "<td class='px-3 py-3 text-center'>"+fmt(totals.clean)+"</td><td class='px-3 py-3 text-center'>"+pct(rate(totals.clean))+"</td>"+
+                "<td class='px-3 py-3 text-center'>"+fmt(totals.completed)+"</td><td class='px-3 py-3 text-center'>"+pct(rate(totals.completed))+"</td>"+
+                "<td class='px-3 py-3 text-center'>"+fmt(totals.newCount)+"</td><td class='px-3 py-3 text-center'>"+pct(rate(totals.newCount))+"</td>"+
+                "<td class='px-3 py-3 text-center'>"+fmt(totals.progress)+"</td><td class='px-3 py-3 text-center'>"+pct(rate(totals.progress))+"</td>"+
+                "<td class='px-3 py-3 text-center'>"+fmt(totals.cancelled)+"</td><td class='px-3 py-3 text-center'>"+pct(rate(totals.cancelled))+"</td>"+
+                "<td class='px-3 py-3 text-center'>"+fmt(totals.unsuccessful)+"</td><td class='px-3 py-3 text-center'>"+pct(rate(totals.unsuccessful))+"</td></tr>";
         }
 
         function renderSlotClassificationTable() {
