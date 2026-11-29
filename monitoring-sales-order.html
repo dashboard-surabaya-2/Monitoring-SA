@@ -75,9 +75,40 @@
         .animate-enter {
             animation: slideUpFade 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
         }
-    </style>
+    
+        /* Navigasi antar-dashboard khusus layar HP */
+        .mobile-dashboard-nav { display:none; }
+        @media (max-width:640px) {
+            body { padding-bottom:calc(76px + env(safe-area-inset-bottom)) !important; }
+            .mobile-dashboard-nav {
+                display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.2rem;
+                position:fixed; left:0; right:0; bottom:0; z-index:80;
+                padding:.4rem .35rem calc(.4rem + env(safe-area-inset-bottom));
+                background:rgba(255,255,255,.97); border-top:1px solid #dbe2ea;
+                box-shadow:0 -5px 18px rgba(15,23,42,.10); backdrop-filter:blur(12px);
+            }
+            .mobile-dashboard-nav a {
+                display:flex; min-width:0; min-height:52px; flex-direction:column;
+                align-items:center; justify-content:center; gap:.12rem;
+                border-radius:.75rem; color:#475569; text-decoration:none; font-weight:700;
+            }
+            .mobile-dashboard-nav a span { font-size:1.2rem; line-height:1.2; }
+            .mobile-dashboard-nav a small { font-size:.61rem; line-height:1.15; white-space:nowrap; }
+            .mobile-dashboard-nav a.active { background:#e0e7ff; color:#4338ca; }
+        }
+        .mobile-dashboard-nav { transform:translateY(110%); opacity:0; pointer-events:none; transition:transform .22s ease,opacity .22s ease; }
+        .mobile-dashboard-nav.is-visible { transform:translateY(0); opacity:1; pointer-events:auto; }
+</style>
 </head>
 <body class="antialiased selection:bg-indigo-600 selection:text-white">
+    <!-- Navigasi cepat antar-dashboard untuk HP -->
+    <nav class="mobile-dashboard-nav" aria-label="Navigasi dashboard">
+      <a href="index.html?dashboard=sa" onclick="event.preventDefault(); if(window.parent!==window){window.parent.postMessage({type:'MORA_DASHBOARD_NAVIGATE',dashboard:'sa'},window.location.origin);}else{window.location.href='index.html?dashboard=sa';} return false;"><span aria-hidden="true">⌂</span><small>Performa SA</small></a>
+      <a href="index.html?dashboard=wo" onclick="event.preventDefault(); if(window.parent!==window){window.parent.postMessage({type:'MORA_DASHBOARD_NAVIGATE',dashboard:'wo'},window.location.origin);}else{window.location.href='index.html?dashboard=wo';} return false;"><span aria-hidden="true">▣</span><small>Monitoring WO</small></a>
+      <a href="index.html?dashboard=ctj" onclick="event.preventDefault(); if(window.parent!==window){window.parent.postMessage({type:'MORA_DASHBOARD_NAVIGATE',dashboard:'ctj'},window.location.origin);}else{window.location.href='index.html?dashboard=ctj';} return false;"><span aria-hidden="true">⌖</span><small>Monitoring CTJ</small></a>
+      <a href="index.html?dashboard=so" onclick="event.preventDefault(); if(window.parent!==window){window.parent.postMessage({type:'MORA_DASHBOARD_NAVIGATE',dashboard:'so'},window.location.origin);}else{window.location.href='index.html?dashboard=so';} return false;" class="active" aria-current="page"><span aria-hidden="true">▤</span><small>Monitoring SO</small></a>
+    </nav>
+
 
     <!-- Full-Screen Drag & Drop CSV Overlay -->
     <div id="dropOverlay" class="fixed inset-0 z-50 hidden bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-6 pointer-events-none">
@@ -2331,6 +2362,26 @@
             loadCloudDataset();
             startCloudAutoRefresh();
         };
-    </script>
+    
+        // Tampilkan navigasi bawah saat pengguna mulai scroll, seperti dashboard WO/CTJ.
+        (() => {
+            const nav = document.querySelector(".mobile-dashboard-nav");
+            if (!nav) return;
+            let hideTimer;
+            const showNav = () => {
+                nav.classList.add("is-visible");
+                clearTimeout(hideTimer);
+                if (window.innerWidth <= 640 && window.scrollY + window.innerHeight < document.documentElement.scrollHeight - 24) {
+                    hideTimer = setTimeout(() => nav.classList.remove("is-visible"), 1800);
+                }
+            };
+            window.addEventListener("scroll", showNav, { passive:true });
+            window.addEventListener("touchstart", showNav, { passive:true });
+            window.addEventListener("resize", () => {
+                if (window.innerWidth > 640) nav.classList.remove("is-visible");
+            }, { passive:true });
+            if (window.scrollY > 0) showNav();
+        })();
+</script>
 </body>
 </html>
