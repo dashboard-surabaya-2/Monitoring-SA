@@ -1404,9 +1404,11 @@
 
         function computeKpiBuckets(records, refDate) {
             const verified = records.filter(r => r.fabStatus === "Verified" && r.laaDate === refDate);
-            const newOrder = records.filter(r => r.fabStatus === "New Order" && (r.laaDate === refDate || r.reqDate === refDate));
-            const backToSales = records.filter(r => r.fabStatus === "Back To Sales" && (r.laaDate === refDate || r.reqDate === refDate));
-            const backToDs = records.filter(r => r.fabStatus === "Back To DS" && (r.laaDate === refDate || r.reqDate === refDate));
+            // New Order (termasuk FAB Status blank), BTS, dan BTDS mengikuti seluruh isi CSV,
+            // tidak dibatasi tanggal acuan dashboard.
+            const newOrder = records.filter(r => r.fabStatus === "New Order");
+            const backToSales = records.filter(r => r.fabStatus === "Back To Sales");
+            const backToDs = records.filter(r => r.fabStatus === "Back To DS");
             const rejected = records.filter(r => r.fabStatus === "Rejected" && r.laaDate === refDate);
 
             // Total SO: all KPI items with Last Auto Assign today
@@ -1520,11 +1522,18 @@
                 return map.get(key);
             };
 
+            // Total SO Hari Ini tetap berdasarkan Request Date tanggal acuan.
             requestDateRecords.forEach(r => {
                 const entry = ensureEntry(r);
                 if (r.fabStatus !== "Rejected") entry.total++;
                 if (r.fabStatus === "Verified") entry.verified++;
-                else if (r.fabStatus === "New Order") entry.newOrder++;
+            });
+
+            // New Order (termasuk status blank yang dinormalisasi), BTS, dan BTDS
+            // ditampilkan berdasarkan seluruh data CSV, tanpa batas tanggal acuan.
+            records.forEach(r => {
+                const entry = ensureEntry(r);
+                if (r.fabStatus === "New Order") entry.newOrder++;
                 else if (r.fabStatus === "Back To Sales") entry.backToSales++;
                 else if (r.fabStatus === "Back To DS") entry.backToDs++;
             });
