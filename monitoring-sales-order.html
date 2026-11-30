@@ -250,7 +250,7 @@
             </div>
 
             <!-- Row 1: 3 Hero Performance Cards -->
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
                 <!-- Hero Card 1: Total SO -->
                 <div onclick="openKpiModal('total_so')" class="exec-card interactive-card rounded-3xl overflow-hidden relative group">
                     <div class="h-1.5 w-full bg-gradient-to-r from-indigo-600 to-blue-500"></div>
@@ -291,6 +291,17 @@
                             <i data-lucide="arrow-up-right" class="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"></i>
                         </div>
                     </div>
+                </div>
+
+                <!-- Hero Card 2B: Total SO Kemarin -->
+                <div onclick="openKpiModal('total_so_kemarin')" class="exec-card interactive-card rounded-3xl overflow-hidden relative group">
+                    <div class="h-1.5 w-full bg-gradient-to-r from-cyan-500 to-teal-400"></div>
+                    <div class="p-5 sm:p-6"><div class="flex items-start justify-between"><div>
+                        <span class="text-xs font-extrabold uppercase tracking-wider text-cyan-700">Total SO Kemarin</span>
+                        <div id="kpiTotalSoKemarin" class="text-3xl sm:text-4xl font-extrabold font-mono-num text-slate-900 mt-2">0</div>
+                        <p class="text-xs font-medium text-slate-500 mt-1.5">Request Date kemarin dikurangi semua Rejected</p>
+                    </div><div class="w-12 h-12 rounded-2xl bg-cyan-50 border border-cyan-100 text-cyan-700 flex items-center justify-center shrink-0"><i data-lucide="calendar-clock" class="w-5 h-5"></i></div></div>
+                    <div class="mt-4 pt-3 border-t border-slate-100 text-[11px] font-bold text-cyan-700">Buka Rincian Data</div></div>
                 </div>
 
                 <!-- Hero Card 3: SO Bersih -->
@@ -1353,6 +1364,12 @@
          * - Total SO Hari Ini: all Request Date today minus Rejected
          * - SO Bersih: all KPI counts excluding Rejected
          */
+        function getPreviousDateKey(dateKey) {
+            const date = new Date(`${dateKey}T00:00:00`);
+            date.setDate(date.getDate() - 1);
+            return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}`;
+        }
+
         function computeKpiBuckets(records, refDate) {
             const verified = records.filter(r => r.fabStatus === "Verified" && r.laaDate === refDate);
             const newOrder = records.filter(r => r.fabStatus === "New Order" && (r.laaDate === refDate || r.reqDate === refDate));
@@ -1372,6 +1389,9 @@
             // Total SO Hari Ini: Request Date today minus Rejected
             const totalSoHariIni = records.filter(r => r.reqDate === refDate && r.fabStatus !== "Rejected");
 
+            const yesterdayDate = getPreviousDateKey(refDate);
+            const totalSoKemarin = records.filter(r => r.reqDate === yesterdayDate && r.fabStatus !== "Rejected");
+
             // SO Bersih: All active KPI items except Rejected
             const soBersihMap = new Map();
             [...verified, ...newOrder, ...backToSales, ...backToDs].forEach(item => {
@@ -1382,6 +1402,7 @@
             return {
                 total_so: totalSo,
                 total_so_hari_ini: totalSoHariIni,
+                total_so_kemarin: totalSoKemarin,
                 so_bersih: soBersih,
                 verified,
                 new_order: newOrder,
@@ -1407,6 +1428,7 @@
             // Update 8 KPI Numbers
             document.getElementById("kpiTotalSo").textContent = kpis.total_so.length;
             document.getElementById("kpiTotalSoHariIni").textContent = kpis.total_so_hari_ini.length;
+            document.getElementById("kpiTotalSoKemarin").textContent = kpis.total_so_kemarin.length;
             document.getElementById("kpiSoBersih").textContent = kpis.so_bersih.length;
             document.getElementById("kpiVerified").textContent = kpis.verified.length;
             document.getElementById("kpiNewOrder").textContent = kpis.new_order.length;
@@ -1441,8 +1463,9 @@
         }
 
         function buildRankingRows(records, refDate, groupKey) {
-            // Status selain Rejected dan Total SO mengikuti Request Date hari ini.
+            // SO Hari Ini dan SO Kemarin sama-sama berdasarkan Request Date, dengan semua Rejected dikecualikan.
             const requestDateRecords = records.filter(r => r.reqDate === refDate);
+            const yesterdayRequestRecords = records.filter(r => r.reqDate === getPreviousDateKey(refDate));
             // Rejected mengikuti KPI Rejected: Last Auto Assign hari ini.
             const rejectedLaaRecords = records.filter(r => r.fabStatus === "Rejected" && r.laaDate === refDate);
             const map = new Map();
@@ -1458,7 +1481,8 @@
                         backToSales: 0,
                         backToDs: 0,
                         rejected: 0,
-                        total: 0
+                        total: 0,
+                        soKemarin: 0
                     });
                 }
                 return map.get(key);
@@ -1472,6 +1496,8 @@
                 else if (r.fabStatus === "Back To Sales") entry.backToSales++;
                 else if (r.fabStatus === "Back To DS") entry.backToDs++;
             });
+
+            yesterdayRequestRecords.forEach(r => { if (r.fabStatus !== "Rejected") ensureEntry(r).soKemarin++; });
 
             // Deduplicate by Request No so grand total and KPI count use the same basis.
             const seenRejected = new Set();
@@ -1707,6 +1733,7 @@
             const titleMap = {
                 total_so: "Detail KPI Total SO",
                 total_so_hari_ini: "Detail KPI Total SO Hari Ini",
+                total_so_kemarin: "Detail KPI Total SO Kemarin",
                 so_bersih: "Detail KPI SO Bersih",
                 verified: "Detail FAB Status Verified",
                 new_order: "Detail FAB Status New Order & Blank",
@@ -1834,6 +1861,7 @@
                 `*RINGKASAN KPI UTAMA*`,
                 `• Total SO: *${kpis.total_so.length}*`,
                 `• Total SO Hari Ini: *${kpis.total_so_hari_ini.length}*`,
+                `• SO Kemarin: *${kpis.total_so_kemarin.length}*`,
                 `• SO Bersih: *${kpis.so_bersih.length}*`,
                 ``,
                 `*RINCIAN FAB STATUS*`,
@@ -1972,10 +2000,11 @@
             const topCards = [
                 { label: "TOTAL SO", sub: "Last Auto Assign Hari Ini", val: kpis.total_so.length, accent: "#4f46e5" },
                 { label: "TOTAL SO HARI INI", sub: "Request Date Dikurangi Rejected", val: kpis.total_so_hari_ini.length, accent: "#0284c7" },
+                { label: "SO KEMARIN", sub: "Request Date H-1 Dikurangi Rejected", val: kpis.total_so_kemarin.length, accent: "#0891b2" },
                 { label: "SO BERSIH", sub: "Semua KPI Kecuali Rejected", val: kpis.so_bersih.length, accent: "#059669" }
             ];
             const cardGap = 20;
-            const topCardW = (width - 96 - cardGap * 2) / 3;
+            const topCardW = (width - 96 - cardGap * 3) / 4;
             topCards.forEach((c, idx) => {
                 const x = 48 + idx * (topCardW + cardGap);
                 const y = 190;
