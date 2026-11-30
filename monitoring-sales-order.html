@@ -1419,12 +1419,13 @@
             const backToDs = records.filter(r => r.fabStatus === "Back To DS");
             const rejected = records.filter(r => r.fabStatus === "Rejected" && r.laaDate === refDate);
 
-            // Total SO: all KPI items with Last Auto Assign today
+            // Total SO = penjumlahan 4 KPI status: Verified + New Order + BTS + BTDS.
+            // Rejected, SO Bersih, SO Hari Ini, dan SO Kemarin bukan komponen tambahan Total SO.
+            // Gunakan Request No unik agar satu transaksi tidak terhitung dua kali.
             const totalSoMap = new Map();
-            [...verified, ...newOrder, ...backToSales, ...backToDs, ...rejected].forEach(item => {
-                if (item.laaDate === refDate) {
-                    totalSoMap.set(item.reqNo, item);
-                }
+            [...verified, ...newOrder, ...backToSales, ...backToDs].forEach(item => {
+                const key = String(item.reqNo || "").trim();
+                if (key) totalSoMap.set(key, item);
             });
             const totalSo = Array.from(totalSoMap.values());
 
