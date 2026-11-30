@@ -1061,14 +1061,30 @@
             const str = cleanStr(rawDate);
             if (!str) return "";
 
+            // ISO date: YYYY-MM-DD or YYYY/MM/DD.
             const isoMatch = str.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
             if (isoMatch) {
-                return `${isoMatch[1]}-${isoMatch[2].padStart(2, "0")}-${isoMatch[3].padStart(2, "0")}`;
+                const month = Number(isoMatch[2]), day = Number(isoMatch[3]);
+                if (month < 1 || month > 12 || day < 1 || day > 31) return "";
+                return `${isoMatch[1]}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
             }
 
-            const dmyMatch = str.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
-            if (dmyMatch) {
-                return `${dmyMatch[3]}-${dmyMatch[2].padStart(2, "0")}-${dmyMatch[1].padStart(2, "0")}`;
+            // Slash dates: infer MM/DD/YYYY when the second field is > 12;
+            // infer DD/MM/YYYY when the first field is > 12.
+            // If both are <= 12, retain Indonesian DD/MM/YYYY convention.
+            const slashMatch = str.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
+            if (slashMatch) {
+                const first = Number(slashMatch[1]), second = Number(slashMatch[2]);
+                let day, month;
+                if (first > 12 && second <= 12) {
+                    day = first; month = second;
+                } else if (second > 12 && first <= 12) {
+                    month = first; day = second;
+                } else {
+                    day = first; month = second;
+                }
+                if (month < 1 || month > 12 || day < 1 || day > 31) return "";
+                return `${slashMatch[3]}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
             }
 
             const months = {
@@ -1081,6 +1097,16 @@
                 const mKey = textMatch[2].toLowerCase().slice(0, 3);
                 if (months[mKey]) {
                     return `${textMatch[3]}-${months[mKey]}-${textMatch[1].padStart(2, "0")}`;
+                }
+            }
+
+            // English month-first dates, e.g. Nov 30, 2026.
+            const monthFirstMatch = str.match(/^([A-Za-z]{3,})\s+(\d{1,2}),?\s+(\d{4})/);
+            if (monthFirstMatch) {
+                const mKey = monthFirstMatch[1].toLowerCase().slice(0, 3);
+                const day = Number(monthFirstMatch[2]);
+                if (months[mKey] && day >= 1 && day <= 31) {
+                    return `${monthFirstMatch[3]}-${months[mKey]}-${String(day).padStart(2, "0")}`;
                 }
             }
 
