@@ -1631,8 +1631,8 @@
                                 <span class="font-bold text-slate-900">${escapeHtml(row.name)}</span>
                             </div>
                         </td>
-                        <td class="py-3.5 px-4 text-center font-mono-num font-extrabold text-slate-900 bg-slate-50/70">${row.total}</td>
-                        <td class="py-3.5 px-3 text-center font-mono-num font-bold text-cyan-700">${row.soKemarin}</td>
+                        <td class="py-3.5 px-4 text-center font-mono-num font-extrabold ${row.total < 5 ? "text-rose-600" : "text-slate-900"} bg-slate-50/70">${row.total}</td>
+                        <td class="py-3.5 px-3 text-center font-mono-num font-bold ${row.soKemarin < 5 ? "text-rose-600" : "text-cyan-700"}">${row.soKemarin}</td>
                         <td class="py-3.5 px-3 text-center font-mono-num font-bold text-emerald-700">${row.verified}</td>
                         <td class="py-3.5 px-3 text-center font-mono-num font-bold text-blue-700">${row.newOrder}</td>
                         <td class="py-3.5 px-3 text-center font-mono-num font-bold text-amber-700">${row.backToSales}</td>
@@ -1655,8 +1655,8 @@
                 <tr>
                     <td class="py-3.5 px-4 text-center text-slate-400">-</td>
                     <td class="py-3.5 px-4 text-slate-900 uppercase tracking-wider text-xs">Grand Total ASM</td>
-                    <td class="py-3.5 px-4 text-center font-mono-num text-indigo-700">${sumTot}</td>
-                    <td class="py-3.5 px-3 text-center font-mono-num text-cyan-700">${sumSoKemarin}</td>
+                    <td class="py-3.5 px-4 text-center font-mono-num ${sumTot < 5 ? "text-rose-600" : "text-indigo-700"}">${sumTot}</td>
+                    <td class="py-3.5 px-3 text-center font-mono-num ${sumSoKemarin < 5 ? "text-rose-600" : "text-cyan-700"}">${sumSoKemarin}</td>
                     <td class="py-3.5 px-3 text-center font-mono-num text-emerald-700">${sumV}</td>
                     <td class="py-3.5 px-3 text-center font-mono-num text-blue-700">${sumN}</td>
                     <td class="py-3.5 px-3 text-center font-mono-num text-amber-700">${sumBts}</td>
