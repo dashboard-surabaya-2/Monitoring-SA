@@ -570,6 +570,7 @@
                             <th class="py-3 px-4">Request Date</th>
                             <th class="py-3 px-4">Last Auto Assign</th>
                             <th class="py-3 px-4">Sales Name</th>
+                            <th class="py-3 px-4">Nama DS</th>
                             <th class="py-3 px-4">ASM Sales Name</th>
                         </tr>
                     </thead>
@@ -1244,6 +1245,7 @@
             // Column G (index 6) = FAB Status
             // Column N (index 13) = Last Auto Assign
             // Column U (index 20) = Sales Name -> Nama AE
+            // Column L (index 11) = DS Name -> Nama DS
             // Column AA (index 26) = ASM Sales Name -> Nama ASM
             // Column AZ (index 51) = Perumahan/Cluster
             const idxReqNo = 1;
@@ -1251,6 +1253,7 @@
             const idxFabStatus = findColIndex(headers, ["fabstatus", "statusfab", "status"], 6);
             const idxLaaDate = findColIndex(headers, ["lastautoassign", "autoassign", "laadate"], 13);
             const idxAe = findColIndex(headers, ["salesname", "namasales"], 20);
+            const idxDs = findColIndex(headers, ["dsname", "namads", "distributionstaff"], 11);
             const idxAsm = findColIndex(headers, ["asmsalesname", "asmname", "namaasm"], 26);
             const idxCluster = findColIndex(headers, ["perumahancluster", "perumahan", "cluster"], 51);
             const idxCustomer = findColIndex(headers, ["customername", "namapelanggan", "customer", "nama"], 3);
@@ -1272,6 +1275,7 @@
                 const reqDateRaw = cleanStr(cols[idxReqDate]);
                 const laaDateRaw = cleanStr(cols[idxLaaDate]);
                 const aeRaw = cleanStr(cols[idxAe] !== undefined ? cols[idxAe] : cols[20]);
+                const dsRaw = cleanStr(cols[idxDs] !== undefined ? cols[idxDs] : cols[11]);
                 const asmRaw = cleanStr(cols[idxAsm] !== undefined ? cols[idxAsm] : cols[26]);
                 const clusterRaw = cleanStr(cols[idxCluster] !== undefined ? cols[idxCluster] : cols[51]);
 
@@ -1284,6 +1288,7 @@
                     laaDateRaw: laaDateRaw || "-",
                     laaDate: extractDateOnly(laaDateRaw),
                     ae: aeRaw || "Tanpa AE",
+                    ds: dsRaw || "-",
                     asm: asmRaw || "Tanpa ASM",
                     cluster: clusterRaw || "Tanpa Cluster"
                 });
@@ -1318,6 +1323,7 @@
                     laaDateRaw: cleanStr(item.laaDate) || "-",
                     laaDate: extractDateOnly(item.laaDate),
                     ae: cleanStr(item.ae) || "Tanpa AE",
+                    ds: cleanStr(item.ds || item.dsName) || "-",
                     asm: cleanStr(item.asm) || "Tanpa ASM",
                     cluster: cleanStr(item.cluster) || "Tanpa Cluster"
                 });
@@ -1840,7 +1846,7 @@
             document.getElementById("detailModalCount").textContent = rows.length;
 
             if (rows.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="9" class="py-10 text-center text-slate-400 font-semibold">Tidak ada data transaksi yang ditemukan</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="10" class="py-10 text-center text-slate-400 font-semibold">Tidak ada data transaksi yang ditemukan</td></tr>`;
                 return;
             }
 
@@ -1854,6 +1860,7 @@
                     <td class="py-3 px-4 font-mono-num text-slate-600">${escapeHtml(r.reqDateRaw)}</td>
                     <td class="py-3 px-4 font-mono-num text-slate-600">${escapeHtml(r.laaDateRaw)}</td>
                     <td class="py-3 px-4 font-semibold text-slate-800">${escapeHtml(r.ae)}</td>
+                    <td class="py-3 px-4 font-semibold text-slate-700">${escapeHtml(r.ds || "-")}</td>
                     <td class="py-3 px-4 font-semibold text-slate-600">${escapeHtml(r.asm)}</td>
                 </tr>
             `).join("");
@@ -1881,11 +1888,11 @@
                 showToast("Tidak ada data untuk diexport", "error");
                 return;
             }
-            const headers = ["Request No", "Nama Pelanggan", "Perumahan Cluster", "FAB Status", "Request Date", "Last Auto Assign", "Sales Name", "ASM Sales Name"];
+            const headers = ["Request No", "Nama Pelanggan", "Perumahan Cluster", "FAB Status", "Request Date", "Last Auto Assign", "Sales Name", "Nama DS", "ASM Sales Name"];
             const csvLines = [
                 headers.join(","),
                 ...rows.map(r => [
-                    r.reqNo, r.customer, r.cluster, r.fabStatus, r.reqDateRaw, r.laaDateRaw, r.ae, r.asm
+                    r.reqNo, r.customer, r.cluster, r.fabStatus, r.reqDateRaw, r.laaDateRaw, r.ae, r.ds || "-", r.asm
                 ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(","))
             ];
             const blob = new Blob(["\uFEFF" + csvLines.join("\n")], { type: "text/csv;charset=utf-8;" });
