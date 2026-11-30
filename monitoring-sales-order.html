@@ -370,7 +370,13 @@
                         </div>
                         <div id="kpiBackToSales" class="text-2xl sm:text-3xl font-extrabold font-mono-num text-slate-900">0</div>
                     </div>
-                    <p class="text-[11px] font-medium text-slate-500 mt-2 pt-2 border-t border-slate-100">Tindak lanjut tim Sales</p>
+                    <div class="mt-2 pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                        <p class="text-[11px] font-medium text-slate-500">Tindak lanjut tim Sales</p>
+                        <button type="button" onclick="event.stopPropagation(); openKpiModal('back_to_sales_not_handled')" class="inline-flex items-center gap-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 px-2.5 py-1.5 text-[11px] font-extrabold text-rose-700 transition">
+                            BTS Tidak diurus: <span id="kpiBackToSalesNotHandled" class="font-mono-num">0</span>
+                            <i data-lucide="external-link" class="w-3 h-3"></i>
+                        </button>
+                    </div>
                 </div>
 
                 <!-- Back To DS -->
@@ -1408,6 +1414,8 @@
             // tidak dibatasi tanggal acuan dashboard.
             const newOrder = records.filter(r => r.fabStatus === "New Order");
             const backToSales = records.filter(r => r.fabStatus === "Back To Sales");
+            // BTS Tidak diurus: seluruh BTS yang Last Auto Assign-nya bukan tanggal live acuan.
+            const backToSalesNotHandled = backToSales.filter(r => r.laaDate !== refDate);
             const backToDs = records.filter(r => r.fabStatus === "Back To DS");
             const rejected = records.filter(r => r.fabStatus === "Rejected" && r.laaDate === refDate);
 
@@ -1441,6 +1449,7 @@
                 verified,
                 new_order: newOrder,
                 back_to_sales: backToSales,
+                back_to_sales_not_handled: backToSalesNotHandled,
                 back_to_ds: backToDs,
                 rejected
             };
@@ -1467,6 +1476,7 @@
             document.getElementById("kpiVerified").textContent = kpis.verified.length;
             document.getElementById("kpiNewOrder").textContent = kpis.new_order.length;
             document.getElementById("kpiBackToSales").textContent = kpis.back_to_sales.length;
+            document.getElementById("kpiBackToSalesNotHandled").textContent = kpis.back_to_sales_not_handled.length;
             document.getElementById("kpiBackToDs").textContent = kpis.back_to_ds.length;
             document.getElementById("kpiRejected").textContent = kpis.rejected.length;
 
@@ -1783,6 +1793,7 @@
                 verified: "Detail FAB Status Verified",
                 new_order: "Detail FAB Status New Order & Blank",
                 back_to_sales: "Detail FAB Status Back To Sales",
+                back_to_sales_not_handled: "Detail BTS Tidak diurus (Last Auto Assign bukan hari ini)",
                 back_to_ds: "Detail FAB Status Back To DS",
                 rejected: "Detail FAB Status Rejected"
             };
