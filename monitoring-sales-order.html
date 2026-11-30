@@ -1705,7 +1705,7 @@
                             </div>
                         </td>
                         <td class="py-3.5 px-4 text-xs font-semibold text-slate-500">${escapeHtml(row.asm)}</td>
-                        <td class="py-3.5 px-4 text-center font-mono-num font-extrabold text-slate-900 bg-slate-50/70">${row.total}</td>
+                        <td class="py-3.5 px-4 text-center font-mono-num font-extrabold ${row.total < 5 ? "text-rose-600" : "text-slate-900"} bg-slate-50/70">${row.total}</td>
                         <td class="py-3.5 px-3 text-center font-mono-num font-bold text-emerald-700">${row.verified}</td>
                         <td class="py-3.5 px-3 text-center font-mono-num font-bold text-blue-700">${row.newOrder}</td>
                         <td class="py-3.5 px-3 text-center font-mono-num font-bold text-amber-700">${row.backToSales}</td>
@@ -2192,11 +2192,11 @@
 
                     ctx.textAlign = "center";
                     ctx.font = "800 20px 'JetBrains Mono', monospace";
-                    ctx.fillStyle = "#0f172a"; ctx.font = "800 22px 'JetBrains Mono', monospace";
+                    ctx.fillStyle = r.totalLaa < 5 ? "#e11d48" : "#0f172a"; ctx.font = "800 22px 'JetBrains Mono', monospace";
                     ctx.fillText(String(r.totalLaa), 365, rY + 42);
-                    ctx.fillStyle = "#0284c7"; ctx.font = "800 20px 'JetBrains Mono', monospace";
+                    ctx.fillStyle = r.soHariIni < 5 ? "#e11d48" : "#0284c7"; ctx.font = "800 20px 'JetBrains Mono', monospace";
                     ctx.fillText(String(r.soHariIni), 445, rY + 42);
-                    ctx.fillStyle = "#0891b2"; ctx.fillText(String(r.soKemarin), 530, rY + 42);
+                    ctx.fillStyle = r.soKemarin < 5 ? "#e11d48" : "#0891b2"; ctx.fillText(String(r.soKemarin), 530, rY + 42);
                     ctx.fillStyle = "#059669"; ctx.fillText(String(r.verified), 615, rY + 42);
                     ctx.fillStyle = "#2563eb"; ctx.fillText(String(r.newOrder), 700, rY + 42);
                     ctx.fillStyle = "#d97706"; ctx.fillText(String(r.backToSales), 785, rY + 42);
@@ -2217,9 +2217,9 @@
             ctx.fillText("GRAND TOTAL", 150, footY + 40);
             ctx.textAlign = "center";
             ctx.font = "800 20px 'JetBrains Mono', monospace";
-            ctx.fillStyle = "#312e81"; ctx.fillText(String(sumTot), 365, footY + 40);
-            ctx.fillStyle = "#0284c7"; ctx.fillText(String(sumSoHariIni), 445, footY + 40);
-            ctx.fillStyle = "#0891b2"; ctx.fillText(String(sumSoKemarin), 530, footY + 40);
+            ctx.fillStyle = sumTot < 5 ? "#e11d48" : "#312e81"; ctx.fillText(String(sumTot), 365, footY + 40);
+            ctx.fillStyle = sumSoHariIni < 5 ? "#e11d48" : "#0284c7"; ctx.fillText(String(sumSoHariIni), 445, footY + 40);
+            ctx.fillStyle = sumSoKemarin < 5 ? "#e11d48" : "#0891b2"; ctx.fillText(String(sumSoKemarin), 530, footY + 40);
             ctx.fillStyle = "#059669"; ctx.fillText(String(sumV), 615, footY + 40);
             ctx.fillStyle = "#2563eb"; ctx.fillText(String(sumN), 700, footY + 40);
             ctx.fillStyle = "#d97706"; ctx.fillText(String(sumBts), 785, footY + 40);
