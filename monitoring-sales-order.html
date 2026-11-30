@@ -1296,15 +1296,20 @@
             finalizeDatasetLoad(duplicateCount, true);
         }
 
-        function finalizeDatasetLoad(duplicateCount = 0, isInitial = false) {
-            const dateSet = new Set();
-            appState.allRecords.forEach(r => {
-                if (r.reqDate) dateSet.add(r.reqDate);
-                if (r.laaDate) dateSet.add(r.laaDate);
-            });
+        function getLiveDateKeyJakarta() {
+            const parts = new Intl.DateTimeFormat("en-CA", {
+                timeZone: "Asia/Jakarta",
+                year: "numeric",
+                month: "2-digit",
+                day: "2-digit"
+            }).formatToParts(new Date());
+            const part = (type) => parts.find(item => item.type === type)?.value || "";
+            return `${part("year")}-${part("month")}-${part("day")}`;
+        }
 
-            const sortedDates = Array.from(dateSet).sort().reverse();
-            appState.refDate = sortedDates.length > 0 ? sortedDates[0] : "2026-11-28";
+        function finalizeDatasetLoad(duplicateCount = 0, isInitial = false) {
+            // Tanggal acuan KPI selalu tanggal live Surabaya/Jakarta, bukan tanggal transaksi terbaru di CSV.
+            appState.refDate = getLiveDateKeyJakarta();
 
             document.getElementById("headerActiveDateText").textContent = formatIndoDate(appState.refDate);
             document.getElementById("activeFileName").textContent = `Sumber Data: ${appState.fileName}`;
