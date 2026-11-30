@@ -1996,21 +1996,25 @@
             const scopedRecords = getScopedRecords();
             const kpis = computeKpiBuckets(scopedRecords, appState.refDate);
             // Total SO = Last Auto Assign hari ini; SO Hari Ini = Request Date hari ini tanpa Rejected.
-            const asmRankingBase = buildRankingRows(scopedRecords, appState.refDate, "asm");
-            const totalSoByAsm = new Map();
-            const seenSoByAsm = new Map();
+            // Saat satu ASM dipilih, report gambar otomatis menampilkan ranking AE di bawah ASM tersebut.
+            const isAeReport = Boolean(appState.selectedAsm);
+            const rankingGroupKey = isAeReport ? "ae" : "asm";
+            const rankingBase = buildRankingRows(scopedRecords, appState.refDate, rankingGroupKey)
+                .filter(row => !isAeReport || row.asm === appState.selectedAsm);
+            const totalSoByGroup = new Map();
+            const seenSoByGroup = new Map();
             kpis.total_so.forEach(item => {
-                const asmName = item.asm || "-";
-                if (!seenSoByAsm.has(asmName)) seenSoByAsm.set(asmName, new Set());
-                const seen = seenSoByAsm.get(asmName);
+                const groupName = (isAeReport ? item.ae : item.asm) || "-";
+                if (!seenSoByGroup.has(groupName)) seenSoByGroup.set(groupName, new Set());
+                const seen = seenSoByGroup.get(groupName);
                 if (!seen.has(item.reqNo)) {
                     seen.add(item.reqNo);
-                    totalSoByAsm.set(asmName, (totalSoByAsm.get(asmName) || 0) + 1);
+                    totalSoByGroup.set(groupName, (totalSoByGroup.get(groupName) || 0) + 1);
                 }
             });
-            const asmRanking = asmRankingBase.map(row => ({
+            const reportRanking = rankingBase.map(row => ({
                 ...row,
-                totalLaa: totalSoByAsm.get(row.name) || 0,
+                totalLaa: totalSoByGroup.get(row.name) || 0,
                 soHariIni: row.total
             }));
             const formattedDate = formatIndoDate(appState.refDate);
@@ -2021,7 +2025,7 @@
 
             const width = 1080;
             const rowHeight = 66;
-            const displayRows = asmRanking;
+            const displayRows = reportRanking;
             const tableHeight = 116 + Math.max(displayRows.length, 1) * rowHeight + 54;
             const height = 500 + tableHeight + 70;
 
@@ -2111,14 +2115,14 @@
                 ctx.textAlign = "left";
             });
 
-            // Tabel Ranking ASM: format ringkas dan lebar kolom seimbang untuk dibaca di grup WhatsApp.
+            // Tabel ranking mengikuti filter: ASM untuk tampilan semua tim, AE untuk satu ASM terpilih.
             const tblX = 48;
             const tblY = 464;
             const tblW = width - 96;
             drawRoundedRect(ctx, tblX, tblY, tblW, tableHeight, 22, "#ffffff", "#e2e8f0");
             ctx.fillStyle = "#0f172a";
             ctx.font = "800 20px 'Plus Jakarta Sans', sans-serif";
-            ctx.fillText("Tabel Ranking ASM", tblX + 24, tblY + 39);
+            ctx.fillText(isAeReport ? "Tabel Ranking AE" : "Tabel Ranking ASM", tblX + 24, tblY + 39);
             ctx.textAlign = "right";
             ctx.fillStyle = "#64748b";
             ctx.font = "600 13px 'Plus Jakarta Sans', sans-serif";
@@ -2130,7 +2134,7 @@
             ctx.fillRect(tblX + 1, headY, tblW - 2, 42);
             const cols = [
                 { label: "RANK", x: 82, align: "center" },
-                { label: "NAMA ASM", x: 150, align: "left" },
+                { label: isAeReport ? "NAMA AE" : "NAMA ASM", x: 150, align: "left" },
                 { label: "TOTAL SO", x: 365, align: "center" },
                 { label: "SO HARI INI", x: 445, align: "center" },
                 { label: "SO KEMARIN", x: 530, align: "center" },
@@ -2153,7 +2157,7 @@
                 ctx.textAlign = "center";
                 ctx.fillStyle = "#94a3b8";
                 ctx.font = "600 14px 'Plus Jakarta Sans', sans-serif";
-                ctx.fillText("Tidak ada data ASM pada periode ini", tblX + tblW / 2, headY + 72);
+                ctx.fillText(isAeReport ? "Tidak ada data AE untuk ASM ini pada periode ini" : "Tidak ada data ASM pada periode ini", tblX + tblW / 2, headY + 72);
             } else {
                 displayRows.forEach((r, idx) => {
                     const rY = headY + 42 + idx * rowHeight;
@@ -2179,7 +2183,7 @@
                     ctx.textAlign = "left";
                     ctx.fillStyle = "#0f172a";
                     const name = String(r.name || "-");
-                    // Fit each ASM name inside its own column; never let it touch Verified.
+                    // Fit each ASM/AE name inside its own column; never let it touch Verified.
                     const nameX = 150;
                     const nameMaxWidth = 175; // leaves room for Total SO and SO Hari Ini columns
                     let nameFontSize = 18;
