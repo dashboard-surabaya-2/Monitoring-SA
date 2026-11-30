@@ -445,7 +445,8 @@
                             <tr class="bg-slate-50/95 border-b border-slate-200/80 text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
                                 <th class="py-3.5 px-4 text-center w-16">Rank</th>
                                 <th class="py-3.5 px-4">Nama ASM</th>
-                                <th class="py-3.5 px-4 text-center text-slate-900">Total SO</th>
+                                <th class="py-3.5 px-4 text-center text-slate-900">SO Hari Ini</th>
+                <th class="py-3.5 px-3 text-center text-cyan-700">SO Kemarin</th>
                                 <th class="py-3.5 px-3 text-center text-emerald-700">Verified</th>
                                 <th class="py-3.5 px-3 text-center text-blue-700">New Order</th>
                                 <th class="py-3.5 px-3 text-center text-amber-700">Back To Sales</th>
@@ -1551,12 +1552,12 @@
             const ranking = buildRankingRows(records, refDate, "asm");
 
             if (ranking.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="9" class="py-8 text-center text-slate-400 font-semibold">Tidak ada data ASM pada tanggal acuan ini</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="10" class="py-8 text-center text-slate-400 font-semibold">Tidak ada data ASM pada tanggal acuan ini</td></tr>`;
                 tfoot.innerHTML = "";
                 return;
             }
 
-            let sumV = 0, sumN = 0, sumBts = 0, sumBtds = 0, sumRej = 0, sumTot = 0, sumSoHariIni = 0;
+            let sumV = 0, sumN = 0, sumBts = 0, sumBtds = 0, sumRej = 0, sumTot = 0, sumSoKemarin = 0;
 
             tbody.innerHTML = ranking.map((row, idx) => {
                 sumV += row.verified;
@@ -1565,6 +1566,7 @@
                 sumBtds += row.backToDs;
                 sumRej += row.rejected;
                 sumTot += row.total;
+                sumSoKemarin += row.soKemarin;
 
                 const rate = row.total > 0 ? Math.round((row.verified / row.total) * 100) : 0;
 
@@ -1578,6 +1580,7 @@
                             </div>
                         </td>
                         <td class="py-3.5 px-4 text-center font-mono-num font-extrabold text-slate-900 bg-slate-50/70">${row.total}</td>
+                        <td class="py-3.5 px-3 text-center font-mono-num font-bold text-cyan-700">${row.soKemarin}</td>
                         <td class="py-3.5 px-3 text-center font-mono-num font-bold text-emerald-700">${row.verified}</td>
                         <td class="py-3.5 px-3 text-center font-mono-num font-bold text-blue-700">${row.newOrder}</td>
                         <td class="py-3.5 px-3 text-center font-mono-num font-bold text-amber-700">${row.backToSales}</td>
@@ -1601,6 +1604,7 @@
                     <td class="py-3.5 px-4 text-center text-slate-400">-</td>
                     <td class="py-3.5 px-4 text-slate-900 uppercase tracking-wider text-xs">Grand Total ASM</td>
                     <td class="py-3.5 px-4 text-center font-mono-num text-indigo-700">${sumTot}</td>
+                    <td class="py-3.5 px-3 text-center font-mono-num text-cyan-700">${sumSoKemarin}</td>
                     <td class="py-3.5 px-3 text-center font-mono-num text-emerald-700">${sumV}</td>
                     <td class="py-3.5 px-3 text-center font-mono-num text-blue-700">${sumN}</td>
                     <td class="py-3.5 px-3 text-center font-mono-num text-amber-700">${sumBts}</td>
@@ -1622,12 +1626,12 @@
             }
 
             if (ranking.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="10" class="py-8 text-center text-slate-400 font-semibold">Tidak ada data AE yang sesuai filter</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="11" class="py-8 text-center text-slate-400 font-semibold">Tidak ada data AE yang sesuai filter</td></tr>`;
                 tfoot.innerHTML = "";
                 return;
             }
 
-            let sumV = 0, sumN = 0, sumBts = 0, sumBtds = 0, sumRej = 0, sumTot = 0;
+            let sumV = 0, sumN = 0, sumBts = 0, sumBtds = 0, sumRej = 0, sumTot = 0, sumSoKemarin = 0;
 
             tbody.innerHTML = ranking.map((row, idx) => {
                 sumV += row.verified;
@@ -1674,6 +1678,7 @@
                     <td class="py-3.5 px-4 text-slate-900 uppercase tracking-wider text-xs">Grand Total AE</td>
                     <td class="py-3.5 px-4 text-center font-mono-num text-indigo-700">${sumTot}</td>
                     <td class="py-3.5 px-4"></td>
+                    <td class="py-3.5 px-3 text-center font-mono-num text-cyan-700">${sumSoKemarin}</td>
                     <td class="py-3.5 px-3 text-center font-mono-num text-emerald-700">${sumV}</td>
                     <td class="py-3.5 px-3 text-center font-mono-num text-blue-700">${sumN}</td>
                     <td class="py-3.5 px-3 text-center font-mono-num text-amber-700">${sumBts}</td>
@@ -1875,12 +1880,12 @@
 
             if (!appState.selectedAsm) {
                 const asmRanking = buildRankingRows(scopedRecords, appState.refDate, "asm");
-                lines.push(`*RANKING ASM HARI INI*`);
+                lines.push(`*RANKING ASM HARI INI & SO KEMARIN*`);
                 if (asmRanking.length === 0) {
                     lines.push(`- Belum ada data`);
                 } else {
                     asmRanking.forEach((r, i) => {
-                        lines.push(`${i + 1}. *${r.name}* : *${r.total} SO* | Ver ${r.verified} | New ${r.newOrder} | BTS ${r.backToSales} | BTDS ${r.backToDs} | Rej ${r.rejected}`);
+                        lines.push(`${i + 1}. *${r.name}* : *Hari Ini ${r.total}* | *Kemarin ${r.soKemarin}* | Ver ${r.verified} | New ${r.newOrder} | BTS ${r.backToSales} | BTDS ${r.backToDs} | Rej ${r.rejected}`);
                     });
                 }
                 lines.push(``);
