@@ -1914,7 +1914,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
         setDefaultPeriodFromData(rawData);
         populateFilterDropdowns();
         applyFilters();
-        document.getElementById('syncStatusBadge').textContent = `Live Sync: ${rawData.filter(isNovemberData).length} SA November`;
+        document.getElementById('syncStatusBadge').textContent = `Live Sync: ${rawData.filter(isNovemberData).length} SA • ${monthLabel(selectedPrimaryMonth)}`;
         closeSheetModal();
       } catch (err) {
         if (!silent) alert('Gagal sinkronisasi: ' + err.message);
@@ -1928,6 +1928,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
       const normalized = normalizeRows(parsed.data);
       if (normalized.length === 0) return alert('Format header tidak dikenali.');
       rawData = normalized;
+      setDefaultPeriodFromData(rawData);
       populateFilterDropdowns();
       applyFilters();
       closeSheetModal();
