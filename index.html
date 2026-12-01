@@ -430,7 +430,13 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
         </button>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 flex-1 max-w-3xl">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 flex-1 max-w-5xl">
+        <div>
+          <label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Nama BSM</label>
+          <select id="filterBSM" onchange="applyFilters()" class="w-full px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 focus:outline-none focus:border-indigo-500">
+            <option value="ALL">Semua BSM</option>
+          </select>
+        </div>
         <div>
           <label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Nama ASM</label>
           <select id="filterASM" onchange="applyFilters()" class="w-full px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 focus:outline-none focus:border-indigo-500">
@@ -988,6 +994,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
     function isOctoberFullEOMData(row) { return rowMatchesMonth(row,selectedComparisonMonth); }
 
     function populateFilterDropdowns() {
+      const bsms = [...new Set(rawData.map(r => r.bsm_name).filter(Boolean))].sort();
       const asms = [...new Set(rawData.map(r => r.asm_name).filter(Boolean))].sort();
       const aes = [...new Set(rawData.map(r => r.sales_agent_name).filter(Boolean))].sort();
       const plans = [...new Set(rawData.map(r => r.plan).filter(Boolean))].sort();
@@ -999,6 +1006,12 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
         if (items.includes(current)) el.value = current;
       };
 
+      fillSelect('filterBSM', bsms, 'Semua BSM');
+      const bsmSelect = document.getElementById('filterBSM');
+      if (!window.__saBsmFilterInitialized) {
+        if (bsms.includes('Benny Hadiawan')) bsmSelect.value = 'Benny Hadiawan';
+        window.__saBsmFilterInitialized = true;
+      }
       fillSelect('filterASM', asms, 'Semua ASM');
       fillSelect('filterAE', aes, 'Semua AE');
       fillSelect('filterPlan', plans, 'Semua Paket');
@@ -1901,6 +1914,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
         name: String(r.name || '-').trim(),
         branch: String(r.branch || 'Surabaya').trim(),
         asm_name: String(r.asm_name || r.upline_name || 'Unknown ASM').trim(),
+        bsm_name: String(r.bsm_name || r.bsm || 'Unknown BSM').trim(),
         sales_agent_code: String(r.sales_agent_code || r.rep_id || '-').trim(),
         sales_agent_name: String(r.sales_agent_name || 'Unknown AE').trim(),
         plan: String(r.plan || '-').trim(),
@@ -2500,7 +2514,7 @@ function parseSaCsv(csv,label){if(!String(csv||"").trim())return [];const p=Papa
 function setSaCloudStatus(msg,error){const e=document.getElementById("saCloudStatus");if(e){e.textContent=msg;e.className="text-[10px] font-semibold "+(error?"text-rose-500":"text-slate-500 dark:text-slate-400");}}
 function loadSaCloudData(manual){if(saCloudLoading)return;saCloudLoading=true;const id=++saCloudRequestNo,cb="__moraSaCloudCallback_"+id,s=document.createElement("script");let done=false;const finish=()=>{if(done)return;done=true;saCloudLoading=false;if(s.parentNode)s.parentNode.removeChild(s);try{delete window[cb];}catch(e){window[cb]=undefined;}};const timer=setTimeout(()=>{finish();setSaCloudStatus("Cloud tidak merespons. Periksa deployment Apps Script.",true);},18000);window[cb]=p=>{if(done)return;clearTimeout(timer);finish();if(!p||!p.ok){setSaCloudStatus(p&&p.message||"Gagal membaca data cloud SA.",true);return;}try{saPreviousRows=p.previousCsv?parseSaCsv(p.previousCsv,"bulan lalu"):[];saCurrentRows=p.currentCsv?parseSaCsv(p.currentCsv,"bulan berjalan"):[];rawData=saPreviousRows.concat(saCurrentRows);setDefaultPeriodFromData(saCurrentRows.length?saCurrentRows:saPreviousRows);populateFilterDropdowns();applyFilters();setSaCloudStatus("Cloud SA • Lalu: "+(p.previousFileName||"belum di-upload")+" • Berjalan: "+(p.currentFileName||"belum di-upload"),false);if(manual)showToast("Data cloud SA berhasil diperbarui.","success");}catch(e){setSaCloudStatus(e.message||"Format CSV tidak sesuai.",true);}};s.async=true;s.src=SA_CLOUD_API_URL+"?dataset=sa&callback="+encodeURIComponent(cb)+"&_refresh="+Date.now()+"_"+id;document.head.appendChild(s);}
 function uploadSaCsvToCloud(file,key){if(!file)return;if(!saAdminCredential||!applySaAdminSession(saAdminCredential,false)){showToast("Login Google admin terlebih dahulu.","error");return;}const reader=new FileReader();reader.onload=async ev=>{const csv=String(ev.target.result||"");try{parseSaCsv(csv,key==="sa_previous"?"bulan lalu":"bulan berjalan");}catch(e){showToast(e.message,"error");return;}setSaCloudStatus("Mengirim "+(key==="sa_previous"?"CSV bulan lalu":"CSV bulan berjalan")+" ke cloud...",false);try{await fetch(SA_CLOUD_API_URL,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"upload",datasetKey:key,credential:saAdminCredential,fileName:file.name,csv:csv})});showToast("Upload dikirim. Memeriksa penyimpanan cloud...","info");setTimeout(()=>loadSaCloudData(false),3500);}catch(e){setSaCloudStatus("Upload gagal dikirim. Periksa koneksi internet.",true);showToast("Gagal mengirim CSV ke cloud.","error");}};reader.onerror=()=>showToast("File CSV tidak dapat dibaca.","error");reader.readAsText(file);}
-function applyFilters(){const asm=document.getElementById("filterASM").value,ae=document.getElementById("filterAE").value,plan=document.getElementById("filterPlan").value;const ok=r=>(asm==="ALL"||r.asm_name===asm)&&(ae==="ALL"||r.sales_agent_name===ae)&&(plan==="ALL"||r.plan===plan);filteredCurrentData=saCurrentRows.filter(ok);filteredPreviousData=saPreviousRows.filter(ok);filteredData=filteredPreviousData.concat(filteredCurrentData);refreshAll();}
+function applyFilters(){const bsm=document.getElementById("filterBSM").value,asm=document.getElementById("filterASM").value,ae=document.getElementById("filterAE").value,plan=document.getElementById("filterPlan").value;const ok=r=>(bsm==="ALL"||r.bsm_name===bsm)&&(asm==="ALL"||r.asm_name===asm)&&(ae==="ALL"||r.sales_agent_name===ae)&&(plan==="ALL"||r.plan===plan);filteredCurrentData=saCurrentRows.filter(ok);filteredPreviousData=saPreviousRows.filter(ok);filteredData=filteredPreviousData.concat(filteredCurrentData);refreshAll();}
 function getNovemberSA(){return filteredCurrentData.filter(r=>rowMatchesMonth(r,selectedPrimaryMonth)&&parseDateInfo(r.service_activation_date).day<=dayFromDateKey(selectedPrimaryDate));}
 function getOctoberMTDSA(){const d=dayFromDateKey(selectedComparisonDate);return filteredPreviousData.filter(r=>rowMatchesMonth(r,selectedComparisonMonth)&&parseDateInfo(r.service_activation_date).day<=d);}
 function getPaidUnpaidSA(){return filteredPreviousData.filter(r=>rowMatchesMonth(r,selectedComparisonMonth));}
