@@ -391,6 +391,15 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
       </div>
     </div>
 
+    <!-- PILIH PERIODE SA -->
+    <div class="mt-5 p-4 rounded-2xl glass-card bg-white/90 dark:bg-slate-900/85 border border-indigo-200 dark:border-indigo-500/30 shadow-sm no-print">
+      <div class="flex flex-col sm:flex-row sm:items-end gap-3">
+        <div class="flex-1 min-w-0"><label for="primaryMonthSelect" class="block text-[10px] font-bold uppercase tracking-wider text-cyan-600 dark:text-cyan-400 mb-1">Periode SA yang Dilihat</label><input id="primaryMonthSelect" type="month" onchange="onMonthSelectionChange()" class="w-full px-3 py-2 rounded-xl text-sm font-bold bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700" /></div>
+        <div class="flex-1 min-w-0"><label for="comparisonMonthSelect" class="block text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 mb-1">Periode Pembanding</label><input id="comparisonMonthSelect" type="month" onchange="onMonthSelectionChange()" class="w-full px-3 py-2 rounded-xl text-sm font-bold bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700" /></div>
+        <div class="text-[11px] text-slate-500 dark:text-slate-400 sm:max-w-xs">Pilih bulan dan tahun secara bebas. KPI, grafik, ranking, tabel, serta Paid/Unpaid mengikuti periode SA.</div>
+      </div>
+    </div>
+
     <!-- Floating Filter & Tab Bar -->
     <div class="mt-5 p-4 rounded-2xl glass-card bg-white/85 dark:bg-slate-900/75 border border-slate-200/80 dark:border-slate-800/90 shadow-sm flex flex-col xl:flex-row xl:items-center justify-between gap-4 no-print">
       <div class="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-950/90 border border-slate-200/70 dark:border-slate-800 self-start">
@@ -432,7 +441,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
         <div class="p-4 rounded-2xl glass-card bg-white dark:bg-slate-900/75 border border-slate-200/80 dark:border-slate-800">
           <div class="flex items-center justify-between gap-1">
-            <span class="text-xs font-medium text-slate-500 dark:text-slate-400">SA Nov vs Okt (MTD)</span>
+            <span id="kpiMonthTitle" class="text-xs font-medium text-slate-500 dark:text-slate-400">SA vs pembanding (MTD)</span>
             <span id="kpiMoMBadge" class="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-500 text-[11px] font-bold">0%</span>
           </div>
           <div class="flex items-baseline flex-wrap gap-2 mt-2">
@@ -441,7 +450,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
             <span id="kpiPrevMonthSA" class="text-xs font-mono text-slate-400">vs 0 (Okt)</span>
           </div>
           <div class="mt-2 flex items-center justify-between gap-1.5 bg-slate-100/80 dark:bg-slate-950/80 px-2 py-1 rounded-lg border border-slate-200/70 dark:border-slate-800 no-print">
-            <label for="octCutoffSelect" class="text-[10px] font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap">Bandingkan Okt s/d:</label>
+            <label id="comparisonCutoffLabel" for="octCutoffSelect" class="text-[10px] font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap">Bandingkan s/d:</label>
             <select id="octCutoffSelect" onchange="onOctCutoffChange()" class="max-w-[105px] text-[11px] font-mono font-bold bg-transparent text-indigo-600 dark:text-cyan-400 focus:outline-none cursor-pointer">
               <option value="AUTO">Otomatis</option>
               <option value="1">01 Okt</option><option value="2">02 Okt</option><option value="3">03 Okt</option><option value="4">04 Okt</option><option value="5">05 Okt</option><option value="6">06 Okt</option><option value="7">07 Okt</option><option value="8">08 Okt</option><option value="9">09 Okt</option><option value="10">10 Okt</option><option value="11">11 Okt</option><option value="12">12 Okt</option><option value="13">13 Okt</option><option value="14">14 Okt</option><option value="15">15 Okt</option><option value="16">16 Okt</option><option value="17">17 Okt</option><option value="18">18 Okt</option><option value="19">19 Okt</option><option value="20">20 Okt</option><option value="21">21 Okt</option><option value="22">22 Okt</option><option value="23">23 Okt</option><option value="24">24 Okt</option><option value="25">25 Okt</option><option value="26">26 Okt</option><option value="27">27 Okt</option><option value="28">28 Okt</option><option value="29">29 Okt</option><option value="30">30 Okt</option><option value="31">31 Okt</option>
@@ -455,7 +464,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
 
         <div class="p-4 rounded-2xl glass-card bg-gradient-to-br from-indigo-500/10 via-white to-cyan-500/10 dark:from-indigo-950/60 dark:via-slate-900/85 dark:to-cyan-950/40 border border-indigo-500/30 dark:border-cyan-500/30 shadow-sm">
           <div class="flex items-center justify-between gap-1">
-            <span class="text-xs font-bold text-indigo-700 dark:text-cyan-300">Runrate EOM vs Okt</span>
+            <span id="kpiRunrateTitle" class="text-xs font-bold text-indigo-700 dark:text-cyan-300">Runrate EOM vs pembanding</span>
             <span id="kpiRunrateBadge" class="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-500 text-[10px] font-bold">+0%</span>
           </div>
           <div class="flex items-baseline flex-wrap gap-1.5 mt-1.5">
@@ -936,62 +945,27 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
       return info ? info.day : null;
     }
 
-    function isNovemberData(row) {
-      const info = parseDateInfo(row.service_activation_date);
-      return info && info.month === 11;
-    }
-
+    const MONTH_NAMES_ID = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+    const monthKeyFromDate = d => d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+    const shiftMonthKey = (key,n) => { const p=key.split('-').map(Number); return monthKeyFromDate(new Date(p[0],p[1]-1+n,1)); };
+    const monthLabel = key => { const p=key.split('-').map(Number); return MONTH_NAMES_ID[p[1]-1]+' '+p[0]; };
+    const monthParts = key => { const p=key.split('-').map(Number); return {year:p[0],month:p[1],days:new Date(p[0],p[1],0).getDate()}; };
+    let selectedPrimaryMonth = monthKeyFromDate(new Date());
+    let selectedComparisonMonth = shiftMonthKey(selectedPrimaryMonth,-1);
     let selectedOctCutoff = 'AUTO';
-    let selectedRunrateTargetDay = '30';
-
-    function getLatestNovDay() {
-      const novDays = rawData.map(r => parseDateInfo(r.service_activation_date)).filter(info => info && info.month === 11).map(info => info.day);
-      return novDays.length > 0 ? Math.max(...novDays) : 16;
-    }
-
-    function getCurrentCutoffDay() {
-      if (selectedOctCutoff && selectedOctCutoff !== 'AUTO') {
-        const parsed = parseInt(selectedOctCutoff, 10);
-        if (!isNaN(parsed) && parsed >= 1 && parsed <= 31) return parsed;
-      }
-      // Default otomatis: gunakan tanggal kalender hari ini untuk pembanding bulan lalu.
-      // Jika bulan sebelumnya lebih pendek, batasi ke hari terakhir bulan tersebut.
-      const today = new Date();
-      const lastDayOfPreviousMonth = new Date(today.getFullYear(), today.getMonth(), 0).getDate();
-      return Math.min(today.getDate(), lastDayOfPreviousMonth);
-    }
-
-    function updateOctAutoOptionLabel() {
-      const select = document.getElementById('octCutoffSelect');
-      if (!select) return;
-      const autoOption = select.querySelector('option[value="AUTO"]');
-      if (autoOption) {
-        const day = getCurrentCutoffDay();
-        autoOption.textContent = `Otomatis (${String(day).padStart(2, '0')} Okt)`;
-      }
-      select.value = selectedOctCutoff;
-    }
-
-    // Dropdown handlers for selecting comparison / target calendar dates.
-    function onOctCutoffChange() {
-      selectedOctCutoff = document.getElementById('octCutoffSelect').value;
-      refreshAll();
-    }
-
-    function onRunrateTargetDayChange() {
-      selectedRunrateTargetDay = document.getElementById('runrateTargetDaySelect').value;
-      refreshAll();
-    }
-
-    function isOctoberMTDData(row, cutoffDay) {
-      const info = parseDateInfo(row.service_activation_date);
-      return info && info.month === 10 && info.day <= cutoffDay;
-    }
-
-    function isOctoberFullEOMData(row) {
-      const info = parseDateInfo(row.service_activation_date);
-      return info && info.month === 10;
-    }
+    let selectedRunrateTargetDay = String(new Date().getDate());
+    function rowMatchesMonth(row,key) { const i=parseDateInfo(row.service_activation_date),p=monthParts(key); return !!i&&i.year===p.year&&i.month===p.month; }
+    function isNovemberData(row) { return rowMatchesMonth(row,selectedPrimaryMonth); }
+    function getLatestNovDay() { const p=monthParts(selectedPrimaryMonth); const days=rawData.map(r=>parseDateInfo(r.service_activation_date)).filter(i=>i&&i.year===p.year&&i.month===p.month).map(i=>i.day); if(days.length)return Math.max(...days); const now=new Date(); return p.year===now.getFullYear()&&p.month===now.getMonth()+1?Math.min(now.getDate(),p.days):1; }
+    function getCurrentCutoffDay() { const days=monthParts(selectedComparisonMonth).days; if(selectedOctCutoff!=='AUTO')return Math.min(days,Math.max(1,parseInt(selectedOctCutoff,10)||1)); return Math.min(getLatestNovDay(),days); }
+    function updateOctAutoOptionLabel() { const el=document.getElementById('octCutoffSelect'); if(!el)return; const p=monthParts(selectedComparisonMonth),day=getCurrentCutoffDay(),short=MONTH_NAMES_ID[p.month-1].slice(0,3); el.innerHTML='<option value="AUTO">Otomatis ('+String(day).padStart(2,'0')+' '+short+')</option>'+Array.from({length:p.days},(_,i)=>'<option value="'+(i+1)+'">'+String(i+1).padStart(2,'0')+' '+short+'</option>').join(''); el.value=selectedOctCutoff; }
+    function updateMonthControls() { const a=document.getElementById('primaryMonthSelect'),b=document.getElementById('comparisonMonthSelect'); if(a)a.value=selectedPrimaryMonth;if(b)b.value=selectedComparisonMonth;updateOctAutoOptionLabel();const run=document.getElementById('runrateTargetDaySelect');if(run){const p=monthParts(selectedPrimaryMonth);run.innerHTML=Array.from({length:p.days},(_,i)=>'<option value="'+(i+1)+'">'+String(i+1).padStart(2,'0')+' '+MONTH_NAMES_ID[p.month-1].slice(0,3)+(i+1===p.days?' (EOM)':'')+'</option>').join('');run.value=selectedRunrateTargetDay;}}
+    function onMonthSelectionChange() { const a=document.getElementById('primaryMonthSelect').value,b=document.getElementById('comparisonMonthSelect').value;if(!a||!b)return;selectedPrimaryMonth=a;selectedComparisonMonth=b;selectedOctCutoff='AUTO';selectedRunrateTargetDay=String(Math.min(parseInt(selectedRunrateTargetDay,10)||monthParts(a).days,monthParts(a).days));updateMonthControls();refreshAll(); }
+    function updateMonthDisplayLabels() { const p=monthLabel(selectedPrimaryMonth),c=monthLabel(selectedComparisonMonth),ps=MONTH_NAMES_ID[monthParts(selectedPrimaryMonth).month-1].slice(0,3),cs=MONTH_NAMES_ID[monthParts(selectedComparisonMonth).month-1].slice(0,3); const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};set('syncStatusBadge','Periode SA: '+p+' • Pembanding: '+c);set('kpiMonthTitle','SA '+ps+' vs '+cs+' (MTD)');set('kpiRunrateTitle','Runrate EOM vs '+cs);set('kpiPrevMonthSA','vs '+getOctoberMTDSA().length+' ('+cs+' s/d tgl '+getCurrentCutoffDay()+')');set('kpiOctEOMRef','vs '+filteredData.filter(isOctoberFullEOMData).length+' ('+cs+' EOM)');set('comparisonCutoffLabel','Bandingkan '+cs+' s/d:');set('kpiTargetText','Perbandingan MTD s/d tgl '+getCurrentCutoffDay()+' ('+ps+' vs '+cs+')'); }
+    function onOctCutoffChange() { selectedOctCutoff=document.getElementById('octCutoffSelect').value; refreshAll(); }
+    function onRunrateTargetDayChange() { selectedRunrateTargetDay=document.getElementById('runrateTargetDaySelect').value; refreshAll(); }
+    function isOctoberMTDData(row,cutoffDay) { const i=parseDateInfo(row.service_activation_date),p=monthParts(selectedComparisonMonth); return !!i&&i.year===p.year&&i.month===p.month&&i.day<=cutoffDay; }
+    function isOctoberFullEOMData(row) { return rowMatchesMonth(row,selectedComparisonMonth); }
 
     function populateFilterDropdowns() {
       const asms = [...new Set(rawData.map(r => r.asm_name).filter(Boolean))].sort();
@@ -1025,16 +999,12 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
       refreshAll();
     }
 
-    function getNovemberSA() {
-      return filteredData.filter(isNovemberData);
-    }
+    function getNovemberSA() { return filteredData.filter(isNovemberData); }
 
-    function getOctoberMTDSA() {
-      const cutoff = getCurrentCutoffDay();
-      return filteredData.filter(r => isOctoberMTDData(r, cutoff));
-    }
+    function getOctoberMTDSA() { const cutoff=getCurrentCutoffDay(); return filteredData.filter(r=>isOctoberMTDData(r,cutoff)); }
 
     function refreshAll() {
+      updateMonthControls();
       updateTab1KPIs();
       renderTab1Charts();
       renderRankingTables();
@@ -1042,6 +1012,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
       updateTab2KPIs();
       renderTab2Charts();
       renderTab2Table();
+      updateMonthDisplayLabels();
     }
 
     function updateTab1KPIs() {
@@ -1091,7 +1062,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
       const currentAvgEl = document.getElementById('kpiAvgSA');
       currentAvgEl.textContent = `${currentAvgSA.toFixed(1)} SA`;
       const octoberEOMTotal = filteredData.filter(isOctoberFullEOMData).length;
-      const octoberEOMAvg = octoberEOMTotal / 31;
+      const octoberEOMAvg = octoberEOMTotal / monthParts(selectedComparisonMonth).days;
       const avgVsOctoberDiff = currentAvgSA - octoberEOMAvg;
       const avgVsOctoberPct = octoberEOMAvg > 0 ? (avgVsOctoberDiff / octoberEOMAvg) * 100 : 0;
       const avgVsOctoberEl = document.getElementById('kpiAvgVsOctEOM');
@@ -1139,7 +1110,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
       document.getElementById('kpiTopAESub').textContent = topAE ? `${topAE[1]} SA` : '0 SA';
 
       const currentDay = getLatestNovDay();
-      const runrateEOM = Math.round((currentDay > 0 ? (total / currentDay) : 0) * 30);
+      const runrateEOM = Math.ceil((currentDay > 0 ? (total / currentDay) : 0) * monthParts(selectedPrimaryMonth).days);
       const octFullEOM = filteredData.filter(isOctoberFullEOMData).length;
       const rrDiff = runrateEOM - octFullEOM;
       const rrGrowthPct = octFullEOM > 0 ? Math.round((rrDiff / octFullEOM) * 100) : (runrateEOM > 0 ? 100 : 0);
@@ -1168,7 +1139,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
 
       const targetDay = parseInt(selectedRunrateTargetDay, 10) || 30;
       const remainingDays = Math.max(1, targetDay - currentDay);
-      const targetCumulative = Math.ceil((octFullEOM / 30) * targetDay);
+      const targetCumulative = Math.ceil((octFullEOM / monthParts(selectedComparisonMonth).days) * targetDay);
       const neededTotalSA = Math.max(0, targetCumulative - total);
       const neededPerDay = neededTotalSA > 0 ? (neededTotalSA / remainingDays).toFixed(1) : '0.0';
 
@@ -1374,7 +1345,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
             ae: r.sales_agent_name || '-',
             aeCode: r.sales_agent_code || '-',
             branch: r.branch || '-',
-            days: Array(30).fill(0),
+            days: Array(monthParts(selectedPrimaryMonth).days).fill(0),
             total: 0,
             prevMonth: 0,
             target: TARGET_PER_AE,
@@ -1384,7 +1355,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
           };
         }
         const d = extractDay(r.service_activation_date);
-        if (d >= 1 && d <= 30) grouped[key].days[d - 1]++;
+        if (d >= 1 && d <= monthParts(selectedPrimaryMonth).days) grouped[key].days[d - 1]++;
         grouped[key].total++;
         if ((r.invoice_status || '').toUpperCase() === 'PAID') grouped[key].paid++;
         else grouped[key].unpaid++;
@@ -1444,7 +1415,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
 
       if (tab1ViewMode === 'matrix') {
         let dayHeaders = '';
-        for (let i = 1; i <= 30; i++) dayHeaders += `<th class="py-2.5 px-2 text-center font-mono">${String(i).padStart(2, '0')}</th>`;
+        for (let i = 1; i <= monthParts(selectedPrimaryMonth).days; i++) dayHeaders += `<th class="py-2.5 px-2 text-center font-mono">${String(i).padStart(2, '0')}</th>`;
         head.innerHTML = `
           <tr>
             <th class="py-2.5 px-3 sticky left-0 bg-slate-100 dark:bg-slate-950 z-10">Nama AE & ASM</th>
@@ -2222,6 +2193,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
       if (soFrame) soFrame.src = './monitoring-sales-order.html?v=' + buildStamp;
       // Pulihkan dashboard utama terakhir yang dibuka.
       switchMainDashboard(getSavedMainDashboard());
+      updateMonthControls();
       syncFromGoogleSheet(true);
     });
   </script>
