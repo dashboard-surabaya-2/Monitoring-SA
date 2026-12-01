@@ -960,7 +960,9 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
     function getCurrentCutoffDay() { const days=monthParts(selectedComparisonMonth).days; if(selectedOctCutoff!=='AUTO')return Math.min(days,Math.max(1,parseInt(selectedOctCutoff,10)||1)); return Math.min(getLatestNovDay(),days); }
     function updateOctAutoOptionLabel() { const el=document.getElementById('octCutoffSelect'); if(!el)return; const p=monthParts(selectedComparisonMonth),day=getCurrentCutoffDay(),short=MONTH_NAMES_ID[p.month-1].slice(0,3); el.innerHTML='<option value="AUTO">Otomatis ('+String(day).padStart(2,'0')+' '+short+')</option>'+Array.from({length:p.days},(_,i)=>'<option value="'+(i+1)+'">'+String(i+1).padStart(2,'0')+' '+short+'</option>').join(''); el.value=selectedOctCutoff; }
     function updateMonthControls() { const a=document.getElementById('primaryMonthSelect'),b=document.getElementById('comparisonMonthSelect'); if(a)a.value=selectedPrimaryMonth;if(b)b.value=selectedComparisonMonth;updateOctAutoOptionLabel();const run=document.getElementById('runrateTargetDaySelect');if(run){const p=monthParts(selectedPrimaryMonth);run.innerHTML=Array.from({length:p.days},(_,i)=>'<option value="'+(i+1)+'">'+String(i+1).padStart(2,'0')+' '+MONTH_NAMES_ID[p.month-1].slice(0,3)+(i+1===p.days?' (EOM)':'')+'</option>').join('');run.value=selectedRunrateTargetDay;}}
-    function onMonthSelectionChange() { const a=document.getElementById('primaryMonthSelect').value,b=document.getElementById('comparisonMonthSelect').value;if(!a||!b)return;selectedPrimaryMonth=a;selectedComparisonMonth=b;selectedOctCutoff='AUTO';selectedRunrateTargetDay=String(Math.min(parseInt(selectedRunrateTargetDay,10)||monthParts(a).days,monthParts(a).days));updateMonthControls();refreshAll(); }
+    let monthSelectionTouched = false;
+    function setDefaultPeriodFromData(rows) { if(monthSelectionTouched)return; const dates=rows.map(r=>parseDateInfo(r.service_activation_date)).filter(Boolean).sort((a,b)=>b.year-a.year||b.month-a.month||b.day-a.day); if(!dates.length)return; selectedPrimaryMonth=String(dates[0].year)+'-'+String(dates[0].month).padStart(2,'0'); selectedComparisonMonth=shiftMonthKey(selectedPrimaryMonth,-1); selectedOctCutoff='AUTO'; selectedRunrateTargetDay=String(Math.min(getLatestNovDay(),monthParts(selectedPrimaryMonth).days)); }
+    function onMonthSelectionChange() { const a=document.getElementById('primaryMonthSelect').value,b=document.getElementById('comparisonMonthSelect').value;if(!a||!b)return;monthSelectionTouched=true;selectedPrimaryMonth=a;selectedComparisonMonth=b;selectedOctCutoff='AUTO';selectedRunrateTargetDay=String(Math.min(parseInt(selectedRunrateTargetDay,10)||monthParts(a).days,monthParts(a).days));updateMonthControls();refreshAll(); }
     function updateMonthDisplayLabels() { const p=monthLabel(selectedPrimaryMonth),c=monthLabel(selectedComparisonMonth),ps=MONTH_NAMES_ID[monthParts(selectedPrimaryMonth).month-1].slice(0,3),cs=MONTH_NAMES_ID[monthParts(selectedComparisonMonth).month-1].slice(0,3); const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};set('syncStatusBadge','Periode SA: '+p+' • Pembanding: '+c);set('kpiMonthTitle','SA '+ps+' vs '+cs+' (MTD)');set('kpiRunrateTitle','Runrate EOM vs '+cs);set('kpiPrevMonthSA','vs '+getOctoberMTDSA().length+' ('+cs+' s/d tgl '+getCurrentCutoffDay()+')');set('kpiOctEOMRef','vs '+filteredData.filter(isOctoberFullEOMData).length+' ('+cs+' EOM)');set('comparisonCutoffLabel','Bandingkan '+cs+' s/d:');set('kpiTargetText','Perbandingan MTD s/d tgl '+getCurrentCutoffDay()+' ('+ps+' vs '+cs+')'); }
     function onOctCutoffChange() { selectedOctCutoff=document.getElementById('octCutoffSelect').value; refreshAll(); }
     function onRunrateTargetDayChange() { selectedRunrateTargetDay=document.getElementById('runrateTargetDaySelect').value; refreshAll(); }
@@ -1909,6 +1911,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
         const normalized = normalizeRows(parsed.data);
         if (normalized.length === 0) throw new Error('Data kosong.');
         rawData = normalized;
+        setDefaultPeriodFromData(rawData);
         populateFilterDropdowns();
         applyFilters();
         document.getElementById('syncStatusBadge').textContent = `Live Sync: ${rawData.filter(isNovemberData).length} SA November`;
@@ -1932,6 +1935,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
 
     function resetSampleData() {
       rawData = [...SAMPLE_DATA];
+      setDefaultPeriodFromData(rawData);
       populateFilterDropdowns();
       applyFilters();
       closeSheetModal();
