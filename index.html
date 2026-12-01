@@ -1744,8 +1744,8 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
         ? 'Sebaran PAID vs Kategori Keterlambatan UNPAID per AE'
         : 'Sebaran PAID vs Kategori Keterlambatan UNPAID per ASM';
       const chartSubtitle = drillToAE
-        ? `Khusus tim ${selectedASM.replace(' .', '')} • November 2026 berdasarkan Nama AE`
-        : 'Khusus SA bulan November 2026 berdasarkan Nama ASM';
+        ? `Khusus tim ${selectedASM.replace(' .', '')} • ${monthLabel(selectedComparisonMonth)} berdasarkan Nama AE`
+        : `Khusus SA bulan ${monthLabel(selectedComparisonMonth)} berdasarkan Nama ASM`;
 
       const titleEl = document.querySelector('#tabContent2 h3');
       const subtitleEl = titleEl?.nextElementSibling;
