@@ -1050,7 +1050,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
       const targetMonthly = Math.max(total + 5, prevTotal || 25);
       const pct = Math.min(100, Math.round((total / targetMonthly) * 100));
       document.getElementById('kpiTargetBar').style.width = pct + '%';
-      document.getElementById('kpiTargetText').textContent = `Perbandingan MTD s/d tgl ${cutoff} (${diff >= 0 ? '+' + diff : diff} SA vs Okt)`;
+      document.getElementById('kpiTargetText').textContent = `Perbandingan MTD s/d tgl ${cutoff} (${diff >= 0 ? '+' + diff : diff} SA vs ${monthLabel(selectedComparisonMonth)})`;
 
       const dayMap = {};
       getNovemberSA().forEach(r => {
@@ -1085,7 +1085,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
 
       let peakDay = '-', peakVal = 0;
       Object.entries(dayMap).forEach(([d, v]) => {
-        if (v > peakVal) { peakVal = v; peakDay = `${d} Nov (${v} SA)`; }
+        if (v > peakVal) { peakVal = v; peakDay = `${d} ${MONTH_NAMES_ID[monthParts(selectedPrimaryMonth).month-1].slice(0,3)} (${v} SA)`; }
       });
       document.getElementById('kpiPeakDay').textContent = `Tertinggi: ${peakDay}`;
 
@@ -1162,14 +1162,15 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
       const textColor = isDark ? '#94a3b8' : '#475569';
       const cutoff = getCurrentCutoffDay();
 
-      const labels = Array.from({ length: 30 }, (_, i) => `Tgl ${String(i + 1).padStart(2, '0')}`);
-      const dailyValuesNov = Array(30).fill(null);
-      const dailyValuesOct = Array(30).fill(null);
-      for (let i = 0; i < cutoff; i++) { dailyValuesNov[i] = 0; dailyValuesOct[i] = 0; }
+      const chartDays = Math.max(monthParts(selectedPrimaryMonth).days, Math.min(monthParts(selectedComparisonMonth).days, cutoff));
+      const labels = Array.from({ length: chartDays }, (_, i) => `Tgl ${String(i + 1).padStart(2, '0')}`);
+      const dailyValuesNov = Array(chartDays).fill(null);
+      const dailyValuesOct = Array(chartDays).fill(null);
+      for (let i = 0; i < Math.min(cutoff, chartDays); i++) { dailyValuesNov[i] = 0; dailyValuesOct[i] = 0; }
       
       getNovemberSA().forEach(r => {
         const d = extractDay(r.service_activation_date);
-        if (d >= 1 && d <= 30) dailyValuesNov[d - 1] = (dailyValuesNov[d - 1] || 0) + 1;
+        if (d >= 1 && d <= chartDays) dailyValuesNov[d - 1] = (dailyValuesNov[d - 1] || 0) + 1;
       });
       getOctoberMTDSA().forEach(r => {
         const d = extractDay(r.service_activation_date);
@@ -1187,8 +1188,8 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
         data: {
           labels,
           datasets: [
-            { label: 'November (Bulan Ini)', data: dailyValuesNov, borderColor: '#06b6d4', backgroundColor: grad, borderWidth: 2.5, fill: true, tension: 0.35, pointRadius: 4 },
-            { label: `Oktober (s/d Tgl ${cutoff})`, data: dailyValuesOct, borderColor: '#94a3b8', borderDash: [5, 5], borderWidth: 2, fill: false, tension: 0.35, pointRadius: 3 }
+            { label: monthLabel(selectedPrimaryMonth)+' (Periode SA)', data: dailyValuesNov, borderColor: '#06b6d4', backgroundColor: grad, borderWidth: 2.5, fill: true, tension: 0.35, pointRadius: 4 },
+            { label: `${monthLabel(selectedComparisonMonth)} (s/d Tgl ${cutoff})`, data: dailyValuesOct, borderColor: '#94a3b8', borderDash: [5, 5], borderWidth: 2, fill: false, tension: 0.35, pointRadius: 3 }
           ]
         },
         options: {
@@ -1210,8 +1211,8 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
       const contributionSubtitle = document.getElementById('subChartASMBar');
       if (contributionTitle) contributionTitle.textContent = showAEContribution ? 'Kontribusi SA per Nama AE' : 'Kontribusi SA per Nama ASM';
       if (contributionSubtitle) contributionSubtitle.textContent = showAEContribution
-        ? `ASM: ${selectedASMForChart.replace(' .', '')} • Perbandingan SA Bulan Ini (Nov) vs Bulan Lalu (Okt MTD)`
-        : 'Perbandingan SA Bulan Ini (Nov) vs Bulan Lalu (Okt MTD)';
+        ? `ASM: ${selectedASMForChart.replace(' .', '')} • ${monthLabel(selectedPrimaryMonth)} vs ${monthLabel(selectedComparisonMonth)} (MTD)`
+        : `${monthLabel(selectedPrimaryMonth)} vs ${monthLabel(selectedComparisonMonth)} (MTD)`;
 
       const contributionKey = showAEContribution ? 'sales_agent_name' : 'asm_name';
       const allContributionNames = [...new Set([
@@ -1230,8 +1231,8 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
         data: {
           labels: contributionSorted.map(x => x.name.replace(' .', '')),
           datasets: [
-            { label: 'Bulan Ini (Nov)', data: contributionSorted.map(x => x.nov), backgroundColor: '#06b6d4', borderRadius: 4 },
-            { label: `Bulan Lalu (Okt s/d ${cutoff})`, data: contributionSorted.map(x => x.oct), backgroundColor: '#6366f1', borderRadius: 4 }
+            { label: monthLabel(selectedPrimaryMonth), data: contributionSorted.map(x => x.nov), backgroundColor: '#06b6d4', borderRadius: 4 },
+            { label: `${monthLabel(selectedComparisonMonth)} (s/d ${cutoff})`, data: contributionSorted.map(x => x.oct), backgroundColor: '#6366f1', borderRadius: 4 }
           ]
         },
         options: {
@@ -1420,7 +1421,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
           <tr>
             <th class="py-2.5 px-3 sticky left-0 bg-slate-100 dark:bg-slate-950 z-10">Nama AE & ASM</th>
             <th class="py-2.5 px-2.5 text-center bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 whitespace-nowrap">SA Bln Ini</th>
-            <th class="py-2.5 px-2.5 text-center whitespace-nowrap">SA Bln Lalu (EOM)</th>
+            <th class="py-2.5 px-2.5 text-center whitespace-nowrap">SA ${monthLabel(selectedComparisonMonth)} (EOM)</th>
             <th class="py-2.5 px-2.5 text-center whitespace-nowrap">Selisih</th>
             <th class="py-2.5 px-2 text-center whitespace-nowrap">Target</th>
             <th class="py-2.5 px-3 text-center whitespace-nowrap">vs Target</th>
@@ -1459,7 +1460,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
             <th class="py-3 px-3">Nama AE (Sales Agent)</th>
             <th class="py-3 px-3">Nama ASM</th>
             <th class="py-3 px-3 text-center bg-cyan-500/10 text-cyan-600 dark:text-cyan-400">SA Bulan Ini</th>
-            <th class="py-3 px-3 text-center">SA Bulan Lalu (EOM)</th>
+            <th class="py-3 px-3 text-center">SA ${monthLabel(selectedComparisonMonth)} (EOM)</th>
             <th class="py-3 px-3 text-center">Selisih</th>
             <th class="py-3 px-2.5 text-center">Target AE</th>
             <th class="py-3 px-3 text-center">Perbandingan Target</th>
