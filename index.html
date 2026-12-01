@@ -394,9 +394,9 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
     <!-- PILIH PERIODE SA -->
     <div class="mt-5 p-4 rounded-2xl glass-card bg-white/90 dark:bg-slate-900/85 border border-indigo-200 dark:border-indigo-500/30 shadow-sm no-print">
       <div class="flex flex-col sm:flex-row sm:items-end gap-3">
-        <div class="flex-1 min-w-0"><label for="primaryMonthSelect" class="block text-[10px] font-bold uppercase tracking-wider text-cyan-600 dark:text-cyan-400 mb-1">Periode SA yang Dilihat</label><input id="primaryMonthSelect" type="month" onchange="onMonthSelectionChange()" class="w-full px-3 py-2 rounded-xl text-sm font-bold bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700" /></div>
-        <div class="flex-1 min-w-0"><label for="comparisonMonthSelect" class="block text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 mb-1">Periode Pembanding</label><input id="comparisonMonthSelect" type="month" onchange="onMonthSelectionChange()" class="w-full px-3 py-2 rounded-xl text-sm font-bold bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700" /></div>
-        <div class="text-[11px] text-slate-500 dark:text-slate-400 sm:max-w-xs">Pilih bulan dan tahun secara bebas. KPI, grafik, ranking, tabel, serta Paid/Unpaid mengikuti periode SA.</div>
+        <div class="flex-1 min-w-0"><label for="primaryDateSelect" class="block text-[10px] font-bold uppercase tracking-wider text-cyan-600 dark:text-cyan-400 mb-1">Tanggal SA yang Dilihat</label><input id="primaryDateSelect" type="date" onchange="onDateSelectionChange()" class="w-full px-3 py-2 rounded-xl text-sm font-bold bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700" /></div>
+        <div class="flex-1 min-w-0"><label for="comparisonDateSelect" class="block text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 mb-1">Tanggal Pembanding</label><input id="comparisonDateSelect" type="date" onchange="onDateSelectionChange()" class="w-full px-3 py-2 rounded-xl text-sm font-bold bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700" /></div>
+        <div class="text-[11px] text-slate-500 dark:text-slate-400 sm:max-w-xs">Pilih tanggal lengkap melalui kalender. Dashboard menghitung SA dari tanggal 1 sampai tanggal yang dipilih pada masing-masing bulan.</div>
       </div>
     </div>
 
@@ -449,13 +449,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
             <span id="kpiMoMDiffNum" class="text-sm font-extrabold font-mono text-slate-400">(0 SA)</span>
             <span id="kpiPrevMonthSA" class="text-xs font-mono text-slate-400">vs 0 (Okt)</span>
           </div>
-          <div class="mt-2 flex items-center justify-between gap-1.5 bg-slate-100/80 dark:bg-slate-950/80 px-2 py-1 rounded-lg border border-slate-200/70 dark:border-slate-800 no-print">
-            <label id="comparisonCutoffLabel" for="octCutoffSelect" class="text-[10px] font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap">Bandingkan s/d:</label>
-            <select id="octCutoffSelect" onchange="onOctCutoffChange()" class="max-w-[105px] text-[11px] font-mono font-bold bg-transparent text-indigo-600 dark:text-cyan-400 focus:outline-none cursor-pointer">
-              <option value="AUTO">Otomatis</option>
-              <option value="1">01 Okt</option><option value="2">02 Okt</option><option value="3">03 Okt</option><option value="4">04 Okt</option><option value="5">05 Okt</option><option value="6">06 Okt</option><option value="7">07 Okt</option><option value="8">08 Okt</option><option value="9">09 Okt</option><option value="10">10 Okt</option><option value="11">11 Okt</option><option value="12">12 Okt</option><option value="13">13 Okt</option><option value="14">14 Okt</option><option value="15">15 Okt</option><option value="16">16 Okt</option><option value="17">17 Okt</option><option value="18">18 Okt</option><option value="19">19 Okt</option><option value="20">20 Okt</option><option value="21">21 Okt</option><option value="22">22 Okt</option><option value="23">23 Okt</option><option value="24">24 Okt</option><option value="25">25 Okt</option><option value="26">26 Okt</option><option value="27">27 Okt</option><option value="28">28 Okt</option><option value="29">29 Okt</option><option value="30">30 Okt</option><option value="31">31 Okt</option>
-            </select>
-          </div>
+
           <div class="mt-2 w-full bg-slate-200 dark:bg-slate-800 h-1.5 rounded-full overflow-hidden">
             <div id="kpiTargetBar" class="bg-gradient-to-r from-cyan-500 to-indigo-500 h-full rounded-full" style="width: 78%"></div>
           </div>
@@ -950,23 +944,28 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
     const shiftMonthKey = (key,n) => { const p=key.split('-').map(Number); return monthKeyFromDate(new Date(p[0],p[1]-1+n,1)); };
     const monthLabel = key => { const p=key.split('-').map(Number); return MONTH_NAMES_ID[p[1]-1]+' '+p[0]; };
     const monthParts = key => { const p=key.split('-').map(Number); return {year:p[0],month:p[1],days:new Date(p[0],p[1],0).getDate()}; };
-    let selectedPrimaryMonth = monthKeyFromDate(new Date());
-    let selectedComparisonMonth = shiftMonthKey(selectedPrimaryMonth,-1);
-    let selectedOctCutoff = 'AUTO';
-    let selectedRunrateTargetDay = String(new Date().getDate());
+    const dateKey = (y,m,d) => String(y)+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+    const monthFromDateKey = key => key.slice(0,7);
+    const dayFromDateKey = key => parseInt(key.slice(8,10),10);
+    const previousMonthDate = key => { const p=key.split('-').map(Number),prev=shiftMonthKey(key.slice(0,7),-1),q=monthParts(prev);return dateKey(q.year,q.month,Math.min(p[2],q.days)); };
+    let selectedPrimaryDate = dateKey(new Date().getFullYear(),new Date().getMonth()+1,new Date().getDate());
+    let selectedComparisonDate = previousMonthDate(selectedPrimaryDate);
+    let selectedPrimaryMonth = monthFromDateKey(selectedPrimaryDate);
+    let selectedComparisonMonth = monthFromDateKey(selectedComparisonDate);
+    let selectedRunrateTargetDay = String(dayFromDateKey(selectedPrimaryDate));
     function rowMatchesMonth(row,key) { const i=parseDateInfo(row.service_activation_date),p=monthParts(key); return !!i&&i.year===p.year&&i.month===p.month; }
-    function isNovemberData(row) { return rowMatchesMonth(row,selectedPrimaryMonth); }
-    function getLatestNovDay() { const p=monthParts(selectedPrimaryMonth); const days=rawData.map(r=>parseDateInfo(r.service_activation_date)).filter(i=>i&&i.year===p.year&&i.month===p.month).map(i=>i.day); if(days.length)return Math.max(...days); const now=new Date(); return p.year===now.getFullYear()&&p.month===now.getMonth()+1?Math.min(now.getDate(),p.days):1; }
-    function getCurrentCutoffDay() { const days=monthParts(selectedComparisonMonth).days; if(selectedOctCutoff!=='AUTO')return Math.min(days,Math.max(1,parseInt(selectedOctCutoff,10)||1)); return Math.min(getLatestNovDay(),days); }
-    function updateOctAutoOptionLabel() { const el=document.getElementById('octCutoffSelect'); if(!el)return; const p=monthParts(selectedComparisonMonth),day=getCurrentCutoffDay(),short=MONTH_NAMES_ID[p.month-1].slice(0,3); el.innerHTML='<option value="AUTO">Otomatis ('+String(day).padStart(2,'0')+' '+short+')</option>'+Array.from({length:p.days},(_,i)=>'<option value="'+(i+1)+'">'+String(i+1).padStart(2,'0')+' '+short+'</option>').join(''); el.value=selectedOctCutoff; }
-    function updateMonthControls() { const a=document.getElementById('primaryMonthSelect'),b=document.getElementById('comparisonMonthSelect'); if(a)a.value=selectedPrimaryMonth;if(b)b.value=selectedComparisonMonth;updateOctAutoOptionLabel();const run=document.getElementById('runrateTargetDaySelect');if(run){const p=monthParts(selectedPrimaryMonth);run.innerHTML=Array.from({length:p.days},(_,i)=>'<option value="'+(i+1)+'">'+String(i+1).padStart(2,'0')+' '+MONTH_NAMES_ID[p.month-1].slice(0,3)+(i+1===p.days?' (EOM)':'')+'</option>').join('');run.value=selectedRunrateTargetDay;}}
+    function isNovemberData(row) { const i=parseDateInfo(row.service_activation_date);return rowMatchesMonth(row,selectedPrimaryMonth)&&i.day<=dayFromDateKey(selectedPrimaryDate); }
+    function getLatestNovDay() { const p=monthParts(selectedPrimaryMonth),selectedDay=dayFromDateKey(selectedPrimaryDate); const days=rawData.map(r=>parseDateInfo(r.service_activation_date)).filter(i=>i&&i.year===p.year&&i.month===p.month&&i.day<=selectedDay).map(i=>i.day);return days.length?Math.max(...days):1; }
+    function getCurrentCutoffDay() { return dayFromDateKey(selectedComparisonDate); }
+    function updateOctAutoOptionLabel() { const el=document.getElementById('octCutoffSelect');if(el)el.value='AUTO'; }
+    function updateMonthControls() { const a=document.getElementById('primaryDateSelect'),b=document.getElementById('comparisonDateSelect');if(a)a.value=selectedPrimaryDate;if(b)b.value=selectedComparisonDate;const run=document.getElementById('runrateTargetDaySelect');if(run){const p=monthParts(selectedPrimaryMonth);run.innerHTML=Array.from({length:p.days},(_,i)=>'<option value="'+(i+1)+'">'+String(i+1).padStart(2,'0')+' '+MONTH_NAMES_ID[p.month-1].slice(0,3)+(i+1===p.days?' (EOM)':'')+'</option>').join('');run.value=selectedRunrateTargetDay;}}
     let monthSelectionTouched = false;
-    function setDefaultPeriodFromData(rows) { if(monthSelectionTouched)return; const dates=rows.map(r=>parseDateInfo(r.service_activation_date)).filter(Boolean).sort((a,b)=>b.year-a.year||b.month-a.month||b.day-a.day); if(!dates.length)return; selectedPrimaryMonth=String(dates[0].year)+'-'+String(dates[0].month).padStart(2,'0'); selectedComparisonMonth=shiftMonthKey(selectedPrimaryMonth,-1); selectedOctCutoff='AUTO'; selectedRunrateTargetDay=String(Math.min(getLatestNovDay(),monthParts(selectedPrimaryMonth).days)); }
-    function onMonthSelectionChange() { const a=document.getElementById('primaryMonthSelect').value,b=document.getElementById('comparisonMonthSelect').value;if(!a||!b)return;monthSelectionTouched=true;selectedPrimaryMonth=a;selectedComparisonMonth=b;selectedOctCutoff='AUTO';selectedRunrateTargetDay=String(Math.min(parseInt(selectedRunrateTargetDay,10)||monthParts(a).days,monthParts(a).days));updateMonthControls();refreshAll(); }
-    function updateMonthDisplayLabels() { const p=monthLabel(selectedPrimaryMonth),c=monthLabel(selectedComparisonMonth),ps=MONTH_NAMES_ID[monthParts(selectedPrimaryMonth).month-1].slice(0,3),cs=MONTH_NAMES_ID[monthParts(selectedComparisonMonth).month-1].slice(0,3); const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};set('syncStatusBadge','Periode SA: '+p+' • Pembanding: '+c);set('kpiMonthTitle','SA '+ps+' vs '+cs+' (MTD)');set('kpiRunrateTitle','Runrate EOM vs '+cs);set('kpiPrevMonthSA','vs '+getOctoberMTDSA().length+' ('+cs+' s/d tgl '+getCurrentCutoffDay()+')');set('kpiOctEOMRef','vs '+filteredData.filter(isOctoberFullEOMData).length+' ('+cs+' EOM)');set('comparisonCutoffLabel','Bandingkan '+cs+' s/d:');set('kpiTargetText','Perbandingan MTD s/d tgl '+getCurrentCutoffDay()+' ('+ps+' vs '+cs+')'); }
-    function onOctCutoffChange() { selectedOctCutoff=document.getElementById('octCutoffSelect').value; refreshAll(); }
-    function onRunrateTargetDayChange() { selectedRunrateTargetDay=document.getElementById('runrateTargetDaySelect').value; refreshAll(); }
-    function isOctoberMTDData(row,cutoffDay) { const i=parseDateInfo(row.service_activation_date),p=monthParts(selectedComparisonMonth); return !!i&&i.year===p.year&&i.month===p.month&&i.day<=cutoffDay; }
+    function setDefaultPeriodFromData(rows) { if(monthSelectionTouched)return;const dates=rows.map(r=>parseDateInfo(r.service_activation_date)).filter(Boolean).sort((a,b)=>b.year-a.year||b.month-a.month||b.day-a.day);if(!dates.length)return;selectedPrimaryDate=dateKey(dates[0].year,dates[0].month,dates[0].day);selectedComparisonDate=previousMonthDate(selectedPrimaryDate);selectedPrimaryMonth=monthFromDateKey(selectedPrimaryDate);selectedComparisonMonth=monthFromDateKey(selectedComparisonDate);selectedRunrateTargetDay=String(dayFromDateKey(selectedPrimaryDate));}
+    function onDateSelectionChange() { const a=document.getElementById('primaryDateSelect').value,b=document.getElementById('comparisonDateSelect').value;if(!a||!b)return;monthSelectionTouched=true;selectedPrimaryDate=a;selectedComparisonDate=b;selectedPrimaryMonth=monthFromDateKey(a);selectedComparisonMonth=monthFromDateKey(b);selectedRunrateTargetDay=String(Math.min(parseInt(selectedRunrateTargetDay,10)||dayFromDateKey(a),monthParts(selectedPrimaryMonth).days));updateMonthControls();refreshAll(); }
+    function updateMonthDisplayLabels() { const p=monthLabel(selectedPrimaryMonth),c=monthLabel(selectedComparisonMonth),pd=dayFromDateKey(selectedPrimaryDate),cd=dayFromDateKey(selectedComparisonDate),ps=MONTH_NAMES_ID[monthParts(selectedPrimaryMonth).month-1].slice(0,3),cs=MONTH_NAMES_ID[monthParts(selectedComparisonMonth).month-1].slice(0,3);const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};set('syncStatusBadge','Periode SA: '+selectedPrimaryDate+' • Pembanding: '+selectedComparisonDate);set('kpiMonthTitle','SA '+ps+' s/d '+pd+' vs '+cs+' s/d '+cd);set('kpiRunrateTitle','Runrate EOM vs '+cs);set('kpiPrevMonthSA','vs '+getOctoberMTDSA().length+' ('+selectedComparisonDate+')');set('kpiOctEOMRef','vs '+filteredData.filter(isOctoberFullEOMData).length+' ('+cs+' EOM)');set('kpiTargetText','Perbandingan s/d '+selectedPrimaryDate+' vs '+selectedComparisonDate);}
+    function onOctCutoffChange() { refreshAll(); }
+    function onRunrateTargetDayChange() { selectedRunrateTargetDay=document.getElementById('runrateTargetDaySelect').value;refreshAll(); }
+    function isOctoberMTDData(row,cutoffDay) { const i=parseDateInfo(row.service_activation_date),p=monthParts(selectedComparisonMonth);return !!i&&i.year===p.year&&i.month===p.month&&i.day<=cutoffDay; }
     function isOctoberFullEOMData(row) { return rowMatchesMonth(row,selectedComparisonMonth); }
 
     function populateFilterDropdowns() {
@@ -1028,7 +1027,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
       const growthPct = prevTotal > 0 ? Math.round((diff / prevTotal) * 100) : (total > 0 ? 100 : 0);
 
       document.getElementById('kpiTotalSA').textContent = total;
-      document.getElementById('kpiPrevMonthSA').textContent = `vs ${prevTotal} (Okt s/d tgl ${cutoff})`;
+      document.getElementById('kpiPrevMonthSA').textContent = `vs ${prevTotal} (${selectedComparisonDate})`;
 
       const diffNumEl = document.getElementById('kpiMoMDiffNum');
       const badge = document.getElementById('kpiMoMBadge');
@@ -1118,7 +1117,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
       const rrGrowthPct = octFullEOM > 0 ? Math.round((rrDiff / octFullEOM) * 100) : (runrateEOM > 0 ? 100 : 0);
 
       document.getElementById('kpiRunrateEOM').textContent = runrateEOM;
-      document.getElementById('kpiOctEOMRef').textContent = `vs ${octFullEOM} (Okt EOM)`;
+      document.getElementById('kpiOctEOMRef').textContent = `vs ${octFullEOM} (${monthLabel(selectedComparisonMonth)} EOM)`;
 
       const rrDiffEl = document.getElementById('kpiRunrateDiff');
       const rrBadgeEl = document.getElementById('kpiRunrateBadge');
@@ -1164,15 +1163,15 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
       const textColor = isDark ? '#94a3b8' : '#475569';
       const cutoff = getCurrentCutoffDay();
 
-      const chartDays = Math.max(monthParts(selectedPrimaryMonth).days, Math.min(monthParts(selectedComparisonMonth).days, cutoff));
+      const chartDays = Math.max(dayFromDateKey(selectedPrimaryDate), cutoff);
       const labels = Array.from({ length: chartDays }, (_, i) => `Tgl ${String(i + 1).padStart(2, '0')}`);
       const dailyValuesNov = Array(chartDays).fill(null);
       const dailyValuesOct = Array(chartDays).fill(null);
-      for (let i = 0; i < Math.min(cutoff, chartDays); i++) { dailyValuesNov[i] = 0; dailyValuesOct[i] = 0; }
+      for (let i = 0; i < chartDays; i++) { dailyValuesNov[i] = 0; dailyValuesOct[i] = 0; }
       
       getNovemberSA().forEach(r => {
         const d = extractDay(r.service_activation_date);
-        if (d >= 1 && d <= chartDays) dailyValuesNov[d - 1] = (dailyValuesNov[d - 1] || 0) + 1;
+        if (d >= 1 && d <= dayFromDateKey(selectedPrimaryDate)) dailyValuesNov[d - 1] = (dailyValuesNov[d - 1] || 0) + 1;
       });
       getOctoberMTDSA().forEach(r => {
         const d = extractDay(r.service_activation_date);
@@ -1191,7 +1190,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
           labels,
           datasets: [
             { label: monthLabel(selectedPrimaryMonth)+' (Periode SA)', data: dailyValuesNov, borderColor: '#06b6d4', backgroundColor: grad, borderWidth: 2.5, fill: true, tension: 0.35, pointRadius: 4 },
-            { label: `${monthLabel(selectedComparisonMonth)} (s/d Tgl ${cutoff})`, data: dailyValuesOct, borderColor: '#94a3b8', borderDash: [5, 5], borderWidth: 2, fill: false, tension: 0.35, pointRadius: 3 }
+            { label: `${monthLabel(selectedComparisonMonth)} s/d ${selectedComparisonDate}`, data: dailyValuesOct, borderColor: '#94a3b8', borderDash: [5, 5], borderWidth: 2, fill: false, tension: 0.35, pointRadius: 3 }
           ]
         },
         options: {
