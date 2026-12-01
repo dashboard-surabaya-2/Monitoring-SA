@@ -391,6 +391,18 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
       </div>
     </div>
 
+    <style>
+      /* Pastikan ikon kalender native tetap terlihat pada tema gelap. */
+      html.dark input[type="date"]::-webkit-calendar-picker-indicator {
+        filter: invert(1);
+        opacity: 0.95;
+        cursor: pointer;
+      }
+      html.dark input[type="date"]::-webkit-inner-spin-button {
+        filter: invert(1);
+      }
+    </style>
+
     <!-- PILIH PERIODE SA -->
     <div class="mt-5 p-4 rounded-2xl glass-card bg-white/90 dark:bg-slate-900/85 border border-indigo-200 dark:border-indigo-500/30 shadow-sm no-print">
       <div class="flex flex-col sm:flex-row sm:items-end gap-3">
