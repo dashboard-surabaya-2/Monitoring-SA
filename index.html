@@ -9,6 +9,7 @@
   <title>MoraRepublic — Monitoring Surabaya 2</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
   <script>
@@ -288,10 +289,16 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
       </div>
 
       <div class="flex flex-wrap items-center gap-2.5 no-print">
-        <button onclick="openSheetModal()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-600/20 transition">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
-          Hubungkan Google Sheet
-        </button>
+        <div id="saAdminLoginArea" class="flex items-center gap-2"><span class="text-[10px] font-semibold text-slate-500 dark:text-slate-400">Login admin:</span><div id="saGoogleSignInButton"></div></div>
+        <div id="saAdminControls" class="hidden flex-wrap items-center gap-2">
+          <span id="saAdminIdentity" class="text-[10px] font-bold text-emerald-600 dark:text-emerald-400"></span>
+          <input type="file" id="saPreviousCsvInput" accept=".csv,.txt,text/csv" class="hidden"><input type="file" id="saCurrentCsvInput" accept=".csv,.txt,text/csv" class="hidden">
+          <button onclick="document.getElementById('saPreviousCsvInput').click()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg transition">↑ Upload CSV SA Bulan Lalu</button>
+          <button onclick="document.getElementById('saCurrentCsvInput').click()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg transition">↑ Upload CSV SA Bulan Berjalan</button>
+          <button onclick="saAdminLogout()" class="px-3 py-2 rounded-xl text-xs font-bold bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200">Logout</button>
+        </div>
+        <span id="saCloudStatus" class="text-[10px] font-semibold text-slate-500 dark:text-slate-400">Memeriksa data cloud...</span>
+        <button onclick="loadSaCloudData(true)" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-sky-600 hover:bg-sky-500 text-white transition">↻ Refresh Cloud</button>
 
         <button onclick="window.print()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
           <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
@@ -974,7 +981,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
     let monthSelectionTouched = false;
     function setDefaultPeriodFromData(rows) { if(monthSelectionTouched)return;const dates=rows.map(r=>parseDateInfo(r.service_activation_date)).filter(Boolean).sort((a,b)=>b.year-a.year||b.month-a.month||b.day-a.day);if(!dates.length)return;selectedPrimaryDate=dateKey(dates[0].year,dates[0].month,dates[0].day);selectedComparisonDate=previousMonthDate(selectedPrimaryDate);selectedPrimaryMonth=monthFromDateKey(selectedPrimaryDate);selectedComparisonMonth=monthFromDateKey(selectedComparisonDate);selectedRunrateTargetDay=String(dayFromDateKey(selectedPrimaryDate));}
     function onDateSelectionChange() { const a=document.getElementById('primaryDateSelect').value,b=document.getElementById('comparisonDateSelect').value;if(!a||!b)return;monthSelectionTouched=true;selectedPrimaryDate=a;selectedComparisonDate=b;selectedPrimaryMonth=monthFromDateKey(a);selectedComparisonMonth=monthFromDateKey(b);selectedRunrateTargetDay=String(Math.min(parseInt(selectedRunrateTargetDay,10)||dayFromDateKey(a),monthParts(selectedPrimaryMonth).days));updateMonthControls();refreshAll(); }
-    function updateMonthDisplayLabels() { const p=monthLabel(selectedPrimaryMonth),c=monthLabel(selectedComparisonMonth),pd=dayFromDateKey(selectedPrimaryDate),cd=dayFromDateKey(selectedComparisonDate),ps=MONTH_NAMES_ID[monthParts(selectedPrimaryMonth).month-1].slice(0,3),cs=MONTH_NAMES_ID[monthParts(selectedComparisonMonth).month-1].slice(0,3);const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};set('syncStatusBadge','Periode SA: '+selectedPrimaryDate+' • Pembanding: '+selectedComparisonDate);set('dailyChartTitle','Tren Aktivasi SA Harian ('+p+')');set('dailyChartSubtitle','Aktivitas SA s/d '+selectedPrimaryDate+' dibandingkan dengan s/d '+selectedComparisonDate);set('kpiMonthTitle','SA '+ps+' s/d '+pd+' vs '+cs+' s/d '+cd);set('kpiRunrateTitle','Runrate EOM vs '+cs);set('kpiPrevMonthSA','vs '+getOctoberMTDSA().length+' ('+selectedComparisonDate+')');set('kpiOctEOMRef','vs '+filteredData.filter(isOctoberFullEOMData).length+' ('+cs+' EOM)');set('kpiTargetText','Perbandingan s/d '+selectedPrimaryDate+' vs '+selectedComparisonDate);}
+    function updateMonthDisplayLabels() { const p=monthLabel(selectedPrimaryMonth),c=monthLabel(selectedComparisonMonth),pd=dayFromDateKey(selectedPrimaryDate),cd=dayFromDateKey(selectedComparisonDate),ps=MONTH_NAMES_ID[monthParts(selectedPrimaryMonth).month-1].slice(0,3),cs=MONTH_NAMES_ID[monthParts(selectedComparisonMonth).month-1].slice(0,3);const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};set('syncStatusBadge','Periode SA: '+selectedPrimaryDate+' • Pembanding: '+selectedComparisonDate);set('dailyChartTitle','Tren Aktivasi SA Harian ('+p+')');set('dailyChartSubtitle','Aktivitas SA s/d '+selectedPrimaryDate+' dibandingkan dengan s/d '+selectedComparisonDate);set('kpiMonthTitle','SA '+ps+' s/d '+pd+' vs '+cs+' s/d '+cd);set('kpiRunrateTitle','Runrate EOM vs '+cs);set('kpiPrevMonthSA','vs '+getOctoberMTDSA().length+' ('+selectedComparisonDate+')');set('kpiOctEOMRef','vs '+filteredPreviousData.filter(isOctoberFullEOMData).length+' ('+cs+' EOM)');set('kpiTargetText','Perbandingan s/d '+selectedPrimaryDate+' vs '+selectedComparisonDate);}
     function onOctCutoffChange() { refreshAll(); }
     function onRunrateTargetDayChange() { selectedRunrateTargetDay=document.getElementById('runrateTargetDaySelect').value;refreshAll(); }
     function isOctoberMTDData(row,cutoffDay) { const i=parseDateInfo(row.service_activation_date),p=monthParts(selectedComparisonMonth);return !!i&&i.year===p.year&&i.month===p.month&&i.day<=cutoffDay; }
@@ -1074,7 +1081,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
       const currentAvgSA = total / activeDays;
       const currentAvgEl = document.getElementById('kpiAvgSA');
       currentAvgEl.textContent = `${currentAvgSA.toFixed(1)} SA`;
-      const octoberEOMTotal = filteredData.filter(isOctoberFullEOMData).length;
+      const octoberEOMTotal = filteredPreviousData.filter(isOctoberFullEOMData).length;
       const octoberEOMAvg = octoberEOMTotal / monthParts(selectedComparisonMonth).days;
       const avgVsOctoberDiff = currentAvgSA - octoberEOMAvg;
       const avgVsOctoberPct = octoberEOMAvg > 0 ? (avgVsOctoberDiff / octoberEOMAvg) * 100 : 0;
@@ -1124,7 +1131,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
 
       const currentDay = getLatestNovDay();
       const runrateEOM = Math.ceil((currentDay > 0 ? (total / currentDay) : 0) * monthParts(selectedPrimaryMonth).days);
-      const octFullEOM = filteredData.filter(isOctoberFullEOMData).length;
+      const octFullEOM = filteredPreviousData.filter(isOctoberFullEOMData).length;
       const rrDiff = runrateEOM - octFullEOM;
       const rrGrowthPct = octFullEOM > 0 ? Math.round((rrDiff / octFullEOM) * 100) : (runrateEOM > 0 ? 100 : 0);
 
@@ -1378,7 +1385,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
       });
 
       // Acuan target: capaian EOM bulan lalu (seluruh Oktober), bukan MTD tanggal yang sama.
-      filteredData.filter(isOctoberFullEOMData).forEach(r => {
+      filteredPreviousData.filter(isOctoberFullEOMData).forEach(r => {
         const key = `${r.asm_name || '-'}|||${r.sales_agent_name || '-'}`;
         if (grouped[key]) {
           grouped[key].prevMonth++;
@@ -1551,15 +1558,15 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
     }
 
     function updateTab2KPIs() {
-      const paid = getNovemberSA().filter(r => getDelayBucket(r) === 'PAID');
-      const unpaid = getNovemberSA().filter(r => getDelayBucket(r) !== 'PAID');
-      const b1_3 = getNovemberSA().filter(r => getDelayBucket(r) === '1-3');
-      const b4_6 = getNovemberSA().filter(r => getDelayBucket(r) === '4-6');
-      const b7_9 = getNovemberSA().filter(r => getDelayBucket(r) === '7-9');
-      const bGt9 = getNovemberSA().filter(r => getDelayBucket(r) === '>9');
+      const paid = getPaidUnpaidSA().filter(r => getDelayBucket(r) === 'PAID');
+      const unpaid = getPaidUnpaidSA().filter(r => getDelayBucket(r) !== 'PAID');
+      const b1_3 = getPaidUnpaidSA().filter(r => getDelayBucket(r) === '1-3');
+      const b4_6 = getPaidUnpaidSA().filter(r => getDelayBucket(r) === '4-6');
+      const b7_9 = getPaidUnpaidSA().filter(r => getDelayBucket(r) === '7-9');
+      const bGt9 = getPaidUnpaidSA().filter(r => getDelayBucket(r) === '>9');
 
       const sumInv = arr => arr.reduce((a, b) => a + (Number(b.invoice_amount) || 0), 0);
-      const collRate = getNovemberSA().length ? Math.round((paid.length / getNovemberSA().length) * 100) : 0;
+      const collRate = getPaidUnpaidSA().length ? Math.round((paid.length / getPaidUnpaidSA().length) * 100) : 0;
 
       document.getElementById('kpiPaidCount').textContent = paid.length;
       document.getElementById('kpiPaidAmount').textContent = formatIDR(sumInv(paid));
@@ -1584,7 +1591,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
     }
 
     function getTab2RowsForBucket(bucket) {
-      return getNovemberSA().filter(r => {
+      return getPaidUnpaidSA().filter(r => {
         const b = getDelayBucket(r);
         if (bucket === 'ALL_UNPAID') return b !== 'PAID';
         if (bucket === 'ALL') return true;
@@ -1730,7 +1737,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
       // Default: group by ASM. When one ASM is selected, drill down to its AEs.
       const selectedASM = document.getElementById('filterASM').value;
       const drillToAE = selectedASM !== 'ALL';
-      const rows = getNovemberSA();
+      const rows = getPaidUnpaidSA();
       const groupKey = drillToAE ? 'sales_agent_name' : 'asm_name';
       const groupLabel = drillToAE ? 'AE' : 'ASM';
       const chartTitle = drillToAE
@@ -1818,7 +1825,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
       const q = (document.getElementById('searchTab2').value || '').toLowerCase();
       const body = document.getElementById('tab2TableBody');
 
-      const rows = getNovemberSA().filter(r => {
+      const rows = getPaidUnpaidSA().filter(r => {
         const b = getDelayBucket(r);
         if (delayFilter === 'ALL_UNPAID' && b === 'PAID') return false;
         if (delayFilter !== 'ALL' && delayFilter !== 'ALL_UNPAID' && b !== delayFilter) return false;
@@ -2057,7 +2064,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
           targetByASM[asmName].aeCount++;
         });
         // Target tim: nilai terbesar antara 15 SA x jumlah AE dan total SA EOM Oktober seluruh tim.
-        filteredData.filter(isOctoberFullEOMData).forEach(item => {
+        filteredPreviousData.filter(isOctoberFullEOMData).forEach(item => {
           const asmName = item.asm_name || '-';
           if (!targetByASM[asmName]) targetByASM[asmName] = { aeCount: 0, octoberEOM: 0 };
           targetByASM[asmName].octoberEOM++;
@@ -2478,6 +2485,25 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
       bindCloseEvents();
     }
   })();
+</script>
+<script>
+const SA_CLOUD_API_URL="https://script.google.com/macros/s/AKfycbwAKKYAKdhb2TZljvT1ACtqW34uI--xlrAeoXmriKZyc4KIH0B_rWvb6MEXWJKCzgPV/exec";
+const SA_GOOGLE_CLIENT_ID="114192723523-47fjb459po71uef2dh8pe968td8cv42d.apps.googleusercontent.com",SA_ADMIN_EMAIL="bennyhad1205@gmail.com",SA_ADMIN_SESSION_KEY="moraSaGoogleCredential",SA_REFRESH_INTERVAL_MS=30000;
+let saAdminCredential="",saCloudLoading=false,saCloudRequestNo=0,saCurrentRows=[],saPreviousRows=[],filteredCurrentData=[],filteredPreviousData=[];
+function decodeSaGoogleCredential(t){try{const p=t.split(".")[1].replace(/-/g,"+").replace(/_/g,"/");return JSON.parse(decodeURIComponent(Array.prototype.map.call(atob(p),c=>"%"+c.charCodeAt(0).toString(16).padStart(2,"0")).join("")));}catch(e){return null;}}
+function applySaAdminSession(t,msg){const c=decodeSaGoogleCredential(t),ok=c&&c.email===SA_ADMIN_EMAIL&&c.email_verified===true&&c.aud===SA_GOOGLE_CLIENT_ID&&Number(c.exp||0)*1000>Date.now();if(!ok){saAdminCredential="";sessionStorage.removeItem(SA_ADMIN_SESSION_KEY);updateSaAdminUi(false);if(msg)showToast("Login ditolak. Gunakan akun admin "+SA_ADMIN_EMAIL+".","error");return false;}saAdminCredential=t;sessionStorage.setItem(SA_ADMIN_SESSION_KEY,t);updateSaAdminUi(true);if(msg)showToast("Login admin SA berhasil.","success");return true;}
+function updateSaAdminUi(admin){const a=document.getElementById("saAdminLoginArea"),b=document.getElementById("saAdminControls"),i=document.getElementById("saAdminIdentity");if(a)a.classList.toggle("hidden",admin);if(b){b.classList.toggle("hidden",!admin);b.classList.toggle("flex",admin);}if(i)i.textContent=admin?SA_ADMIN_EMAIL:"";}
+function initializeSaAdminLogin(){const saved=sessionStorage.getItem(SA_ADMIN_SESSION_KEY);if(saved)applySaAdminSession(saved,false);const render=()=>{if(!window.google||!google.accounts||!google.accounts.id)return false;google.accounts.id.initialize({client_id:SA_GOOGLE_CLIENT_ID,callback:r=>{if(r&&r.credential)applySaAdminSession(r.credential,true);}});const t=document.getElementById("saGoogleSignInButton");if(t&&!t.dataset.rendered){google.accounts.id.renderButton(t,{type:"standard",theme:"outline",size:"large",text:"signin_with",shape:"rectangular",width:165});t.dataset.rendered="true";}return true;};if(render())return;let n=0;const timer=setInterval(()=>{n++;if(render()||n>=30)clearInterval(timer);},300);}
+function saAdminLogout(){saAdminCredential="";sessionStorage.removeItem(SA_ADMIN_SESSION_KEY);updateSaAdminUi(false);showToast("Anda telah logout dari admin SA.","info");}
+function parseSaCsv(csv,label){if(!String(csv||"").trim())return [];const p=Papa.parse(csv,{header:true,skipEmptyLines:true});const rows=normalizeRows(p.data||[]);if(!rows.length)throw new Error("CSV "+label+" kosong atau header tidak sesuai format SA.");return rows;}
+function setSaCloudStatus(msg,error){const e=document.getElementById("saCloudStatus");if(e){e.textContent=msg;e.className="text-[10px] font-semibold "+(error?"text-rose-500":"text-slate-500 dark:text-slate-400");}}
+function loadSaCloudData(manual){if(saCloudLoading)return;saCloudLoading=true;const id=++saCloudRequestNo,cb="__moraSaCloudCallback_"+id,s=document.createElement("script");let done=false;const finish=()=>{if(done)return;done=true;saCloudLoading=false;if(s.parentNode)s.parentNode.removeChild(s);try{delete window[cb];}catch(e){window[cb]=undefined;}};const timer=setTimeout(()=>{finish();setSaCloudStatus("Cloud tidak merespons. Periksa deployment Apps Script.",true);},18000);window[cb]=p=>{if(done)return;clearTimeout(timer);finish();if(!p||!p.ok){setSaCloudStatus(p&&p.message||"Gagal membaca data cloud SA.",true);return;}try{saPreviousRows=p.previousCsv?parseSaCsv(p.previousCsv,"bulan lalu"):[];saCurrentRows=p.currentCsv?parseSaCsv(p.currentCsv,"bulan berjalan"):[];rawData=saPreviousRows.concat(saCurrentRows);setDefaultPeriodFromData(saCurrentRows.length?saCurrentRows:saPreviousRows);populateFilterDropdowns();applyFilters();setSaCloudStatus("Cloud SA • Lalu: "+(p.previousFileName||"belum di-upload")+" • Berjalan: "+(p.currentFileName||"belum di-upload"),false);if(manual)showToast("Data cloud SA berhasil diperbarui.","success");}catch(e){setSaCloudStatus(e.message||"Format CSV tidak sesuai.",true);}};s.async=true;s.src=SA_CLOUD_API_URL+"?dataset=sa&callback="+encodeURIComponent(cb)+"&_refresh="+Date.now()+"_"+id;document.head.appendChild(s);}
+function uploadSaCsvToCloud(file,key){if(!file)return;if(!saAdminCredential||!applySaAdminSession(saAdminCredential,false)){showToast("Login Google admin terlebih dahulu.","error");return;}const reader=new FileReader();reader.onload=async ev=>{const csv=String(ev.target.result||"");try{parseSaCsv(csv,key==="sa_previous"?"bulan lalu":"bulan berjalan");}catch(e){showToast(e.message,"error");return;}setSaCloudStatus("Mengirim "+(key==="sa_previous"?"CSV bulan lalu":"CSV bulan berjalan")+" ke cloud...",false);try{await fetch(SA_CLOUD_API_URL,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"upload",datasetKey:key,credential:saAdminCredential,fileName:file.name,csv:csv})});showToast("Upload dikirim. Memeriksa penyimpanan cloud...","info");setTimeout(()=>loadSaCloudData(false),3500);}catch(e){setSaCloudStatus("Upload gagal dikirim. Periksa koneksi internet.",true);showToast("Gagal mengirim CSV ke cloud.","error");}};reader.onerror=()=>showToast("File CSV tidak dapat dibaca.","error");reader.readAsText(file);}
+function applyFilters(){const asm=document.getElementById("filterASM").value,ae=document.getElementById("filterAE").value,plan=document.getElementById("filterPlan").value;const ok=r=>(asm==="ALL"||r.asm_name===asm)&&(ae==="ALL"||r.sales_agent_name===ae)&&(plan==="ALL"||r.plan===plan);filteredCurrentData=saCurrentRows.filter(ok);filteredPreviousData=saPreviousRows.filter(ok);filteredData=filteredPreviousData.concat(filteredCurrentData);refreshAll();}
+function getNovemberSA(){return filteredCurrentData.filter(r=>rowMatchesMonth(r,selectedPrimaryMonth)&&parseDateInfo(r.service_activation_date).day<=dayFromDateKey(selectedPrimaryDate));}
+function getOctoberMTDSA(){const d=dayFromDateKey(selectedComparisonDate);return filteredPreviousData.filter(r=>rowMatchesMonth(r,selectedComparisonMonth)&&parseDateInfo(r.service_activation_date).day<=d);}
+function getPaidUnpaidSA(){return filteredPreviousData.filter(r=>rowMatchesMonth(r,selectedComparisonMonth));}
+window.addEventListener("load",()=>{initializeSaAdminLogin();const a=document.getElementById("saPreviousCsvInput"),b=document.getElementById("saCurrentCsvInput");if(a)a.addEventListener("change",e=>{const f=e.target.files&&e.target.files[0];if(f)uploadSaCsvToCloud(f,"sa_previous");e.target.value="";});if(b)b.addEventListener("change",e=>{const f=e.target.files&&e.target.files[0];if(f)uploadSaCsvToCloud(f,"sa_current");e.target.value="";});loadSaCloudData(false);setInterval(()=>loadSaCloudData(false),SA_REFRESH_INTERVAL_MS);});
 </script>
 </body>
 </html>
