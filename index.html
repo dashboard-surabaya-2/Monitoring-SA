@@ -2488,7 +2488,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
 </script>
 <script>
 const SA_CLOUD_API_URL="https://script.google.com/macros/s/AKfycbwAKKYAKdhb2TZljvT1ACtqW34uI--xlrAeoXmriKZyc4KIH0B_rWvb6MEXWJKCzgPV/exec";
-const SA_GOOGLE_CLIENT_ID="114192723523-47fjb459po71uef2dh8pe968td8cv42d.apps.googleusercontent.com",SA_ADMIN_EMAIL="bennyhad1205@gmail.com",SA_ADMIN_SESSION_KEY="moraAdminGoogleCredential",SA_REFRESH_INTERVAL_MS=30000;
+const SA_GOOGLE_CLIENT_ID="114192723523-47jfb459po71uef2dh8pe968td8cv42d8.apps.googleusercontent.com",SA_ADMIN_EMAIL="bennyhad1205@gmail.com",SA_ADMIN_SESSION_KEY="moraAdminGoogleCredential",SA_REFRESH_INTERVAL_MS=30000;
 let saAdminCredential="",saCloudLoading=false,saCloudRequestNo=0,saCurrentRows=[],saPreviousRows=[],filteredCurrentData=[],filteredPreviousData=[];
 function decodeSaGoogleCredential(t){try{const p=t.split(".")[1].replace(/-/g,"+").replace(/_/g,"/");return JSON.parse(decodeURIComponent(Array.prototype.map.call(atob(p),c=>"%"+c.charCodeAt(0).toString(16).padStart(2,"0")).join("")));}catch(e){return null;}}
 function applySaAdminSession(t,msg){const c=decodeSaGoogleCredential(t),ok=c&&c.email===SA_ADMIN_EMAIL&&c.email_verified===true&&c.aud===SA_GOOGLE_CLIENT_ID&&Number(c.exp||0)*1000>Date.now();if(!ok){saAdminCredential="";sessionStorage.removeItem(SA_ADMIN_SESSION_KEY);updateSaAdminUi(false);if(msg)showToast("Login ditolak. Gunakan akun admin "+SA_ADMIN_EMAIL+".","error");return false;}saAdminCredential=t;sessionStorage.setItem(SA_ADMIN_SESSION_KEY,t);updateSaAdminUi(true);notifySoAdminSession({type:"MORA_ADMIN_AUTH",credential:t});if(msg)showToast("Login admin berhasil untuk SA dan SO.","success");return true;}
