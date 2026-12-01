@@ -670,7 +670,7 @@
         const CLOUD_REFRESH_INTERVAL_MS = 30000;
         const GOOGLE_CLIENT_ID = "114192723523-47jfb459po71uef2dh8pe968td8cv42d.apps.googleusercontent.com";
         const ADMIN_EMAIL = "bennyhad1205@gmail.com";
-        const ADMIN_CREDENTIAL_KEY = "moraSoGoogleCredential";
+        const ADMIN_CREDENTIAL_KEY = "moraAdminGoogleCredential";
         let adminGoogleCredential = "";
         let lastUploadStartedAt = 0;
         let lastUploadStatusShownAt = 0;
@@ -976,11 +976,30 @@
             if (identity) identity.textContent = isAdmin ? ADMIN_EMAIL : "";
         }
 
+        window.addEventListener("message", function(event) {
+            if (event.origin !== window.location.origin || event.source !== window.parent) return;
+            const message = event.data;
+            if (!message || !message.type) return;
+            if (message.type === "MORA_ADMIN_AUTH" && message.credential) {
+                applyAdminSession(message.credential, false);
+            } else if (message.type === "MORA_ADMIN_LOGOUT") {
+                adminGoogleCredential = "";
+                sessionStorage.removeItem(ADMIN_CREDENTIAL_KEY);
+                updateAdminUi(false);
+            }
+        });
+
         function handleGoogleCredentialResponse(response) {
             if (!response || !response.credential || !applyAdminSession(response.credential, true)) return;
         }
 
         function initializeGoogleAdminLogin() {
+            if (window.parent !== window) {
+                const loginArea = document.getElementById("adminLoginArea");
+                if (loginArea) loginArea.style.display = "none";
+                const logoutButton = document.querySelector("#adminControls button[onclick=\"adminLogout()\"]");
+                if (logoutButton) logoutButton.style.display = "none";
+            }
             const savedCredential = sessionStorage.getItem(ADMIN_CREDENTIAL_KEY);
             if (savedCredential) applyAdminSession(savedCredential, false);
             const renderButton = () => {
