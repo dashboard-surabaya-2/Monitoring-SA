@@ -525,8 +525,8 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
         <div class="lg:col-span-2 p-5 rounded-2xl glass-card bg-white dark:bg-slate-900/75 border border-slate-200/80 dark:border-slate-800">
           <div class="flex items-center justify-between mb-4">
             <div>
-              <h3 class="text-sm font-bold">Tren Aktivasi SA Harian (November 2026)</h3>
-              <p class="text-xs text-slate-500 dark:text-slate-400">Khusus aktivitas Service Activation (SA) dengan tanggal aktivasi bulan November</p>
+              <h3 id="dailyChartTitle" class="text-sm font-bold">Tren Aktivasi SA Harian</h3>
+              <p id="dailyChartSubtitle" class="text-xs text-slate-500 dark:text-slate-400">Aktivitas SA sampai tanggal yang dipilih</p>
             </div>
             <span class="text-xs font-mono px-2.5 py-1 rounded-lg bg-cyan-500/10 text-cyan-500 border border-cyan-500/20">Daily Trend</span>
           </div>
@@ -962,7 +962,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
     let monthSelectionTouched = false;
     function setDefaultPeriodFromData(rows) { if(monthSelectionTouched)return;const dates=rows.map(r=>parseDateInfo(r.service_activation_date)).filter(Boolean).sort((a,b)=>b.year-a.year||b.month-a.month||b.day-a.day);if(!dates.length)return;selectedPrimaryDate=dateKey(dates[0].year,dates[0].month,dates[0].day);selectedComparisonDate=previousMonthDate(selectedPrimaryDate);selectedPrimaryMonth=monthFromDateKey(selectedPrimaryDate);selectedComparisonMonth=monthFromDateKey(selectedComparisonDate);selectedRunrateTargetDay=String(dayFromDateKey(selectedPrimaryDate));}
     function onDateSelectionChange() { const a=document.getElementById('primaryDateSelect').value,b=document.getElementById('comparisonDateSelect').value;if(!a||!b)return;monthSelectionTouched=true;selectedPrimaryDate=a;selectedComparisonDate=b;selectedPrimaryMonth=monthFromDateKey(a);selectedComparisonMonth=monthFromDateKey(b);selectedRunrateTargetDay=String(Math.min(parseInt(selectedRunrateTargetDay,10)||dayFromDateKey(a),monthParts(selectedPrimaryMonth).days));updateMonthControls();refreshAll(); }
-    function updateMonthDisplayLabels() { const p=monthLabel(selectedPrimaryMonth),c=monthLabel(selectedComparisonMonth),pd=dayFromDateKey(selectedPrimaryDate),cd=dayFromDateKey(selectedComparisonDate),ps=MONTH_NAMES_ID[monthParts(selectedPrimaryMonth).month-1].slice(0,3),cs=MONTH_NAMES_ID[monthParts(selectedComparisonMonth).month-1].slice(0,3);const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};set('syncStatusBadge','Periode SA: '+selectedPrimaryDate+' • Pembanding: '+selectedComparisonDate);set('kpiMonthTitle','SA '+ps+' s/d '+pd+' vs '+cs+' s/d '+cd);set('kpiRunrateTitle','Runrate EOM vs '+cs);set('kpiPrevMonthSA','vs '+getOctoberMTDSA().length+' ('+selectedComparisonDate+')');set('kpiOctEOMRef','vs '+filteredData.filter(isOctoberFullEOMData).length+' ('+cs+' EOM)');set('kpiTargetText','Perbandingan s/d '+selectedPrimaryDate+' vs '+selectedComparisonDate);}
+    function updateMonthDisplayLabels() { const p=monthLabel(selectedPrimaryMonth),c=monthLabel(selectedComparisonMonth),pd=dayFromDateKey(selectedPrimaryDate),cd=dayFromDateKey(selectedComparisonDate),ps=MONTH_NAMES_ID[monthParts(selectedPrimaryMonth).month-1].slice(0,3),cs=MONTH_NAMES_ID[monthParts(selectedComparisonMonth).month-1].slice(0,3);const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};set('syncStatusBadge','Periode SA: '+selectedPrimaryDate+' • Pembanding: '+selectedComparisonDate);set('dailyChartTitle','Tren Aktivasi SA Harian ('+p+')');set('dailyChartSubtitle','Aktivitas SA s/d '+selectedPrimaryDate+' dibandingkan dengan s/d '+selectedComparisonDate);set('kpiMonthTitle','SA '+ps+' s/d '+pd+' vs '+cs+' s/d '+cd);set('kpiRunrateTitle','Runrate EOM vs '+cs);set('kpiPrevMonthSA','vs '+getOctoberMTDSA().length+' ('+selectedComparisonDate+')');set('kpiOctEOMRef','vs '+filteredData.filter(isOctoberFullEOMData).length+' ('+cs+' EOM)');set('kpiTargetText','Perbandingan s/d '+selectedPrimaryDate+' vs '+selectedComparisonDate);}
     function onOctCutoffChange() { refreshAll(); }
     function onRunrateTargetDayChange() { selectedRunrateTargetDay=document.getElementById('runrateTargetDaySelect').value;refreshAll(); }
     function isOctoberMTDData(row,cutoffDay) { const i=parseDateInfo(row.service_activation_date),p=monthParts(selectedComparisonMonth);return !!i&&i.year===p.year&&i.month===p.month&&i.day<=cutoffDay; }
@@ -1167,7 +1167,8 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
       const labels = Array.from({ length: chartDays }, (_, i) => `Tgl ${String(i + 1).padStart(2, '0')}`);
       const dailyValuesNov = Array(chartDays).fill(null);
       const dailyValuesOct = Array(chartDays).fill(null);
-      for (let i = 0; i < chartDays; i++) { dailyValuesNov[i] = 0; dailyValuesOct[i] = 0; }
+      for (let i = 0; i < Math.min(dayFromDateKey(selectedPrimaryDate), chartDays); i++) dailyValuesNov[i] = 0;
+      for (let i = 0; i < Math.min(cutoff, chartDays); i++) dailyValuesOct[i] = 0;
       
       getNovemberSA().forEach(r => {
         const d = extractDay(r.service_activation_date);
