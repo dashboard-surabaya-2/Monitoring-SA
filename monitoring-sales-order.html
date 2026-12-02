@@ -778,7 +778,6 @@
             currentModalTitle: ""
         };
 
-        let cloudRefreshTimer = null;
         let cloudLoadInProgress = false;
         let cloudRequestSequence = 0;
         let cloudRequestTimeout = null;
@@ -1128,11 +1127,6 @@
             };
             reader.onerror = function() { showToast("Tidak dapat membaca file CSV.", "error"); };
             reader.readAsText(file);
-        }
-
-        function startCloudAutoRefresh() {
-            if (cloudRefreshTimer) clearInterval(cloudRefreshTimer);
-            cloudRefreshTimer = setInterval(loadCloudDataset, CLOUD_REFRESH_INTERVAL_MS);
         }
 
         /**
