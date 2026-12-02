@@ -2790,35 +2790,61 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
                 text(pctText(s.value),xx+cardW-18,445,19,s.light,700,'right');
             });
 
-            // Tiga panel analitik: distribusi area, top area, ranking ASM/AE.
+            // Tiga panel analitik: ranking Top AE, Top Cluster, dan ranking ASM/AE.
             const yTop=500, panelH=322;
             panel(48,yTop,480,panelH,'#fbbf24');
             panel(550,yTop,475,panelH,'#a78bfa');
             panel(1047,yTop,505,panelH,'#fbbf24');
-            text('⌖  DISTRIBUSI WO PER AREA',72,541,21,'#ffffff',800);
-            text('🏆  TOP 5 AREA (WO BERSIH)',574,541,21,'#ffffff',800);
+            text('🏆  RANKING TOP AE (WO SUCCESSFUL)',72,541,19,'#ffffff',800);
+            text('🏆  TOP 5 CLUSTER (WO BERSIH)',574,541,21,'#ffffff',800);
             text(rankByAE?'RANKING AE':'RANKING ASM',1070,541,21,'#ffffff',800);
 
-            const topAreas = Object.entries(areas).sort((a,b)=>b[1]-a[1]).slice(0,5);
-            const maxArea = Math.max(1,...topAreas.map(v=>v[1]));
-            topAreas.forEach(([name,count],i) => {
-                const yy=581+i*44;
-                fitText(name,73,yy+5,130,16,'#f8fafc',600);
-                rounded(210,yy-12,220,13,7,'rgba(148,163,184,.22)',null);
-                const grad=ctx.createLinearGradient(210,0,430,0);
-                grad.addColorStop(0,'#8b5cf6'); grad.addColorStop(1,'#0ea5e9');
-                rounded(210,yy-12,220*count/maxArea,13,7,grad,null);
-                text(fmt(count),500,yy+5,16,'#ffffff',700,'right');
+            // Top AE selalu dihitung dari jumlah WO Completed pada data sesuai filter aktif.
+            const aeSuccess = {};
+            rows.forEach(wo => {
+                const aeName = String(wo.salesName || '').trim();
+                if (!aeName || aeName === '-') return;
+                if (!aeSuccess[aeName]) aeSuccess[aeName] = 0;
+                if (normalizeStatus(wo.appointmentStatus || wo.statusWO || '') === 'Completed') aeSuccess[aeName]++;
             });
+            const topAEs = Object.entries(aeSuccess).sort((a,b)=>b[1]-a[1] || a[0].localeCompare(b[0],'id')).slice(0,5);
+            text('RANK',74,576,13,'#cbd5e1',700);
+            text('NAMA AE',125,576,13,'#cbd5e1',700);
+            text('WO SUCCESS',493,576,13,'#cbd5e1',700,'right');
+            line(72,586,504,586,'rgba(255,255,255,.22)',1);
+            topAEs.forEach(([name,count],i) => {
+                const yy=619+i*43;
+                text(String(i+1),78,yy,17,i<3?'#fbbf24':'#cbd5e1',800);
+                fitText(name,125,yy,290,16,'#ffffff',700);
+                text(fmt(count),493,yy,18,'#4ade80',800,'right');
+                if(i<4) line(72,yy+12,504,yy+12,'rgba(255,255,255,.12)',1);
+            });
+            if (!topAEs.length) text('Belum ada data AE',125,620,16,'#cbd5e1',500);
 
-            const rankAreas = topAreas;
-            rankAreas.forEach(([name,count],i) => {
+            // Ranking cluster mengabaikan filter BSM dan ASM, tetapi tetap mengikuti filter lain.
+            const clusterCriteria = {...getFilterCriteria(), bsm:'ALL', asm:'ALL'};
+            const clusterRows = rawWorkOrders.filter(wo => matchesCriteria(wo, clusterCriteria, false));
+            const clusterStats = {};
+            clusterRows.forEach(wo => {
+                const clusterName = String(wo.clusterName || 'Tidak diketahui').trim() || 'Tidak diketahui';
+                if (!clusterStats[clusterName]) clusterStats[clusterName] = {completed:0,newCount:0,progress:0};
+                const st = normalizeStatus(wo.appointmentStatus || wo.statusWO || '');
+                if (st === 'Completed') clusterStats[clusterName].completed++;
+                else if (st === 'New') clusterStats[clusterName].newCount++;
+                else if (st === 'In Progress') clusterStats[clusterName].progress++;
+            });
+            const topClusters = Object.entries(clusterStats)
+                .map(([name,v])=>({name,clean:v.completed+v.newCount+v.progress}))
+                .sort((a,b)=>b.clean-a.clean || a.name.localeCompare(b.name,'id'))
+                .slice(0,5);
+            topClusters.forEach((item,i) => {
                 const yy=574+i*48;
                 rounded(572,yy-22,430,39,12,'rgba(15,23,42,.78)','rgba(148,163,184,.24)',1);
                 text(String(i+1),590,yy+4,18,i<3?'#fbbf24':'#cbd5e1',800);
-                fitText(name,632,yy+4,250,17,'#ffffff',700);
-                text(fmt(count),982,yy+4,18,'#fde68a',800,'right');
+                fitText(item.name,632,yy+4,290,17,'#ffffff',700);
+                text(fmt(item.clean),982,yy+4,18,'#fde68a',800,'right');
             });
+            if (!topClusters.length) text('Belum ada data cluster',632,620,16,'#cbd5e1',500);
 
             const rankRows = Object.entries(rankingKpis)
                 .map(([name,k])=>({name,...k,clean:k.completed+k.newCount+k.progress,successRate:k.total?(k.completed/k.total*100):0}))
