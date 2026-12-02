@@ -2572,7 +2572,69 @@ window.addEventListener("storage",e=>{if(e.key===SA_ADMIN_SESSION_KEY)enforceDai
 setInterval(enforceDailyAdminExpiry,15000);
 function parseSaCsv(csv,label){if(!String(csv||"").trim())return [];const p=Papa.parse(csv,{header:true,skipEmptyLines:true});const rows=normalizeRows(p.data||[]);if(!rows.length)throw new Error("CSV "+label+" kosong atau header tidak sesuai format SA.");return rows;}
 function setSaCloudStatus(msg,error){const e=document.getElementById("saCloudStatus");if(e){e.textContent=msg;e.className="text-[10px] font-semibold "+(error?"text-rose-500":"text-slate-500 dark:text-slate-400");}}
-function loadSaCloudData(manual){if(saCloudLoading)return;saCloudLoading=true;const id=++saCloudRequestNo,cb="__moraSaCloudCallback_"+id,s=document.createElement("script");let done=false;const finish=()=>{if(done)return;done=true;saCloudLoading=false;if(s.parentNode)s.parentNode.removeChild(s);try{delete window[cb];}catch(e){window[cb]=undefined;}};const timer=setTimeout(()=>{finish();setSaCloudStatus("Cloud tidak merespons. Periksa deployment Apps Script.",true);},18000);window[cb]=p=>{if(done)return;clearTimeout(timer);finish();if(!p||!p.ok){setSaCloudStatus(p&&p.message||"Gagal membaca data cloud SA.",true);return;}try{saPreviousRows=p.previousCsv?parseSaCsv(p.previousCsv,"bulan lalu"):[];saCurrentRows=p.currentCsv?parseSaCsv(p.currentCsv,"bulan berjalan"):[];rawData=saPreviousRows.concat(saCurrentRows);setDefaultPeriodFromData(saCurrentRows.length?saCurrentRows:saPreviousRows);populateFilterDropdowns();setDefaultSaBsmFilter();applyFilters();setSaCloudStatus("Cloud SA • Lalu: "+(p.previousFileName||"belum di-upload")+" • Berjalan: "+(p.currentFileName||"belum di-upload"),false);if(manual)showToast("Data cloud SA berhasil diperbarui.","success");}catch(e){setSaCloudStatus(e.message||"Format CSV tidak sesuai.",true);}};s.async=true;s.src=SA_CLOUD_API_URL+"?dataset=sa&callback="+encodeURIComponent(cb)+"&_refresh="+Date.now()+"_"+id;document.head.appendChild(s);}
+function loadSaCloudData(manual){
+  if(saCloudLoading)return;
+  saCloudLoading=true;
+  const id=++saCloudRequestNo;
+  const callbackName="__moraSaCloudCallback_"+id;
+  const script=document.createElement("script");
+  let done=false,callbackReceived=false;
+  setSaCloudStatus("Menghubungkan ke Cloud SA...",false);
+  const finish=()=>{
+    if(done)return;
+    done=true;
+    saCloudLoading=false;
+    if(script.parentNode)script.parentNode.removeChild(script);
+    try{delete window[callbackName];}catch(e){window[callbackName]=undefined;}
+  };
+  const fail=message=>{
+    if(done)return;
+    finish();
+    setSaCloudStatus(message,true);
+  };
+  const timer=setTimeout(()=>{
+    fail("Cloud SA tidak merespons dalam 12 detik. Periksa deployment Apps Script dan akses Web App.");
+  },12000);
+  window[callbackName]=payload=>{
+    if(done)return;
+    callbackReceived=true;
+    clearTimeout(timer);
+    finish();
+    if(!payload||!payload.ok){
+      setSaCloudStatus(payload&&payload.message||"Cloud SA mengembalikan respons yang tidak valid.",true);
+      return;
+    }
+    try{
+      saPreviousRows=payload.previousCsv?parseSaCsv(payload.previousCsv,"bulan lalu"):[];
+      saCurrentRows=payload.currentCsv?parseSaCsv(payload.currentCsv,"bulan berjalan"):[];
+      rawData=saPreviousRows.concat(saCurrentRows);
+      setDefaultPeriodFromData(saCurrentRows.length?saCurrentRows:saPreviousRows);
+      populateFilterDropdowns();
+      setDefaultSaBsmFilter();
+      applyFilters();
+      setSaCloudStatus("Cloud SA • Lalu: "+(payload.previousFileName||"belum di-upload")+" • Berjalan: "+(payload.currentFileName||"belum di-upload"),false);
+      if(manual)showToast("Data cloud SA berhasil diperbarui.","success");
+    }catch(error){
+      setSaCloudStatus("Gagal memproses CSV SA: "+(error.message||error),true);
+    }
+  };
+  script.async=true;
+  script.onerror=()=>{
+    clearTimeout(timer);
+    fail("Tidak dapat menghubungi Apps Script Cloud SA. Periksa URL deployment dan izin Web App (Anyone).");
+  };
+  script.onload=()=>{
+    // Apps Script can load a page/permission screen successfully without executing JSONP.
+    setTimeout(()=>{
+      if(!done&&!callbackReceived){
+        clearTimeout(timer);
+        fail("Apps Script terbuka, tetapi tidak mengirim respons JSONP. Perbarui deployment Web App dengan Code.gs terbaru.");
+      }
+    },5000);
+  };
+  script.src=SA_CLOUD_API_URL+"?dataset=sa&callback="+encodeURIComponent(callbackName)+"&_refresh="+Date.now()+"_"+id;
+  document.head.appendChild(script);
+}
 function uploadSaCsvToCloud(file,key){if(!file)return;if(!saAdminCredential||!applySaAdminSession(saAdminCredential,false)){showToast("Login Google admin terlebih dahulu.","error");return;}const reader=new FileReader();reader.onload=async ev=>{const csv=String(ev.target.result||"");try{parseSaCsv(csv,key==="sa_previous"?"bulan lalu":"bulan berjalan");}catch(e){showToast(e.message,"error");return;}setSaCloudStatus("Mengirim "+(key==="sa_previous"?"CSV bulan lalu":"CSV bulan berjalan")+" ke cloud...",false);try{await fetch(SA_CLOUD_API_URL,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"upload",datasetKey:key,sessionToken:saAdminCredential,fileName:file.name,csv:csv})});showToast("Upload dikirim. Memeriksa penyimpanan cloud...","info");setTimeout(()=>loadSaCloudData(false),3500);}catch(e){setSaCloudStatus("Upload gagal dikirim. Periksa koneksi internet.",true);showToast("Gafunction applyFilters(){const bsm=document.getElementById("filterBSM").value,asm=document.getElementById("filterASM").value,ae=document.getElementById("filterAE").value,plan=document.getElementById("filterPlan").value;const bsmKey=normalizeSaBsmName(bsm);const ok=r=>(bsm==="ALL"||(bsmKey==="bennyhadiawan"?normalizeSaBsmName(r.bsm_name).includes("benny")&&normalizeSaBsmName(r.bsm_name).includes("hadiawan"):r.bsm_name===bsm))&&(asm==="ALL"||r.asm_name===asm)&&(ae==="ALL"||r.sales_agent_name===ae)&&(plan==="ALL"||r.plan===plan);filteredCurrentData=saCurrentRows.filter(ok);filteredPreviousData=saPreviousRows.filter(ok);filteredData=filteredPreviousData.concat(filteredCurrentData);refreshAll();}
 function getNovemberSA(){return filteredCurrentData.filter(r=>rowMatchesMonth(r,selectedPrimaryMonth)&&parseDateInfo(r.service_activation_date).day<=dayFromDateKey(selectedPrimaryDate));}
 function getOctoberMTDSA(){const d=dayFromDateKey(selectedComparisonDate);return filteredPreviousData.filter(r=>rowMatchesMonth(r,selectedComparisonMonth)&&parseDateInfo(r.service_activation_date).day<=d);}
