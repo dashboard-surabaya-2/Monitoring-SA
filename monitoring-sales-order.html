@@ -1069,6 +1069,21 @@
             showToast("Anda telah logout dari akses admin SA dan SO.", "info");
         }
 
+        function enforceDailyAdminExpiry() {
+            if (adminGoogleCredential && !readDailyAdminSession()) {
+                adminGoogleCredential = "";
+                updateAdminUi(false);
+                if (window.parent !== window) {
+                    window.parent.postMessage({ type: "MORA_ADMIN_LOGOUT" }, window.location.origin);
+                }
+                showToast("Sesi admin berakhir karena pergantian hari. Silakan login kembali.", "info");
+            }
+        }
+        window.addEventListener("storage", function(event) {
+            if (event.key === ADMIN_CREDENTIAL_KEY) enforceDailyAdminExpiry();
+        });
+        setInterval(enforceDailyAdminExpiry, 15000);
+
         function uploadCsvToCloud(file) {
             if (!isCloudConfigured()) {
                 showToast("Backend cloud belum dipasang. Upload bersama belum aktif.", "error");
