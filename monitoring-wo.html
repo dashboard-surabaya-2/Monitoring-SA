@@ -3087,6 +3087,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
  apply('light');
 })();;
 </script>
+<!-- HOLD POPUP POSTER MOTIVASI: kode dan aset dipertahankan, pemanggilan otomatis dinonaktifkan. -->
 <!-- Daily Motivation Poster Modal with WhatsApp sharing -->
 <div
   id="posterModalOverlay"
@@ -3340,9 +3341,8 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
         if (e.key === 'Escape') forceClosePosterModal();
       });
 
+      // Fungsi tetap tersedia agar popup dapat diaktifkan kembali tanpa membangun ulang.
       window.showDashboardPoster = showPosterModal;
-      loadDailyPoster();
-      showPosterModal();
       window.__moraPosterPending = false;
     }
 
