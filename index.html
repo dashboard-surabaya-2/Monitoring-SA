@@ -75,8 +75,18 @@
       ].filter(Boolean);
       if (!frames.some(frame => frame.contentWindow === event.source)) return;
       const message = event.data;
-      if (!message || message.type !== 'MORA_DASHBOARD_NAVIGATE') return;
-      if (['sa', 'wo', 'ctj', 'so'].includes(message.dashboard)) {
+      if (!message || !message.type) return;
+      // Login dari iframe SO juga mengaktifkan akses admin pada dashboard utama,
+      // lalu diteruskan kembali agar kedua dashboard memakai sesi yang sama.
+      if (message.type === 'MORA_ADMIN_AUTH' && message.credential) {
+        if (typeof applySaAdminSession === 'function') applySaAdminSession(message.credential, true);
+        return;
+      }
+      if (message.type === 'MORA_ADMIN_LOGOUT') {
+        if (typeof saAdminLogout === 'function') saAdminLogout();
+        return;
+      }
+      if (message.type === 'MORA_DASHBOARD_NAVIGATE' && ['sa', 'wo', 'ctj', 'so'].includes(message.dashboard)) {
         switchMainDashboard(message.dashboard);
       }
     });
