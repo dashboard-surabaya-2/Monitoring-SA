@@ -1057,32 +1057,26 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
 
     function populateFilterDropdowns() {
       const bsms = [...new Set(rawData.map(r => r.bsm_name).filter(Boolean))].sort();
-      const asms = [...new Set(rawData.map(r => r.asm_name).filter(Boolean))].sort();
-      const aes = [...new Set(rawData.map(r => r.sales_agent_name).filter(Boolean))].sort();
       const plans = [...new Set(rawData.map(r => r.plan).filter(Boolean))].sort();
 
-      const fillSelect = (id, items, defaultText) => {
+      const fillSelect = (id, items, defaultText, keepCurrent = true) => {
         const el = document.getElementById(id);
-        const current = el.value;
+        const current = keepCurrent ? el.value : 'ALL';
         el.innerHTML = `<option value="ALL">${defaultText}</option>` + items.map(v => `<option value="${v}">${v}</option>`).join('');
         if (items.includes(current)) el.value = current;
+        else el.value = 'ALL';
       };
 
       fillSelect('filterBSM', bsms, 'Semua BSM');
-      // Terapkan aturan tampilan default setiap kali daftar filter dibangun ulang.
-      setDefaultSaBsmFilter();
-      fillSelect('filterASM', asms, 'Semua ASM');
-      fillSelect('filterAE', aes, 'Semua AE');
+      // Default BSM Benny Hadiawan tetap diterapkan pada saat data pertama dimuat.
+      if (document.getElementById('filterBSM').value === 'ALL') setDefaultSaBsmFilter();
       fillSelect('filterPlan', plans, 'Semua Paket');
+      rebuildDependentSaFilters();
     }
 
-    function applyFilters() {
-      const bsm = document.getElementById('filterBSM').value;
-      const asm = document.getElementById('filterASM').value;
-      const ae = document.getElementById('filterAE').value;
-      const plan = document.getElementById('filterPlan').value;
+    function getRowsForSaFilter(bsm, asm) {
       const normalizeBsm = value => normalizeSaBsmName(value);
-      const filtered = rawData.filter(r => {
+      return rawData.filter(r => {
         if (bsm !== 'ALL') {
           const selected = normalizeBsm(bsm);
           const actual = normalizeBsm(r.bsm_name);
@@ -1091,10 +1085,41 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
           } else if (actual !== selected) return false;
         }
         if (asm !== 'ALL' && r.asm_name !== asm) return false;
-        if (ae !== 'ALL' && r.sales_agent_name !== ae) return false;
-        if (plan !== 'ALL' && r.plan !== plan) return false;
         return true;
       });
+    }
+
+    function rebuildDependentSaFilters() {
+      const bsmEl = document.getElementById('filterBSM');
+      const asmEl = document.getElementById('filterASM');
+      const aeEl = document.getElementById('filterAE');
+      if (!bsmEl || !asmEl || !aeEl) return;
+
+      const selectedBsm = bsmEl.value;
+      const previousAsm = asmEl.value;
+      const asmRows = getRowsForSaFilter(selectedBsm, 'ALL');
+      const asms = [...new Set(asmRows.map(r => r.asm_name).filter(Boolean))].sort();
+      asmEl.innerHTML = `<option value="ALL">Semua ASM</option>` + asms.map(v => `<option value="${v}">${v}</option>`).join('');
+      asmEl.value = asms.includes(previousAsm) ? previousAsm : 'ALL';
+
+      const previousAe = aeEl.value;
+      const aeRows = getRowsForSaFilter(selectedBsm, asmEl.value);
+      const aes = [...new Set(aeRows.map(r => r.sales_agent_name).filter(Boolean))].sort();
+      aeEl.innerHTML = `<option value="ALL">Semua AE</option>` + aes.map(v => `<option value="${v}">${v}</option>`).join('');
+      aeEl.value = aes.includes(previousAe) ? previousAe : 'ALL';
+    }
+
+    function applyFilters() {
+      // Opsi ASM mengikuti BSM terpilih; opsi AE mengikuti BSM dan ASM terpilih.
+      rebuildDependentSaFilters();
+      const bsm = document.getElementById('filterBSM').value;
+      const asm = document.getElementById('filterASM').value;
+      const ae = document.getElementById('filterAE').value;
+      const plan = document.getElementById('filterPlan').value;
+      const filtered = getRowsForSaFilter(bsm, asm).filter(r =>
+        (ae === 'ALL' || r.sales_agent_name === ae) &&
+        (plan === 'ALL' || r.plan === plan)
+      );
       filteredData = filtered;
       refreshAll();
     }
