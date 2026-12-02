@@ -2320,7 +2320,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
     updateOctAutoOptionLabel();
     populateFilterDropdowns();
     applyFilters();
-    window.addEventListener('DOMContentLoaded', () => {
+    function initializeMainDashboardView() {
       // Cache-busting: minta file iframe terbaru setiap kali dashboard utama dibuka.
       const buildStamp = Date.now();
       const woFrame = document.getElementById('woDashboardFrame');
@@ -2329,12 +2329,21 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
       if (woFrame) woFrame.src = './monitoring-wo.html?v=' + buildStamp;
       if (ctjFrame) ctjFrame.src = './monitoring-ctj.html?v=' + buildStamp;
       if (soFrame) soFrame.src = './monitoring-sales-order.html?v=' + buildStamp;
-      // Pulihkan dashboard utama terakhir yang dibuka.
-      switchMainDashboard(getSavedMainDashboard());
+
+      // URL dashboard adalah acuan utama setiap kali halaman dimuat ulang.
+      const activeDashboard = getSavedMainDashboard();
+      switchMainDashboard(activeDashboard);
       updateMonthControls();
       // Monitoring SA sekarang sepenuhnya menggunakan CSV Cloud.
       // Jangan jalankan lagi sinkronisasi Google Sheets versi lama saat halaman dibuka.
-    });
+    }
+
+    // Jalankan inisialisasi baik script dieksekusi sebelum maupun sesudah DOM siap.
+    if (document.readyState === 'loading') {
+      window.addEventListener('DOMContentLoaded', initializeMainDashboardView, { once: true });
+    } else {
+      initializeMainDashboardView();
+    }
   </script>
 
   <script>
