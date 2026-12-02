@@ -1038,7 +1038,14 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
       fillSelect('filterBSM', bsms, 'Semua BSM');
       const bsmSelect = document.getElementById('filterBSM');
       if (!window.__saBsmFilterInitialized) {
-        if (bsms.includes('Benny Hadiawan')) bsmSelect.value = 'Benny Hadiawan';
+        // Jadikan Benny Hadiawan sebagai filter awal, tanpa bergantung pada kapitalisasi
+        // atau spasi penulisan nama pada file CSV.
+        const preferredBsm = bsms.find(v =>
+          String(v).trim().toLocaleLowerCase('id') === 'benny hadiawan'
+        ) || bsms.find(v =>
+          String(v).trim().toLocaleLowerCase('id').includes('benny hadiawan')
+        );
+        if (preferredBsm) bsmSelect.value = preferredBsm;
         window.__saBsmFilterInitialized = true;
       }
       fillSelect('filterASM', asms, 'Semua ASM');
