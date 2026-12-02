@@ -1043,15 +1043,22 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
       fillSelect('filterBSM', bsms, 'Semua BSM');
       const bsmSelect = document.getElementById('filterBSM');
       if (!window.__saBsmFilterInitialized) {
-        // Jadikan Benny Hadiawan sebagai filter awal, tanpa bergantung pada kapitalisasi
-        // atau spasi penulisan nama pada file CSV.
-        const preferredBsm = bsms.find(v =>
-          String(v).trim().toLocaleLowerCase('id') === 'benny hadiawan'
-        ) || bsms.find(v =>
-          String(v).trim().toLocaleLowerCase('id').includes('benny hadiawan')
-        );
-        if (preferredBsm) bsmSelect.value = preferredBsm;
-        window.__saBsmFilterInitialized = true;
+        // Fungsi ini juga dipanggil saat halaman pertama kali dibuka sebelum CSV cloud selesai dimuat.
+        // Karena itu, jangan tandai selesai sampai nama Benny benar-benar ditemukan di data.
+        const normalizeBsmName = value => String(value || '')
+          .normalize('NFD')
+          .replace(/[\\u0300-\\u036f]/g, '')
+          .toLocaleLowerCase('id')
+          .replace(/[^a-z0-9]/g, '');
+        const preferredBsm = bsms.find(v => normalizeBsmName(v) === 'bennyhadiawan')
+          || bsms.find(v => {
+            const name = normalizeBsmName(v);
+            return name.includes('benny') && name.includes('hadiawan');
+          });
+        if (preferredBsm) {
+          bsmSelect.value = preferredBsm;
+          window.__saBsmFilterInitialized = true;
+        }
       }
       fillSelect('filterASM', asms, 'Semua ASM');
       fillSelect('filterAE', aes, 'Semua AE');
