@@ -963,16 +963,20 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
       return Math.max(0, Math.floor((todayLocal - activation) / 86400000));
     }
     function getPaidUnpaidDelayBucket(row) {
-      // SA PAID hanya dihitung jika payment date jatuh pada bulan yang sedang dipilih.
+      // Status invoice PAID selalu menjadi acuan utama, tanpa syarat Payment Date.
+      const invoiceStatus = String(row.invoice_status || '').trim().toUpperCase();
+      if (invoiceStatus === 'PAID') return 'PAID';
+
+      // Payment Date pada bulan berjalan tetap dapat menandai data sebagai PAID
+      // apabila sumber data belum memperbarui kolom Invoice Status.
       const paymentInfo = parseDateInfo(row.payment_date);
-      // Tab Paid & Unpaid tidak mengikuti filter tanggal Performa SA.
-      // Status PAID ditentukan tetap berdasarkan bulan kalender saat ini.
       const now = new Date();
       const currentYear = Number(new Intl.DateTimeFormat('en', {timeZone:'Asia/Jakarta',year:'numeric'}).format(now));
       const currentMonth = Number(new Intl.DateTimeFormat('en', {timeZone:'Asia/Jakarta',month:'numeric'}).format(now));
       if (paymentInfo &&
           paymentInfo.year === currentYear &&
           paymentInfo.month === currentMonth) return 'PAID';
+
       const d = getPaidUnpaidAgeDays(row);
       if (d <= 3) return '1-3';
       if (d <= 6) return '4-6';
