@@ -23,8 +23,9 @@
           localStorage.setItem(MAIN_DASHBOARD_STORAGE_KEY, requested);
           return requested;
         }
-        // Saat membuka URL utama tanpa parameter, selalu mulai dari Performa SA.
-        // Pilihan WO/CTJ hanya aktif bila navigasi secara eksplisit membawa parameter dashboard.
+        // Jika URL tidak memiliki parameter dashboard, pulihkan dashboard terakhir yang dipilih.
+        const saved = localStorage.getItem(MAIN_DASHBOARD_STORAGE_KEY);
+        if (['sa', 'ctj', 'wo', 'so'].includes(saved)) return saved;
         return 'sa';
       } catch (error) {
         return 'sa';
