@@ -2320,9 +2320,9 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
       renderTab1Table();
     }
 
-    updateOctAutoOptionLabel();
-    populateFilterDropdowns();
-    applyFilters();
+    // Inisialisasi filter SA ditunda sampai seluruh blok script SA Cloud
+    // (termasuk getPaidUnpaidSA) selesai dimuat. Data awal diterapkan oleh
+    // loadSaCloudData() setelah CSV Cloud berhasil diterima.
     function initializeMainDashboardView() {
       // Cache-busting: minta file iframe terbaru setiap kali dashboard utama dibuka.
       const buildStamp = Date.now();
