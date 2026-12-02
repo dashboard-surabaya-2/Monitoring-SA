@@ -18,16 +18,16 @@
 
     function getSavedMainDashboard() {
       try {
-        // Preferensi terakhir yang dipilih pengguna menjadi sumber utama saat reload.
-        const saved = localStorage.getItem(MAIN_DASHBOARD_STORAGE_KEY);
-        if (['sa', 'ctj', 'wo', 'so'].includes(saved)) return saved;
-
-        // Parameter URL hanya dipakai jika belum ada preferensi tersimpan di perangkat.
+        // URL adalah sumber utama agar tautan dan dashboard yang tampil selalu selaras.
         const requested = new URLSearchParams(window.location.search).get('dashboard');
         if (['sa', 'ctj', 'wo', 'so'].includes(requested)) {
           localStorage.setItem(MAIN_DASHBOARD_STORAGE_KEY, requested);
           return requested;
         }
+
+        // Jika URL belum memiliki parameter dashboard, gunakan pilihan terakhir.
+        const saved = localStorage.getItem(MAIN_DASHBOARD_STORAGE_KEY);
+        if (['sa', 'ctj', 'wo', 'so'].includes(saved)) return saved;
         return 'sa';
       } catch (error) {
         return 'sa';
