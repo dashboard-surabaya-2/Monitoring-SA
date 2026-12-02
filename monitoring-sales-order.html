@@ -670,7 +670,7 @@
         const CLOUD_REFRESH_INTERVAL_MS = 30000;
         const GOOGLE_CLIENT_ID = "114192723523-47jfb459po71uef2dh8pe968td8cv42d.apps.googleusercontent.com";
         const ADMIN_EMAIL = "bennyhad1205@gmail.com";
-        const ADMIN_CREDENTIAL_KEY = "moraAdminGoogleCredential";
+        const ADMIN_CREDENTIAL_KEY = "moraAdminDailySession";
         let adminGoogleCredential = "";
         let lastUploadStartedAt = 0;
         let lastUploadStatusShownAt = 0;
@@ -939,29 +939,73 @@
             document.head.appendChild(script);
         }
 
-        function decodeGoogleCredential(credential) {
-            try {
-                const payload = credential.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
-                return JSON.parse(decodeURIComponent(Array.prototype.map.call(atob(payload), c => "%" + c.charCodeAt(0).toString(16).padStart(2, "0")).join("")));
-            } catch (error) { return null; }
+        function jakartaDateKey() {
+            return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
         }
 
-        function applyAdminSession(credential, showMessage = false) {
-            const claims = decodeGoogleCredential(credential);
-            const valid = claims && claims.email === ADMIN_EMAIL && claims.email_verified === true &&
-                claims.aud === GOOGLE_CLIENT_ID && Number(claims.exp || 0) * 1000 > Date.now();
-            if (!valid) {
+        function readDailyAdminSession() {
+            try {
+                const raw = localStorage.getItem(ADMIN_CREDENTIAL_KEY);
+                if (!raw) return null;
+                const session = JSON.parse(raw);
+                if (!session || !session.sessionToken || session.dateJakarta !== jakartaDateKey() || Number(session.expiresAt || 0) <= Date.now()) {
+                    localStorage.removeItem(ADMIN_CREDENTIAL_KEY);
+                    return null;
+                }
+                return session;
+            } catch (error) {
+                localStorage.removeItem(ADMIN_CREDENTIAL_KEY);
+                return null;
+            }
+        }
+
+        function applyAdminSession(session, showMessage = false) {
+            const value = typeof session === "string" ? { sessionToken: session, dateJakarta: jakartaDateKey(), expiresAt: Date.now() + 86400000, email: ADMIN_EMAIL } : session;
+            if (!value || !value.sessionToken || value.dateJakarta !== jakartaDateKey() || Number(value.expiresAt || 0) <= Date.now()) {
                 adminGoogleCredential = "";
-                sessionStorage.removeItem(ADMIN_CREDENTIAL_KEY);
+                localStorage.removeItem(ADMIN_CREDENTIAL_KEY);
                 updateAdminUi(false);
-                if (showMessage) showToast("Login ditolak. Gunakan akun admin yang telah ditentukan.", "error");
+                if (showMessage) showToast("Sesi admin harian tidak valid. Silakan login Google kembali.", "error");
                 return false;
             }
-            adminGoogleCredential = credential;
-            sessionStorage.setItem(ADMIN_CREDENTIAL_KEY, credential);
+            adminGoogleCredential = value.sessionToken;
+            localStorage.setItem(ADMIN_CREDENTIAL_KEY, JSON.stringify(value));
             updateAdminUi(true);
-            if (showMessage) showToast("Login admin berhasil: " + ADMIN_EMAIL, "success");
+            if (showMessage) showToast("Login admin berhasil. Akses SA dan SO aktif sampai pukul 00.00 WIB.", "success");
             return true;
+        }
+
+        function createDailyAdminSession(credential, showMessage = true) {
+            const callbackName = "__moraSoAdminSession_" + Date.now() + "_" + Math.random().toString(36).slice(2);
+            const script = document.createElement("script");
+            let finished = false;
+            const finish = () => {
+                if (finished) return;
+                finished = true;
+                if (script.parentNode) script.parentNode.removeChild(script);
+                try { delete window[callbackName]; } catch (error) { window[callbackName] = undefined; }
+            };
+            const timer = setTimeout(() => {
+                finish();
+                if (showMessage) showToast("Gagal membuat sesi admin harian. Coba login kembali.", "error");
+            }, 20000);
+            window[callbackName] = (result) => {
+                if (finished) return;
+                clearTimeout(timer);
+                finish();
+                if (!result || !result.ok || !result.sessionToken) {
+                    if (showMessage) showToast(result && result.message || "Gagal membuat sesi admin harian.", "error");
+                    return;
+                }
+                const session = result;
+                applyAdminSession(session, showMessage);
+                if (window.parent !== window) {
+                    window.parent.postMessage({ type: "MORA_ADMIN_AUTH", session: session }, window.location.origin);
+                }
+            };
+            script.async = true;
+            script.src = CLOUD_API_URL + "?action=create_admin_session&credential=" + encodeURIComponent(credential) + "&callback=" + encodeURIComponent(callbackName) + "&_=" + Date.now();
+            document.head.appendChild(script);
         }
 
         function updateAdminUi(isAdmin) {
@@ -980,26 +1024,23 @@
             if (event.origin !== window.location.origin || event.source !== window.parent) return;
             const message = event.data;
             if (!message || !message.type) return;
-            if (message.type === "MORA_ADMIN_AUTH" && message.credential) {
-                applyAdminSession(message.credential, false);
+            if (message.type === "MORA_ADMIN_AUTH" && message.session) {
+                applyAdminSession(message.session, false);
             } else if (message.type === "MORA_ADMIN_LOGOUT") {
                 adminGoogleCredential = "";
-                sessionStorage.removeItem(ADMIN_CREDENTIAL_KEY);
+                localStorage.removeItem(ADMIN_CREDENTIAL_KEY);
                 updateAdminUi(false);
             }
         });
 
         function handleGoogleCredentialResponse(response) {
-            if (!response || !response.credential || !applyAdminSession(response.credential, true)) return;
-            // Login dari tombol di SO dibagikan ke dashboard utama (SA).
-            if (window.parent !== window) {
-                window.parent.postMessage({ type: "MORA_ADMIN_AUTH", credential: response.credential }, window.location.origin);
-            }
+            if (!response || !response.credential) return;
+            createDailyAdminSession(response.credential, true);
         }
 
         function initializeGoogleAdminLogin() {
-            const savedCredential = sessionStorage.getItem(ADMIN_CREDENTIAL_KEY);
-            if (savedCredential) applyAdminSession(savedCredential, false);
+            const savedSession = readDailyAdminSession();
+            if (savedSession) applyAdminSession(savedSession, false);
             const renderButton = () => {
                 if (!window.google || !google.accounts || !google.accounts.id) return false;
                 google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: handleGoogleCredentialResponse });
@@ -1020,7 +1061,7 @@
 
         function adminLogout() {
             adminGoogleCredential = "";
-            sessionStorage.removeItem(ADMIN_CREDENTIAL_KEY);
+            localStorage.removeItem(ADMIN_CREDENTIAL_KEY);
             updateAdminUi(false);
             if (window.parent !== window) {
                 window.parent.postMessage({ type: "MORA_ADMIN_LOGOUT" }, window.location.origin);
@@ -1051,7 +1092,7 @@
                         method: "POST",
                         mode: "no-cors",
                         headers: { "Content-Type": "text/plain;charset=utf-8" },
-                        body: JSON.stringify({ action: "upload", credential: adminGoogleCredential, fileName: file.name, csv: csvText })
+                        body: JSON.stringify({ action: "upload", sessionToken: adminGoogleCredential, fileName: file.name, csv: csvText })
                     });
                     showToast("Permintaan upload dikirim. Memeriksa hasil penyimpanan cloud...", "info");
                     setTimeout(loadCloudDataset, 3500);
