@@ -964,7 +964,12 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
       return Math.max(0, Math.floor((todayLocal - activation) / 86400000));
     }
     function getPaidUnpaidDelayBucket(row) {
-      if (String(row.invoice_status || '').trim().toUpperCase() === 'PAID') return 'PAID';
+      // SA PAID hanya dihitung jika payment date jatuh pada bulan yang sedang dipilih.
+      const paymentInfo = parseDateInfo(row.payment_date);
+      const selectedPeriod = monthParts(selectedPrimaryMonth);
+      if (paymentInfo &&
+          paymentInfo.year === selectedPeriod.year &&
+          paymentInfo.month === selectedPeriod.month) return 'PAID';
       const d = getPaidUnpaidAgeDays(row);
       if (d <= 3) return '1-3';
       if (d <= 6) return '4-6';
@@ -1956,6 +1961,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
         plan: String(r.plan || '-').trim(),
         clustername: String(r.clustername || '-').trim(),
         service_activation_date: String(r.service_activation_date || r.order_date || '').trim(),
+        payment_date: String(r.payment_date || r.paymentdate || r['payment date'] || r['Payment Date'] || r.paid_date || r['Paid Date'] || r.invoice_payment_date || '').trim(),
         invoice_amount: parseFloat(String(r.invoice_amount || '0').replace(/[^0-9.-]/g, '')) || 0,
         revenue_before_tax: parseFloat(String(r.revenue_before_tax || '0').replace(/[^0-9.-]/g, '')) || 0,
         invoice_status: String(r.invoice_status || 'UNPAID').trim().toUpperCase(),
