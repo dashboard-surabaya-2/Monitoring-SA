@@ -667,7 +667,7 @@
         const EMBEDDED_CSV_FILENAME = "Data demo bawaan (bukan data live)";
         // Isi URL Web App Google Apps Script setelah deployment. Jangan masukkan token admin di sini.
         const CLOUD_API_URL = "https://script.google.com/macros/s/AKfycbwAKKYAKdhb2TZljvT1ACtqW34uI--xlrAeoXmriKZyc4KIH0B_rWvb6MEXWJKCzgPV/exec";
-        const CLOUD_REFRESH_INTERVAL_MS = 30000;
+        let dashboardIsActive = false;
         const GOOGLE_CLIENT_ID = "114192723523-47jfb459po71uef2dh8pe968td8cv42d.apps.googleusercontent.com";
         const ADMIN_EMAIL = "bennyhad1205@gmail.com";
         const ADMIN_CREDENTIAL_KEY = "moraAdminDailySession";
@@ -1024,6 +1024,16 @@
             if (event.origin !== window.location.origin || event.source !== window.parent) return;
             const message = event.data;
             if (!message || !message.type) return;
+            if (message.type === "MORA_DASHBOARD_ACTIVE") {
+                const shouldBeActive = message.active === true;
+                if (shouldBeActive && !dashboardIsActive) {
+                    dashboardIsActive = true;
+                    loadCloudDataset();
+                } else if (!shouldBeActive) {
+                    dashboardIsActive = false;
+                }
+                return;
+            }
             if (message.type === "MORA_ADMIN_AUTH" && message.session) {
                 applyAdminSession(message.session, false);
             } else if (message.type === "MORA_ADMIN_LOGOUT") {
@@ -2537,8 +2547,13 @@
             setupEventListeners();
             initializeGoogleAdminLogin();
             updateAdminUi(!!adminGoogleCredential);
-            loadCloudDataset();
-            startCloudAutoRefresh();
+            // Tunggu sinyal dashboard aktif dari halaman utama sebelum membaca CSV.
+            if (window.parent !== window) {
+                window.parent.postMessage({ type: "MORA_DASHBOARD_READY" }, window.location.origin);
+            } else {
+                dashboardIsActive = true;
+                loadCloudDataset();
+            }
         };
     
         // Navigasi tampil 4 detik saat halaman dibuka dan setiap kali pengguna scroll.
