@@ -991,15 +991,13 @@
 
         function handleGoogleCredentialResponse(response) {
             if (!response || !response.credential || !applyAdminSession(response.credential, true)) return;
+            // Login dari tombol di SO dibagikan ke dashboard utama (SA).
+            if (window.parent !== window) {
+                window.parent.postMessage({ type: "MORA_ADMIN_AUTH", credential: response.credential }, window.location.origin);
+            }
         }
 
         function initializeGoogleAdminLogin() {
-            if (window.parent !== window) {
-                const loginArea = document.getElementById("adminLoginArea");
-                if (loginArea) loginArea.style.display = "none";
-                const logoutButton = document.querySelector("#adminControls button[onclick=\"adminLogout()\"]");
-                if (logoutButton) logoutButton.style.display = "none";
-            }
             const savedCredential = sessionStorage.getItem(ADMIN_CREDENTIAL_KEY);
             if (savedCredential) applyAdminSession(savedCredential, false);
             const renderButton = () => {
@@ -1024,7 +1022,10 @@
             adminGoogleCredential = "";
             sessionStorage.removeItem(ADMIN_CREDENTIAL_KEY);
             updateAdminUi(false);
-            showToast("Anda telah logout dari akses admin.", "info");
+            if (window.parent !== window) {
+                window.parent.postMessage({ type: "MORA_ADMIN_LOGOUT" }, window.location.origin);
+            }
+            showToast("Anda telah logout dari akses admin SA dan SO.", "info");
         }
 
         function uploadCsvToCloud(file) {
