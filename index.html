@@ -966,10 +966,14 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
     function getPaidUnpaidDelayBucket(row) {
       // SA PAID hanya dihitung jika payment date jatuh pada bulan yang sedang dipilih.
       const paymentInfo = parseDateInfo(row.payment_date);
-      const selectedPeriod = monthParts(selectedPrimaryMonth);
+      // Tab Paid & Unpaid tidak mengikuti filter tanggal Performa SA.
+      // Status PAID ditentukan tetap berdasarkan bulan kalender saat ini.
+      const now = new Date();
+      const currentYear = Number(new Intl.DateTimeFormat('en', {timeZone:'Asia/Jakarta',year:'numeric'}).format(now));
+      const currentMonth = Number(new Intl.DateTimeFormat('en', {timeZone:'Asia/Jakarta',month:'numeric'}).format(now));
       if (paymentInfo &&
-          paymentInfo.year === selectedPeriod.year &&
-          paymentInfo.month === selectedPeriod.month) return 'PAID';
+          paymentInfo.year === currentYear &&
+          paymentInfo.month === currentMonth) return 'PAID';
       const d = getPaidUnpaidAgeDays(row);
       if (d <= 3) return '1-3';
       if (d <= 6) return '4-6';
@@ -1816,8 +1820,8 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
         ? 'Sebaran PAID vs Kategori Keterlambatan UNPAID per AE'
         : 'Sebaran PAID vs Kategori Keterlambatan UNPAID per ASM';
       const chartSubtitle = drillToAE
-        ? `Khusus tim ${selectedASM.replace(' .', '')} • ${monthLabel(selectedComparisonMonth)} berdasarkan Nama AE`
-        : `Khusus SA bulan ${monthLabel(selectedComparisonMonth)} berdasarkan Nama ASM`;
+        ? `Seluruh data Paid & Unpaid • Tim ${selectedASM.replace(' .', '')} berdasarkan Nama AE`
+        : `Seluruh data Paid & Unpaid berdasarkan Nama ASM`;
 
       const titleEl = document.querySelector('#tabContent2 h3');
       const subtitleEl = titleEl?.nextElementSibling;
