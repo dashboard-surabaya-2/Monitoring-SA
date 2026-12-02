@@ -924,6 +924,9 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
   </div>
 
   <script>
+    const SA_CLOUD_API_URL="https://script.google.com/macros/s/AKfycbwAKKYAKdhb2TZljvT1ACtqW34uI--xlrAeoXmriKZyc4KIH0B_rWvb6MEXWJKCzgPV/exec";
+    const SA_GOOGLE_CLIENT_ID="114192723523-47jfb459po71uef2dh8pe968td8cv42d.apps.googleusercontent.com",SA_ADMIN_EMAIL="bennyhad1205@gmail.com",SA_ADMIN_SESSION_KEY="moraAdminDailySession",SA_REFRESH_INTERVAL_MS=30000;
+    let saAdminCredential="",saCloudLoading=false,saCloudRequestNo=0,saCurrentRows=[],saPreviousRows=[],filteredCurrentData=[],filteredPreviousData=[];
     const SAMPLE_DATA = [
       { subscription_id: "6310001", order_id: "KM102643100001", name: "BUDI*** SANT***", branch: "Surabaya", asm_name: "MUHAMAD ADI SUWONO .", sales_agent_code: "6278127", sales_agent_name: "MUHAMMAD IZZA MAHENDRA KRISNA PUTRA .", plan: "Ekonomis Internet A", clustername: "WONOKROMO RW 02 SURABAYA", service_activation_date: "2026-10-03", invoice_amount: 166500, revenue_before_tax: 150000, invoice_status: "PAID", payment_method: "BCA VA DIRECT", unpaid_days: 0 },
       { subscription_id: "6310002", order_id: "KM102643100002", name: "RINA*** KUSU***", branch: "Surabaya", asm_name: "TRIYONO FIRMANSYAH .", sales_agent_code: "6234161", sales_agent_name: "FEFRI MEI KRISNIA .", plan: "Pas Internet A", clustername: "PEPELEGI INDAH RW 03", service_activation_date: "2026-10-07", invoice_amount: 138750, revenue_before_tax: 125000, invoice_status: "PAID", payment_method: "BCA VA DIRECT", unpaid_days: 0 },
@@ -2610,9 +2613,6 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
   })();
 </script>
 <script>
-const SA_CLOUD_API_URL="https://script.google.com/macros/s/AKfycbwAKKYAKdhb2TZljvT1ACtqW34uI--xlrAeoXmriKZyc4KIH0B_rWvb6MEXWJKCzgPV/exec";
-const SA_GOOGLE_CLIENT_ID="114192723523-47jfb459po71uef2dh8pe968td8cv42d.apps.googleusercontent.com",SA_ADMIN_EMAIL="bennyhad1205@gmail.com",SA_ADMIN_SESSION_KEY="moraAdminDailySession",SA_REFRESH_INTERVAL_MS=30000;
-let saAdminCredential="",saCloudLoading=false,saCloudRequestNo=0,saCurrentRows=[],saPreviousRows=[],filteredCurrentData=[],filteredPreviousData=[];
 function showToast(message,type){let el=document.getElementById("saToastNotice");if(!el){el=document.createElement("div");el.id="saToastNotice";el.style.cssText="position:fixed;z-index:99999;left:50%;bottom:22px;transform:translateX(-50%);max-width:calc(100vw - 28px);padding:12px 16px;border-radius:12px;font:600 13px Inter, sans-serif;box-shadow:0 8px 28px rgba(0,0,0,.35);text-align:center";document.body.appendChild(el);}el.style.background=type==="error"?"#7f1d1d":type==="success"?"#065f46":"#1e3a8a";el.style.color="#fff";el.textContent=String(message||"");el.style.display="block";clearTimeout(window.__saToastTimer);window.__saToastTimer=setTimeout(()=>{el.style.display="none";},4000);}
 function jakartaDateKey(){return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Jakarta",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());}
 function readDailyAdminSession(){try{const raw=localStorage.getItem(SA_ADMIN_SESSION_KEY);if(!raw)return null;const v=JSON.parse(raw);if(!v||!v.sessionToken||v.dateJakarta!==jakartaDateKey()||Number(v.expiresAt||0)<=Date.now()){localStorage.removeItem(SA_ADMIN_SESSION_KEY);return null;}return v;}catch(e){localStorage.removeItem(SA_ADMIN_SESSION_KEY);return null;}}
