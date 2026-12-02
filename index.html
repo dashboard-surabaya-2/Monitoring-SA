@@ -18,9 +18,9 @@
 
     function getSavedMainDashboard() {
       try {
+        // Query parameter menjadi satu-satunya sumber dashboard dari URL.
         const params = new URLSearchParams(window.location.search);
-        const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
-        const requested = params.get('dashboard') || hashParams.get('dashboard') || window.location.hash.replace(/^#/, '');
+        const requested = params.get('dashboard');
         if (['sa', 'ctj', 'wo', 'so'].includes(requested)) {
           localStorage.setItem(MAIN_DASHBOARD_STORAGE_KEY, requested);
           return requested;
@@ -42,13 +42,13 @@
       } catch (error) {
         console.warn('Preferensi dashboard terakhir tidak dapat disimpan.', error);
       }
-      // Simpan dashboard aktif pada query dan hash agar alamat selalu berubah
-      // serta dapat dipulihkan meskipun salah satu format URL tidak terbaca.
+      // Gunakan satu format URL saja: ?dashboard=<view>.
+      // Hash lama dibersihkan agar tidak ada nama dashboard yang berulang.
       try {
         const url = new URL(window.location.href);
         url.searchParams.set('dashboard', view);
-        url.hash = 'dashboard=' + view;
-        window.history.replaceState({ dashboard: view }, '', url.pathname + url.search + url.hash);
+        url.hash = '';
+        window.history.replaceState({ dashboard: view }, '', url.pathname + url.search);
       } catch (error) {
         console.warn('URL dashboard aktif tidak dapat diperbarui.', error);
       }
