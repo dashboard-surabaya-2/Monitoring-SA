@@ -1623,16 +1623,16 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
 
     function getTab2RowsForBucket(bucket) {
       return getPaidUnpaidSA().filter(r => {
-        const b = getDelayBucket(r);
+        const b = getPaidUnpaidDelayBucket(r);
         if (bucket === 'ALL_UNPAID') return b !== 'PAID';
         if (bucket === 'ALL') return true;
         return b === bucket;
-      }).sort((a,b) => (parseInt(b.unpaid_days)||0) - (parseInt(a.unpaid_days)||0));
+      }).sort((a,b) => getPaidUnpaidAgeDays(b) - getPaidUnpaidAgeDays(a));
     }
 
     function tab2RowLabel(r, idx) {
-      const bucket = getDelayBucket(r);
-      const days = parseInt(r.unpaid_days) || 0;
+      const bucket = getPaidUnpaidDelayBucket(r);
+      const days = getPaidUnpaidAgeDays(r);
       const status = bucket === 'PAID' ? '✅ PAID' : `⚠️ Telat: *${days} hari*`;
       return `${idx + 1}. *AE: ${r.sales_agent_name || '-'}*\nCustomer: ${r.name || '-'}\nSub ID: ${r.subscription_id || '-'}\nPaket: ${r.plan || '-'}\nCluster: ${r.clustername || '-'}\nAktivasi: ${r.service_activation_date || '-'}\n${status}\nTagihan: *${formatIDR(Number(r.invoice_amount)||0)}*`;
     }
@@ -1695,7 +1695,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
           if (!hay.includes(q)) return false;
         }
         return true;
-      }).sort((a, b) => (parseInt(b.unpaid_days) || 0) - (parseInt(a.unpaid_days) || 0));
+      }).sort((a, b) => getPaidUnpaidAgeDays(b) - getPaidUnpaidAgeDays(a));
 
       const total = rows.reduce((sum, r) => sum + (Number(r.invoice_amount) || 0), 0);
       const paidCount = rows.filter(r => getPaidUnpaidDelayBucket(r) === 'PAID').length;
@@ -1792,7 +1792,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
       const datasets = buckets.map((bucket, idx) => ({
         label: labelsMap[idx],
         data: groups.map(group => rows.filter(r =>
-          (r[groupKey] || '').trim() === group && getDelayBucket(r) === bucket
+          (r[groupKey] || '').trim() === group && getPaidUnpaidDelayBucket(r) === bucket
         ).length),
         backgroundColor: colors[idx],
         borderRadius: 3
@@ -1825,7 +1825,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
       });
 
       const unpaidBuckets = ['1-3', '4-6', '7-9', '>9'].map(bucket =>
-        rows.filter(r => getDelayBucket(r) === bucket).length
+        rows.filter(r => getPaidUnpaidDelayBucket(r) === bucket).length
       );
       if (chartUnpaidDonutInstance) chartUnpaidDonutInstance.destroy();
       chartUnpaidDonutInstance = new Chart(document.getElementById('chartUnpaidDonut'), {
@@ -1865,7 +1865,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
           if (!hay.includes(q)) return false;
         }
         return true;
-      }).sort((a, b) => (parseInt(b.unpaid_days) || 0) - (parseInt(a.unpaid_days) || 0));
+      }).sort((a, b) => getPaidUnpaidAgeDays(b) - getPaidUnpaidAgeDays(a));
 
       body.innerHTML = rows.map(r => {
         const bucket = getPaidUnpaidDelayBucket(r);
@@ -2145,7 +2145,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
           if (delayFilter === 'ALL_UNPAID' && bucket === 'PAID') return false;
           if (delayFilter !== 'ALL' && delayFilter !== 'ALL_UNPAID' && bucket !== delayFilter) return false;
           return !q || `${r.subscription_id} ${r.order_id} ${r.name} ${r.asm_name} ${r.sales_agent_name} ${r.clustername}`.toLowerCase().includes(q);
-        }).sort((a,b) => (parseInt(b.unpaid_days)||0) - (parseInt(a.unpaid_days)||0));
+        }).sort((a,b) => getPaidUnpaidAgeDays(b) - getPaidUnpaidAgeDays(a));
         const paid = rows.filter(r => getDelayBucket(r) === 'PAID').length;
         lines = ['📋 *DETAIL MONITORING SA PAID & UNPAID*', 'MORA REPUBLIC • SURABAYA 2', 'Periode: November 2026', `Total data: ${rows.length} | Paid: ${paid} | Unpaid: ${rows.length-paid}`, '', '*DAFTAR PELANGGAN*'];
         rows.forEach((r,i) => lines.push(`${i+1}. *${clean(r.name)}* — ${getDelayBucket(r) === 'PAID' ? 'PAID' : 'UNPAID • '+(r.unpaid_days||0)+' hari'}\n   ASM: ${clean(r.asm_name)} | AE: ${clean(r.sales_agent_name)}\n   Sub ID: ${r.subscription_id || '-'} | Paket: ${clean(r.plan)}\n   Tagihan: ${formatIDR(r.invoice_amount)}`));
