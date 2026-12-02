@@ -13,6 +13,7 @@
   <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
   <script>
+    window.MORA_DAILY_POSTER_POPUP_ENABLED = false; // HOLD sementara; ubah ke true untuk mengaktifkan kembali.
     try { if (localStorage.getItem('moraRepublic:theme') === 'dark') document.documentElement.classList.add('dark'); } catch (error) {}
     const MAIN_DASHBOARD_STORAGE_KEY = 'moraRepublic:lastMainDashboard';
 
@@ -83,9 +84,12 @@
       if (view === 'sa' && typeof loadSaCloudData === 'function') loadSaCloudData(false);
       // Beri tahu iframe dashboard apakah sedang aktif; SO hanya mengambil data saat aktif.
       notifyDashboardFrameStates(view);
-      // Tampilkan satu popup terpusat setiap kali dashboard berpindah.
-      if (typeof window.showDashboardPoster === 'function') window.showDashboardPoster();
-      else window.__moraPosterPending = true;
+      // HOLD poster motivasi harian: popup tidak ditampilkan saat berpindah dashboard.
+      // Untuk mengaktifkan kembali, ubah flag MORA_DAILY_POSTER_POPUP_ENABLED menjadi true.
+      if (window.MORA_DAILY_POSTER_POPUP_ENABLED === true) {
+        if (typeof window.showDashboardPoster === 'function') window.showDashboardPoster();
+        else window.__moraPosterPending = true;
+      }
     }
 
     // Terima navigasi dari tombol bawah di dalam iframe WO/CTJ.
@@ -2384,7 +2388,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
       if(typeof renderTab2Charts==='function') renderTab2Charts();
     });
   </script>
-<!-- Fitur popup motivasi dinonaktifkan atas permintaan pengguna. -->
+<!-- HOLD POPUP POSTER MOTIVASI: kode dan aset dipertahankan, pemanggilan otomatis dinonaktifkan. -->
 <!-- Daily Motivation Poster Modal with WhatsApp sharing -->
 <div
   id="posterModalOverlay"
@@ -2604,8 +2608,9 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
         forceClosePosterModal();
         return;
       }
-      overlay.style.setProperty('display', 'flex', 'important');
-      overlay.setAttribute('aria-hidden', 'false');
+      // HOLD: overlay tetap tersembunyi saat halaman pertama kali dimuat.
+      overlay.style.setProperty('display', 'none', 'important');
+      overlay.setAttribute('aria-hidden', 'true');
 
       overlay.addEventListener('click', function (e) {
         if (e.target === overlay) forceClosePosterModal();
@@ -2623,9 +2628,8 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
         if (e.key === 'Escape') forceClosePosterModal();
       });
 
+      // Fungsi tetap tersedia agar popup dapat diaktifkan kembali tanpa membangun ulang.
       window.showDashboardPoster = showPosterModal;
-      loadDailyPoster();
-      showPosterModal();
       window.__moraPosterPending = false;
     }
 
