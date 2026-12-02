@@ -33,6 +33,22 @@
       }
     }
 
+    function notifyDashboardFrameStates(activeView) {
+      const frameViews = {
+        wo: document.getElementById('woDashboardFrame'),
+        ctj: document.getElementById('ctjDashboardFrame'),
+        so: document.getElementById('soDashboardFrame')
+      };
+      Object.entries(frameViews).forEach(([view, frame]) => {
+        if (!frame || !frame.contentWindow) return;
+        try {
+          frame.contentWindow.postMessage({ type: 'MORA_DASHBOARD_ACTIVE', active: activeView === view }, window.location.origin);
+        } catch (error) {
+          console.warn('Status dashboard iframe belum dapat dikirim:', view, error);
+        }
+      });
+    }
+
     function switchMainDashboard(view) {
       const views = ['sa', 'ctj', 'wo', 'so'];
       if (!views.includes(view)) view = 'sa';
@@ -63,6 +79,10 @@
         if (tab) tab.className = key === view ? activeClass : inactiveClass;
       });
       window.scrollTo({ top: 0, behavior: 'smooth' });
+      // Data SA dimuat ulang setiap kali pengguna masuk ke dashboard SA.
+      if (view === 'sa' && typeof loadSaCloudData === 'function') loadSaCloudData(false);
+      // Beri tahu iframe dashboard apakah sedang aktif; SO hanya mengambil data saat aktif.
+      notifyDashboardFrameStates(view);
       // Tampilkan satu popup terpusat setiap kali dashboard berpindah.
       if (typeof window.showDashboardPoster === 'function') window.showDashboardPoster();
       else window.__moraPosterPending = true;
@@ -87,6 +107,10 @@
       }
       if (message.type === 'MORA_ADMIN_LOGOUT') {
         if (typeof saAdminLogout === 'function') saAdminLogout();
+        return;
+      }
+      if (message.type === 'MORA_DASHBOARD_READY') {
+        notifyDashboardFrameStates(getSavedMainDashboard());
         return;
       }
       if (message.type === 'MORA_DASHBOARD_NAVIGATE' && ['sa', 'wo', 'ctj', 'so'].includes(message.dashboard)) {
@@ -925,7 +949,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
 
   <script>
     const SA_CLOUD_API_URL="https://script.google.com/macros/s/AKfycbwAKKYAKdhb2TZljvT1ACtqW34uI--xlrAeoXmriKZyc4KIH0B_rWvb6MEXWJKCzgPV/exec";
-    const SA_GOOGLE_CLIENT_ID="114192723523-47jfb459po71uef2dh8pe968td8cv42d.apps.googleusercontent.com",SA_ADMIN_EMAIL="bennyhad1205@gmail.com",SA_ADMIN_SESSION_KEY="moraAdminDailySession",SA_REFRESH_INTERVAL_MS=30000;
+    const SA_GOOGLE_CLIENT_ID="114192723523-47jfb459po71uef2dh8pe968td8cv42d.apps.googleusercontent.com",SA_ADMIN_EMAIL="bennyhad1205@gmail.com",SA_ADMIN_SESSION_KEY="moraAdminDailySession";
     let saAdminCredential="",saCloudLoading=false,saCloudRequestNo=0,saCurrentRows=[],saPreviousRows=[],filteredCurrentData=[],filteredPreviousData=[];
     const SAMPLE_DATA = [
       { subscription_id: "6310001", order_id: "KM102643100001", name: "BUDI*** SANT***", branch: "Surabaya", asm_name: "MUHAMAD ADI SUWONO .", sales_agent_code: "6278127", sales_agent_name: "MUHAMMAD IZZA MAHENDRA KRISNA PUTRA .", plan: "Ekonomis Internet A", clustername: "WONOKROMO RW 02 SURABAYA", service_activation_date: "2026-10-03", invoice_amount: 166500, revenue_before_tax: 150000, invoice_status: "PAID", payment_method: "BCA VA DIRECT", unpaid_days: 0 },
@@ -2810,9 +2834,7 @@ window.addEventListener("load",()=>{
       event.target.value="";
     });
   }
-  // Ambil data Cloud terlebih dahulu; filter default baru diterapkan setelah respons diterima.
-  loadSaCloudData(false);
-  setInterval(()=>loadSaCloudData(false),SA_REFRESH_INTERVAL_MS);
+  // Data SA dimuat saat dashboard SA dipilih, bukan melalui refresh periodik.
 });
 </script>
 </body>
