@@ -2589,7 +2589,7 @@ function getPaidUnpaidSA(){
   });
   return [...latestBySubscription.values()];
 }
-window.addEventListener("load",()=>{initializeSaAdminLogin();const a=document.getElementById("saPreviousCsvInput"),b=document.getElementById("saCurrentCsvInput");if(a)a.addEventListener("change",e=>{const f=e.target.files&&e.target.files[0];if(f)uploadSaCsvToCloud(f,"sa_previous");e.target.value="";});if(b)b.addEventListener("change",e=>{const f=e.target.files&&e.target.files[0];if(f)uploadSaCsvToCloud(f,"sa_current");e.target.value="";});loadSaCloudData(false);setInterval(()=>loadSaCloudData(false),SA_REFRESH_INTERVAL_MS);});
+window.addEventListener("load",()=>{initializeSaAdminLogin();setDefaultSaBsmFilter();applyFilters();const a=document.getElementById("saPreviousCsvInput"),b=document.getElementById("saCurrentCsvInput");if(a)a.addEventListener("change",e=>{const f=e.target.files&&e.target.files[0];if(f)uploadSaCsvToCloud(f,"sa_previous");e.target.value="";});if(b)b.addEventListener("change",e=>{const f=e.target.files&&e.target.files[0];if(f)uploadSaCsvToCloud(f,"sa_current");e.target.value="";});loadSaCloudData(false);setInterval(()=>loadSaCloudData(false),SA_REFRESH_INTERVAL_MS);});
 </script>
 </body>
 </html>
