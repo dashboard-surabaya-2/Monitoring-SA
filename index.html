@@ -2286,7 +2286,8 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
       // Pulihkan dashboard utama terakhir yang dibuka.
       switchMainDashboard(getSavedMainDashboard());
       updateMonthControls();
-      syncFromGoogleSheet(true);
+      // Monitoring SA sekarang sepenuhnya menggunakan CSV Cloud.
+      // Jangan jalankan lagi sinkronisasi Google Sheets versi lama saat halaman dibuka.
     });
   </script>
 
