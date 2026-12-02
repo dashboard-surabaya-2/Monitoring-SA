@@ -1962,7 +1962,8 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
         name: String(r.name || '-').trim(),
         branch: String(r.branch || 'Surabaya').trim(),
         asm_name: String(r.asm_name || r.upline_name || 'Unknown ASM').trim(),
-        bsm_name: String(r.bsm_name || r.bsm || 'Unknown BSM').trim(),
+        // CSV sumber memakai header camelCase "bsmName"; tetap dukung header lama.
+        bsm_name: String(r.bsm_name || r.bsm || r.bsmName || r.BSMName || r['Nama BSM'] || 'Unknown BSM').trim(),
         sales_agent_code: String(r.sales_agent_code || r.rep_id || '-').trim(),
         sales_agent_name: String(r.sales_agent_name || 'Unknown AE').trim(),
         plan: String(r.plan || '-').trim(),
