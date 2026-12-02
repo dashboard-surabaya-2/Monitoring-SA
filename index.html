@@ -1047,16 +1047,17 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
         .replace(/[\\u0300-\\u036f]/g, '')
         .toLocaleLowerCase('id')
         .replace(/[^a-z0-9]/g, '');
-      // Data contoh dapat menginisialisasi dropdown lebih dulu dengan ejaan berbeda.
-      // Jika pilihan saat ini masih ALL/tidak tersedia pada CSV cloud, terapkan default
-      // Benny Hadiawan berdasarkan nama yang sudah dinormalisasi (termasuk titik di akhir).
       const preferredBsm = bsms.find(v => normalizeBsmName(v) === 'bennyhadiawan')
         || bsms.find(v => {
           const name = normalizeBsmName(v);
           return name.includes('benny') && name.includes('hadiawan');
         });
-      if (preferredBsm && (bsmSelect.value === 'ALL' || !bsms.includes(bsmSelect.value))) {
+      // Permintaan pengguna: Benny Hadiawan selalu menjadi default setelah data cloud dimuat.
+      // Pilihan dropdown dan dataset terfilter kemudian disinkronkan oleh applyFilters().
+      if (preferredBsm) {
         bsmSelect.value = preferredBsm;
+      } else {
+        console.warn('[Monitoring SA] BSM Benny Hadiawan tidak ditemukan pada data:', bsms);
       }
       fillSelect('filterASM', asms, 'Semua ASM');
       fillSelect('filterAE', aes, 'Semua AE');
