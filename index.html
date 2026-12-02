@@ -943,6 +943,24 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
       return '>9';
     }
 
+    // Aging khusus dashboard Paid & Unpaid dihitung dari tanggal aktivasi hingga hari ini.
+    function getPaidUnpaidAgeDays(row) {
+      const info = parseDateInfo(row.service_activation_date || row.order_date);
+      if (!info) return Math.max(0, parseInt(row.unpaid_days) || 0);
+      const activation = new Date(info.year, info.month - 1, info.day);
+      const today = new Date();
+      const todayLocal = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+      return Math.max(0, Math.floor((todayLocal - activation) / 86400000));
+    }
+    function getPaidUnpaidDelayBucket(row) {
+      if (String(row.invoice_status || '').trim().toUpperCase() === 'PAID') return 'PAID';
+      const d = getPaidUnpaidAgeDays(row);
+      if (d <= 3) return '1-3';
+      if (d <= 6) return '4-6';
+      if (d <= 9) return '7-9';
+      return '>9';
+    }
+
     function parseDateInfo(dateStr) {
       if (!dateStr) return null;
       const s = String(dateStr).trim().split(' ')[0];
@@ -1571,12 +1589,12 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
     }
 
     function updateTab2KPIs() {
-      const paid = getPaidUnpaidSA().filter(r => getDelayBucket(r) === 'PAID');
-      const unpaid = getPaidUnpaidSA().filter(r => getDelayBucket(r) !== 'PAID');
-      const b1_3 = getPaidUnpaidSA().filter(r => getDelayBucket(r) === '1-3');
-      const b4_6 = getPaidUnpaidSA().filter(r => getDelayBucket(r) === '4-6');
-      const b7_9 = getPaidUnpaidSA().filter(r => getDelayBucket(r) === '7-9');
-      const bGt9 = getPaidUnpaidSA().filter(r => getDelayBucket(r) === '>9');
+      const paid = getPaidUnpaidSA().filter(r => getPaidUnpaidDelayBucket(r) === 'PAID');
+      const unpaid = getPaidUnpaidSA().filter(r => getPaidUnpaidDelayBucket(r) !== 'PAID');
+      const b1_3 = getPaidUnpaidSA().filter(r => getPaidUnpaidDelayBucket(r) === '1-3');
+      const b4_6 = getPaidUnpaidSA().filter(r => getPaidUnpaidDelayBucket(r) === '4-6');
+      const b7_9 = getPaidUnpaidSA().filter(r => getPaidUnpaidDelayBucket(r) === '7-9');
+      const bGt9 = getPaidUnpaidSA().filter(r => getPaidUnpaidDelayBucket(r) === '>9');
 
       const sumInv = arr => arr.reduce((a, b) => a + (Number(b.invoice_amount) || 0), 0);
       const collRate = getPaidUnpaidSA().length ? Math.round((paid.length / getPaidUnpaidSA().length) * 100) : 0;
@@ -1668,8 +1686,8 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
     function generatePaidUnpaidWhatsAppReport() {
       // Report mengikuti persis filter indikator dan pencarian pada tabel Tab 2.
       const q = (document.getElementById('searchTab2')?.value || '').trim().toLowerCase();
-      const rows = getNovemberSA().filter(r => {
-        const bucket = getDelayBucket(r);
+      const rows = getPaidUnpaidSA().filter(r => {
+        const bucket = getPaidUnpaidDelayBucket(r);
         if (delayFilter === 'ALL_UNPAID' && bucket === 'PAID') return false;
         if (delayFilter !== 'ALL' && delayFilter !== 'ALL_UNPAID' && bucket !== delayFilter) return false;
         if (q) {
@@ -1680,7 +1698,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
       }).sort((a, b) => (parseInt(b.unpaid_days) || 0) - (parseInt(a.unpaid_days) || 0));
 
       const total = rows.reduce((sum, r) => sum + (Number(r.invoice_amount) || 0), 0);
-      const paidCount = rows.filter(r => getDelayBucket(r) === 'PAID').length;
+      const paidCount = rows.filter(r => getPaidUnpaidDelayBucket(r) === 'PAID').length;
       const unpaidCount = rows.length - paidCount;
       const clean = value => {
         const text = String(value || '-').split('*').join('').trim();
@@ -1711,8 +1729,8 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
           const aeRows = asmRows.filter(r => clean(r.sales_agent_name || 'AE Tidak Terdata') === aeName);
           asmLines.push('', '👤 *AE: ' + aeName + '*');
           aeRows.forEach((r, idx) => {
-            const bucket = getDelayBucket(r);
-            const days = parseInt(r.unpaid_days) || 0;
+            const bucket = getPaidUnpaidDelayBucket(r);
+            const days = getPaidUnpaidAgeDays(r);
             const status = bucket === 'PAID' ? '✅ PAID' : '⚠️ UNPAID • ' + days + ' hari';
             asmLines.push(
               (idx + 1) + '. Customer: *' + clean(r.name) + '*',
@@ -1839,7 +1857,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
       const body = document.getElementById('tab2TableBody');
 
       const rows = getPaidUnpaidSA().filter(r => {
-        const b = getDelayBucket(r);
+        const b = getPaidUnpaidDelayBucket(r);
         if (delayFilter === 'ALL_UNPAID' && b === 'PAID') return false;
         if (delayFilter !== 'ALL' && delayFilter !== 'ALL_UNPAID' && b !== delayFilter) return false;
         if (q) {
@@ -1850,8 +1868,8 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
       }).sort((a, b) => (parseInt(b.unpaid_days) || 0) - (parseInt(a.unpaid_days) || 0));
 
       body.innerHTML = rows.map(r => {
-        const bucket = getDelayBucket(r);
-        const days = parseInt(r.unpaid_days) || 0;
+        const bucket = getPaidUnpaidDelayBucket(r);
+        const days = getPaidUnpaidAgeDays(r);
         const statusBadge = bucket === 'PAID' 
           ? `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-500 border border-emerald-500/30">PAID</span>`
           : `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-500 border border-rose-500/30">UNPAID</span>`;
@@ -2518,7 +2536,20 @@ function uploadSaCsvToCloud(file,key){if(!file)return;if(!saAdminCredential||!ap
 function applyFilters(){const bsm=document.getElementById("filterBSM").value,asm=document.getElementById("filterASM").value,ae=document.getElementById("filterAE").value,plan=document.getElementById("filterPlan").value;const ok=r=>(bsm==="ALL"||r.bsm_name===bsm)&&(asm==="ALL"||r.asm_name===asm)&&(ae==="ALL"||r.sales_agent_name===ae)&&(plan==="ALL"||r.plan===plan);filteredCurrentData=saCurrentRows.filter(ok);filteredPreviousData=saPreviousRows.filter(ok);filteredData=filteredPreviousData.concat(filteredCurrentData);refreshAll();}
 function getNovemberSA(){return filteredCurrentData.filter(r=>rowMatchesMonth(r,selectedPrimaryMonth)&&parseDateInfo(r.service_activation_date).day<=dayFromDateKey(selectedPrimaryDate));}
 function getOctoberMTDSA(){const d=dayFromDateKey(selectedComparisonDate);return filteredPreviousData.filter(r=>rowMatchesMonth(r,selectedComparisonMonth)&&parseDateInfo(r.service_activation_date).day<=d);}
-function getPaidUnpaidSA(){return filteredPreviousData.filter(r=>rowMatchesMonth(r,selectedComparisonMonth));}
+function getPaidUnpaidSA(){
+  // Kedua CSV menjadi sumber Paid & Unpaid. Jika Subscription ID sama,
+  // status pada CSV bulan berjalan menjadi status terbaru dan mengalahkan data bulan lalu.
+  const latestBySubscription = new Map();
+  filteredPreviousData.forEach((r, i) => {
+    const key = String(r.subscription_id || r.order_id || ('previous-' + i)).trim();
+    latestBySubscription.set(key, r);
+  });
+  filteredCurrentData.forEach((r, i) => {
+    const key = String(r.subscription_id || r.order_id || ('current-' + i)).trim();
+    latestBySubscription.set(key, r);
+  });
+  return [...latestBySubscription.values()];
+}
 window.addEventListener("load",()=>{initializeSaAdminLogin();const a=document.getElementById("saPreviousCsvInput"),b=document.getElementById("saCurrentCsvInput");if(a)a.addEventListener("change",e=>{const f=e.target.files&&e.target.files[0];if(f)uploadSaCsvToCloud(f,"sa_previous");e.target.value="";});if(b)b.addEventListener("change",e=>{const f=e.target.files&&e.target.files[0];if(f)uploadSaCsvToCloud(f,"sa_current");e.target.value="";});loadSaCloudData(false);setInterval(()=>loadSaCloudData(false),SA_REFRESH_INTERVAL_MS);});
 </script>
 </body>
