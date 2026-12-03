@@ -974,14 +974,29 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
             return cleanText(name).normalize('NFKC').toLowerCase().replace(/[\u200B-\u200D\uFEFF]/g, '').replace(/[.\s,;:]+$/g, '').replace(/\s+/g, ' ');
         }
 
+        function normalizeAreaLabel(value) {
+            const area = cleanText(value).normalize('NFKC').replace(/\\s+/g, ' ').trim();
+            if (!area) return '';
+            const key = area.toLocaleUpperCase('id-ID');
+            const canonical = {
+                'SURABAYA': 'Surabaya',
+                'SIDOARJO': 'Sidoarjo'
+            };
+            return canonical[key] || area;
+        }
+
+        function normalizeAreaKey(value) {
+            return normalizeAreaLabel(value).toLocaleUpperCase('id-ID');
+        }
+
         function getEffectiveArea(wo) {
             if (!wo) return 'Tidak Diketahui';
             const asli = cleanText(wo.areaAsli);
             if (asli && asli !== '-' && asli.toLowerCase() !== 'null' && asli.toLowerCase() !== 'nan') {
-                return asli;
+                return normalizeAreaLabel(asli);
             }
             const fallback = cleanText(wo.area);
-            return fallback || 'Tidak Diketahui';
+            return normalizeAreaLabel(fallback) || 'Tidak Diketahui';
         }
 
         function normalizeSlotTime(rawSlot) {
@@ -1287,7 +1302,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
             if (crit.ae !== 'ALL' && normalizePersonKey(item.salesName) !== normalizePersonKey(crit.ae)) {
                 return false;
             }
-            if (crit.area !== 'ALL' && getEffectiveArea(item) !== crit.area) {
+            if (crit.area !== 'ALL' && normalizeAreaKey(getEffectiveArea(item)) !== normalizeAreaKey(crit.area)) {
                 return false;
             }
             if (crit.contractor !== 'ALL' && cleanText(item.contractorName) !== crit.contractor) {
