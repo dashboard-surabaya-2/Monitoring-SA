@@ -3042,7 +3042,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
         }
         let WO_MASTER_AREA_MAP = {};
         function normalizeWOClusterKey(value) {
-            return cleanText(value).normalize('NFKC').toUpperCase().replace(/\\s+/g, ' ').trim();
+            return cleanText(value).normalize('NFKC').toUpperCase().replace(/\s+/g, ' ').trim();
         }
         async function loadWOMasterAreaMap() {
             const response = await fetch('./wo-master-area-map.json', { cache: 'no-store' });
