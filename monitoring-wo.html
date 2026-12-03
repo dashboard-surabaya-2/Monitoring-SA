@@ -1510,7 +1510,13 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
             const totalLabel = document.getElementById("cluster-ranking-total");
             if (!tbody || !tfoot) return;
             const stats = new Map();
-            filteredWorkOrders.forEach(wo => {
+            // Ranking cluster secara default hanya mencakup area operasional Surabaya dan Sidoarjo.
+            // Filter global yang sedang aktif tetap diterapkan melalui filteredWorkOrders.
+            const rankingWorkOrders = filteredWorkOrders.filter(wo => {
+                const areaKey = normalizeAreaKey(getEffectiveArea(wo));
+                return areaKey === 'SURABAYA' || areaKey === 'SIDOARJO';
+            });
+            rankingWorkOrders.forEach(wo => {
                 const name = cleanText(wo.clusterName) || "Tidak diketahui";
                 if (!stats.has(name)) stats.set(name, {total:0,completed:0,progress:0,newCount:0,unsuccessful:0,cancelled:0});
                 const item = stats.get(name);
