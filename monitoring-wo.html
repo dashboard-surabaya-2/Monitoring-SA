@@ -1413,10 +1413,21 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
                         if (key && !values.has(key)) values.set(key, value);
                     });
                     const allScopedOptions = [...values.values()].sort((x, y) => x.localeCompare(y, 'id'));
-                    if (dim.key === 'bsm') availableBsmSearchValues = allScopedOptions.slice();
                     const quickNames = dim.key === 'bsm' ? ['BENNY HADIAWAN', 'DHARMAWAN EFENDI', 'KALEB FINNEY SITINJAK'] : [];
+                    if (dim.key === 'bsm') {
+                        // Pencarian BSM membaca seluruh nama pada dataset, bukan hanya tiga opsi cepat.
+                        const allBsmNames = new Map();
+                        rawWorkOrders.forEach(row => {
+                            const name = cleanText(row.bsmName);
+                            const key = dim.norm(name);
+                            if (key && !allBsmNames.has(key)) allBsmNames.set(key, name);
+                        });
+                        availableBsmSearchValues = [...allBsmNames.values()].sort((x, y) => x.localeCompare(y, 'id'));
+                    }
+                    // Dropdown utama selalu ringkas: hanya tiga BSM pilihan.
+                    // Nama BSM lain dipilih melalui kolom ketik-search di bawah dropdown.
                     const options = dim.key === 'bsm'
-                        ? quickNames.map(name => allScopedOptions.find(value => dim.norm(value) === dim.norm(name))).filter(Boolean)
+                        ? quickNames
                         : allScopedOptions;
                     const currentKey = current === 'ALL' ? 'ALL' : dim.norm(current);
                     const validCurrent = current === 'ALL' || allScopedOptions.some(value => dim.norm(value) === currentKey);
