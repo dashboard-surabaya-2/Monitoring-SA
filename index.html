@@ -524,6 +524,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
             <div id="kpiTargetBar" class="bg-gradient-to-r from-cyan-500 to-indigo-500 h-full rounded-full" style="width: 78%"></div>
           </div>
           <p id="kpiTargetText" class="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5">Perbandingan s/d tgl 16</p>
+          <p id="kpiDailyGapTarget" class="text-[11px] font-bold text-amber-600 dark:text-amber-400 mt-1">Target mengejar pembanding: 0 SA/hari</p>
         </div>
 
         <div class="p-4 rounded-2xl glass-card bg-gradient-to-br from-indigo-500/10 via-white to-cyan-500/10 dark:from-indigo-950/60 dark:via-slate-900/85 dark:to-cyan-950/40 border border-indigo-500/30 dark:border-cyan-500/30 shadow-sm">
@@ -1216,6 +1217,19 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
       const pct = Math.min(100, Math.round((total / targetMonthly) * 100));
       document.getElementById('kpiTargetBar').style.width = pct + '%';
       document.getElementById('kpiTargetText').textContent = `Perbandingan MTD s/d tgl ${cutoff} (${diff >= 0 ? '+' + diff : diff} SA vs ${monthLabel(selectedComparisonMonth)})`;
+      // Target harian untuk menutup kekurangan dibanding tanggal pembanding.
+      // Contoh tanggal utama 2 dan pembanding 4: hari yang tersedia adalah tgl 3–4 (2 hari).
+      const primaryDayForGap = dayFromDateKey(selectedPrimaryDate);
+      const comparisonDayForGap = dayFromDateKey(selectedComparisonDate);
+      const gapDays = Math.max(1, comparisonDayForGap - primaryDayForGap);
+      const remainingGapSA = Math.max(0, prevTotal - total);
+      const dailyGapTarget = Math.ceil(remainingGapSA / gapDays);
+      const dailyGapEl = document.getElementById('kpiDailyGapTarget');
+      if (dailyGapEl) {
+        dailyGapEl.textContent = remainingGapSA > 0
+          ? `Target mengejar pembanding: ${dailyGapTarget} SA/hari (${remainingGapSA} SA ÷ ${gapDays} hari)`
+          : 'Target mengejar pembanding: 0 SA/hari (sudah mencapai pembanding)';
+      }
 
       const dayMap = {};
       getNovemberSA().forEach(r => {
