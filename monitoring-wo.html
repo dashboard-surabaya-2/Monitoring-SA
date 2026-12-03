@@ -2974,43 +2974,53 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
             return Object.keys(WO_MASTER_AREA_MAP).length;
         }
 
-        // Parser CSV mandiri dengan deteksi delimiter dan dukungan quoted field.
+        // Parser CSV toleran: tanda kutip hanya membuka field bila berada di awal field.
         window.parseCSVText = function(input) {
             if (typeof input !== 'string' || !input.trim()) throw new Error('File CSV kosong.');
             const source = input.replace(/^\uFEFF/, '');
             const candidates = [',', ';', '\t'];
             let delimiter = ',', bestCount = -1;
             for (const candidate of candidates) {
-                let count = 0, quoted = false;
+                let count = 0, quoted = false, atFieldStart = true;
                 for (let i = 0; i < source.length; i++) {
                     const ch = source[i];
-                    if (ch === '"') {
-                        if (quoted && source[i + 1] === '"') i++;
-                        else quoted = !quoted;
-                    } else if (!quoted && (ch === '\n' || ch === '\r')) break;
-                    else if (!quoted && ch === candidate) count++;
+                    if (ch === '"' && atFieldStart) { quoted = !quoted; atFieldStart = false; }
+                    else if (ch === '"' && quoted && source[i + 1] === '"') i++;
+                    else if (!quoted && ch === candidate) { count++; atFieldStart = true; }
+                    else if (!quoted && (ch === '\n' || ch === '\r')) break;
+                    else atFieldStart = false;
                 }
                 if (count > bestCount) { bestCount = count; delimiter = candidate; }
             }
             const rows = [];
-            let row = [], field = '', quoted = false;
+            let row = [], field = '', quoted = false, atFieldStart = true;
             for (let i = 0; i < source.length; i++) {
                 const ch = source[i];
-                if (ch === '"') {
-                    if (quoted && source[i + 1] === '"') { field += '"'; i++; }
-                    else quoted = !quoted;
+                if (ch === '"' && !quoted && atFieldStart) {
+                    quoted = true; atFieldStart = false;
+                } else if (ch === '"' && quoted) {
+                    if (source[i + 1] === '"') { field += '"'; i++; }
+                    else {
+                        const next = source[i + 1];
+                        if (next === delimiter || next === '\n' || next === '\r' || next === undefined) {
+                            quoted = false;
+                        } else {
+                            field += '"';
+                        }
+                    }
                 } else if (!quoted && ch === delimiter) {
-                    row.push(field); field = '';
+                    row.push(field); field = ''; atFieldStart = true;
                 } else if (!quoted && (ch === '\n' || ch === '\r')) {
                     row.push(field); field = '';
                     if (row.some(value => String(value).trim() !== '')) rows.push(row);
-                    row = [];
+                    row = []; atFieldStart = true;
                     if (ch === '\r' && source[i + 1] === '\n') i++;
-                } else field += ch;
+                } else {
+                    field += ch; atFieldStart = false;
+                }
             }
             row.push(field);
             if (row.some(value => String(value).trim() !== '')) rows.push(row);
-            if (quoted) throw new Error('CSV memiliki tanda kutip yang tidak berpasangan.');
             if (rows.length < 2) throw new Error('CSV tidak memiliki baris data setelah header.');
             return rows;
         };
