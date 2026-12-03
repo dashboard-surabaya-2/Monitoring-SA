@@ -2915,13 +2915,24 @@ window.addEventListener("load",()=>{
   });
   let rankingRows,rankingTitle;
   if(selectedASM==='ALL'){
+    // Roster ASM tetap dari bulan lalu, tetapi pencapaian bulan berjalan dihitung
+    // langsung dari seluruh data bulan berjalan agar SA AE baru/tidak ada di roster AE
+    // tetap masuk ke total ASM.
+    const normalizeRankName=value=>String(value||'').trim().replace(/\\s+/g,' ').toLocaleLowerCase('id');
     const grouped={};
+    filteredPreviousData.filter(isOctoberFullEOMData).forEach(row=>{
+      const key=normalizeRankName(row.asm_name);
+      if(!key)return;
+      if(!grouped[key])grouped[key]={rankName:String(row.asm_name||'').trim(),total:0,comparisonSA:0,target:0};
+      grouped[key].comparisonSA++;
+    });
+    now.forEach(row=>{
+      const key=normalizeRankName(row.asm_name);
+      if(grouped[key])grouped[key].total++;
+    });
     aeRanking.forEach(row=>{
-      const key=row.asm;
-      if(!grouped[key])grouped[key]={rankName:key,total:0,comparisonSA:0,target:0};
-      grouped[key].total+=row.total;
-      grouped[key].comparisonSA+=row.comparisonSA;
-      grouped[key].target+=row.target;
+      const key=normalizeRankName(row.asm);
+      if(grouped[key])grouped[key].target+=row.target;
     });
     rankingRows=Object.values(grouped).map(row=>({...row,diffComparison:row.total-row.comparisonSA,targetPct:row.target>0?Math.round(row.total/row.target*100):0}));
     rankingTitle='RANKING ASM';
