@@ -1115,9 +1115,16 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
                 aeSelect.value = [...aeSelect.options].some(o => o.value === preferredAE) ? preferredAE : 'ALL';
             }
 
-            // 4. Populasi Area (area asli / area) & Kontraktor
+            // 4. Populasi Area & Kontraktor mengikuti hirarki BSM > ASM > AE.
+            // Jangan gunakan rawWorkOrders di sini karena akan mencampur opsi milik BSM lain.
+            const selectedAE = aeSelect ? aeSelect.value : 'ALL';
+            const facetSource = aeSource.filter(d => {
+                if (selectedAE === 'ALL') return true;
+                return normalizePersonKey(d.salesName) === normalizePersonKey(selectedAE);
+            });
+
             const prevArea = areaSelect ? areaSelect.value : 'ALL';
-            const allAreas = [...new Set(rawWorkOrders.map(d => getEffectiveArea(d)).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'id'));
+            const allAreas = [...new Set(facetSource.map(d => getEffectiveArea(d)).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'id'));
             if (areaSelect) {
                 areaSelect.innerHTML = `<option value="ALL">Semua Area (${allAreas.length})</option>`;
                 allAreas.forEach(area => {
@@ -1130,7 +1137,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
             }
 
             const prevCont = contractorSelect ? contractorSelect.value : 'ALL';
-            const allContractors = [...new Set(rawWorkOrders.map(d => cleanText(d.contractorName)).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'id'));
+            const allContractors = [...new Set(facetSource.map(d => cleanText(d.contractorName)).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'id'));
             if (contractorSelect) {
                 contractorSelect.innerHTML = `<option value="ALL">Semua Kontraktor / IKR (${allContractors.length})</option>`;
                 allContractors.forEach(c => {
