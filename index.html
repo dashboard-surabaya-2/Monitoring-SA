@@ -1114,7 +1114,9 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
 
     function getRowsForSaFilter(bsm, asm) {
       const normalizeBsm = value => normalizeSaBsmName(value);
-      return rawData.filter(r => {
+      // Roster ASM dan AE selalu mengacu pada file bulan lalu, bukan aktivitas bulan berjalan.
+      const rosterRows = saPreviousRows.length ? saPreviousRows : rawData.filter(r => rowMatchesMonth(r, selectedComparisonMonth));
+      return rosterRows.filter(r => {
         if (bsm !== 'ALL') {
           const selected = normalizeBsm(bsm);
           const actual = normalizeBsm(r.bsm_name);
@@ -1501,8 +1503,9 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
       const TARGET_PER_AE = 15;
       const grouped = {};
 
-      // ⚠️ HANYA AMBIL DATA BULAN INI (NOVEMBER) SAJA
-      getNovemberSA().forEach(r => {
+      // Roster AE dikunci berdasarkan nama AE yang tercatat di data bulan lalu.
+      // Setiap AE tetap ditampilkan walaupun belum menghasilkan SA pada bulan berjalan.
+      filteredPreviousData.filter(isOctoberFullEOMData).forEach(r => {
         const key = `${r.asm_name || '-'}|||${r.sales_agent_name || '-'}`;
         if (!grouped[key]) {
           grouped[key] = {
@@ -1519,24 +1522,24 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
             revenue: 0
           };
         }
-        const d = extractDay(r.service_activation_date);
-        if (d >= 1 && d <= monthParts(selectedPrimaryMonth).days) grouped[key].days[d - 1]++;
-        grouped[key].total++;
-        if ((r.invoice_status || '').toUpperCase() === 'PAID') grouped[key].paid++;
-        else grouped[key].unpaid++;
-        grouped[key].revenue += (Number(r.revenue_before_tax) || Number(r.invoice_amount) || 0);
+        grouped[key].prevMonth++;
       });
 
-      // Acuan target: capaian EOM bulan lalu (seluruh Oktober), bukan MTD tanggal yang sama.
-      filteredPreviousData.filter(isOctoberFullEOMData).forEach(r => {
+      // Hitung SA bulan berjalan hanya untuk AE yang ada di roster bulan lalu.
+      getNovemberSA().forEach(r => {
         const key = `${r.asm_name || '-'}|||${r.sales_agent_name || '-'}`;
-        if (grouped[key]) {
-          grouped[key].prevMonth++;
-        }
+        const item = grouped[key];
+        if (!item) return;
+        const d = extractDay(r.service_activation_date);
+        if (d >= 1 && d <= monthParts(selectedPrimaryMonth).days) item.days[d - 1]++;
+        item.total++;
+        if ((r.invoice_status || '').toUpperCase() === 'PAID') item.paid++;
+        else item.unpaid++;
+        item.revenue += (Number(r.revenue_before_tax) || Number(r.invoice_amount) || 0);
       });
 
       return Object.values(grouped).map(item => {
-        // Target AE memakai nilai terbesar antara capaian EOM bulan lalu dan standar 15 SA.
+        // Target AE mengikuti angka terbesar: EOM bulan lalu atau 15 SA.
         item.target = Math.max(TARGET_PER_AE, item.prevMonth);
         const diffPrev = item.total - item.prevMonth;
         const vsTargetDiff = item.total - item.target;
