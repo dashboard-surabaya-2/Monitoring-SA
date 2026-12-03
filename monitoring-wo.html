@@ -1166,15 +1166,10 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
         }
 
         function handleBSMChange() {
-            const bsmVal = document.getElementById('filter-bsm')?.value || 'ALL';
-            populateFilterOptions(bsmVal, 'ALL', 'ALL');
             applyFilters();
         }
 
         function handleASMChange() {
-            const bsmVal = document.getElementById('filter-bsm')?.value || 'ALL';
-            const asmVal = document.getElementById('filter-asm')?.value || 'ALL';
-            populateFilterOptions(bsmVal, asmVal, 'ALL');
             applyFilters();
         }
 
@@ -1329,6 +1324,61 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
             return true;
         }
 
+        // Semua dropdown bersifat saling-terkait: opsi setiap filter dihitung
+        // dari data yang memenuhi seluruh filter LAINNYA (termasuk tanggal, slot, dan pencarian).
+        function refreshDependentFilterOptions() {
+            const crit = getFilterCriteria();
+            const dimensions = [
+                { id: 'filter-bsm', key: 'bsm', label: 'Semua BSM', get: d => cleanText(d.bsmName), norm: normalizePersonKey },
+                { id: 'filter-asm', key: 'asm', label: 'Semua ASM', get: d => cleanText(d.asmName), norm: normalizePersonKey },
+                { id: 'filter-ae', key: 'ae', label: 'Semua AE', get: d => cleanText(d.salesName), norm: normalizePersonKey },
+                { id: 'filter-area', key: 'area', label: 'Semua Area', get: d => getEffectiveArea(d), norm: normalizeAreaKey },
+                { id: 'filter-contractor', key: 'contractor', label: 'Semua Kontraktor / IKR', get: d => cleanText(d.contractorName), norm: v => cleanText(v).toLowerCase() },
+                { id: 'filter-slottime', key: 'slot', label: 'Semua Slot Time', get: d => normalizeSlotTime(d.slotTime), norm: v => cleanText(v).toLowerCase() }
+            ];
+
+            dimensions.forEach(dim => {
+                const select = document.getElementById(dim.id);
+                if (!select) return;
+                const current = dim.key === 'slot'
+                    ? (crit.slot || 'ALL')
+                    : (crit[dim.key] || 'ALL');
+                const otherCriteria = { ...crit, [dim.key]: dim.key === 'slot' ? null : 'ALL' };
+                const source = rawWorkOrders.filter(item => matchesCriteria(item, otherCriteria, false));
+                const values = new Map();
+                source.forEach(item => {
+                    const value = dim.get(item);
+                    if (!value || value === '-' || value.toLowerCase?.() === 'null') return;
+                    const key = dim.norm(value);
+                    if (key && !values.has(key)) values.set(key, value);
+                });
+                const options = [...values.values()].sort((a, b) => a.localeCompare(b, 'id'));
+                const currentKey = current === 'ALL' ? 'ALL' : dim.norm(current);
+                const validCurrent = current === 'ALL' || options.some(v => dim.norm(v) === currentKey);
+                const nextValue = validCurrent ? current : 'ALL';
+
+                select.innerHTML = '';
+                const allOption = document.createElement('option');
+                allOption.value = 'ALL';
+                allOption.textContent = dim.label + ' (' + options.length.toLocaleString('id-ID') + ')';
+                select.appendChild(allOption);
+                options.forEach(value => {
+                    const option = document.createElement('option');
+                    option.value = value;
+                    option.textContent = value;
+                    select.appendChild(option);
+                });
+                select.value = nextValue;
+            });
+
+            // Sinkronkan state slot yang juga dapat dipilih dari tabel.
+            const slotSelect = document.getElementById('filter-slottime');
+            if (slotSelect && selectedSlotFromTable && slotSelect.value === 'ALL') {
+                selectedSlotFromTable = null;
+                syncSlotPill();
+            }
+        }
+
         // Sumber data Monitoring WO menggunakan upload CSV Vendor Management.
 
         async function refreshDashboard() {
@@ -1349,6 +1399,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
         }
 
         function applyFilters() {
+            refreshDependentFilterOptions();
             const crit = getFilterCriteria();
             filteredWorkOrders = rawWorkOrders.filter(item => matchesCriteria(item, crit, false));
 
