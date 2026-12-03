@@ -3040,6 +3040,20 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
         function csvValue(row,index,names,fallback='') {
             for(const name of names){const i=index[name.toLowerCase()];if(i!==undefined)return row[i]??fallback;}return fallback;
         }
+        let WO_MASTER_AREA_MAP = {};
+        function normalizeWOClusterKey(value) {
+            return cleanText(value).normalize('NFKC').toUpperCase().replace(/\\s+/g, ' ').trim();
+        }
+        async function loadWOMasterAreaMap() {
+            const response = await fetch('./wo-master-area-map.json', { cache: 'no-store' });
+            if (!response.ok) throw new Error('Master Mapping WO tidak dapat dimuat (HTTP ' + response.status + ').');
+            const mapping = await response.json();
+            WO_MASTER_AREA_MAP = Object.fromEntries(
+                Object.entries(mapping).map(([cluster, area]) => [normalizeWOClusterKey(cluster), cleanText(area)])
+            );
+            return Object.keys(WO_MASTER_AREA_MAP).length;
+        }
+
         function mapVendorWOCSV(matrix) {
             if(!matrix||matrix.length<2)throw new Error('CSV kosong atau tidak memiliki baris data.');
             const headers=matrix[0].map(x=>cleanText(x).replace(/^\\uFEFF/,'').normalize('NFKC'));
@@ -3052,6 +3066,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
                 const createdDay=normalizeAppointmentDate(rawCreatedDate);
                 const cluster=cleanText(get('clusterName','Cluster Name'))||'-';
                 const areaFallback=cleanText(get('area','Area','City','Kota'));
+                const areaFromMaster=WO_MASTER_AREA_MAP[normalizeWOClusterKey(cluster)]||'';
                 const asm=cleanText(get('asmName','ASM Name','ASM'));
                 const bsm=cleanText(get('bsmName','BSM Name','BSM'));
                 return {
@@ -3059,7 +3074,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
                     customerId:cleanText(get('customerId','Customer ID'))||'-',
                     endUserName:cleanText(get('endUserName','End User Name'))||'-',
                     salesName:cleanText(get('salesName','Sales Name','AE'))||'-',
-                    areaAsli:areaFallback, area:areaFallback, clusterName:cluster,
+                    areaAsli:areaFromMaster||areaFallback, area:areaFallback, clusterName:cluster,
                     contractorName:cleanText(get('contractorName'))||'Tidak Diketahui',
                     vendorName:cleanText(get('vendorName','Vendor Name'))||'-',
                     plan:cleanText(get('plan','Plan'))||'-',
@@ -3094,6 +3109,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
                 if(!/\.csv$/i.test(file.name))throw new Error('Pilih file berformat .CSV.');
                 const textData=await file.text();
                 if(/^\s*<(!doctype|html)/i.test(textData.slice(0,300)))throw new Error('File bukan CSV yang valid.');
+                if (!Object.keys(WO_MASTER_AREA_MAP).length) await loadWOMasterAreaMap();
                 const mapped=mapVendorWOCSV(parseCSVText(textData));
                 const record={fileName:file.name,dateKey:jakartaDateKey(),createdAt:Date.now(),blob:new Blob([textData],{type:'text/csv;charset=utf-8'})};
                 await saveWOUpload(record);
@@ -3109,6 +3125,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
         // ============================================================================
         window.addEventListener('DOMContentLoaded', async () => {
             try {
+                await loadWOMasterAreaMap();
                 await cleanupWOUploadRetention();
                 const latest = await getLatestWOUpload();
                 if (latest) await activateWOCSVRecord(latest, false);
