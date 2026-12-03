@@ -2915,7 +2915,7 @@ window.addEventListener("load",()=>{
     rankingRows=aeRanking.map(row=>({...row,targetPct:row.targetPct}));
     rankingTitle='RANKING AE • '+selectedText('filterASM',selectedASM);
   }
-  rankingRows.sort((a,b)=>b.diffComparison-a.diffComparison||b.total-a.total||a.rankName.localeCompare(b.rankName,'id'));
+  rankingRows.sort((a,b)=>{const aZonk=a.total===0,bZonk=b.total===0;if(aZonk!==bZonk)return aZonk?1:-1;if(aZonk&&bZonk){const aNoCompare=a.comparisonSA===0,bNoCompare=b.comparisonSA===0;if(aNoCompare!==bNoCompare)return aNoCompare?1:-1;}return b.diffComparison-a.diffComparison||b.total-a.total||a.rankName.localeCompare(b.rankName,'id');});
   return {now,prev,total,prior,aeRows,rankingRows,rankingTitle};
 }
  function render(){const body=$('saImageReportBody'),meta=$('saImageReportFilterLabel');$('saImageReportDate').textContent=dateLabel()+' • '+(selectedPrimaryMonth?monthLabel(selectedPrimaryMonth):'');meta.textContent='BSM: '+selectedText('filterBSM','Semua BSM')+'  •  ASM: '+selectedText('filterASM','Semua ASM')+'  •  AE: '+selectedText('filterAE','Semua AE');const m=currentMetrics();
