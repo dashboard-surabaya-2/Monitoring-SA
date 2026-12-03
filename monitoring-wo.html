@@ -3067,8 +3067,8 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
                     unsuccessfulCategory:cleanText(get('unsuccessfulCategory','Unsuccessful Category'))||'-',
                     unsucessfulSubCategory:cleanText(get('unsucessfulSubCategory','unsuccessfulSubCategory','Unsuccessful Sub Category'))||'-',
                     woRepitation:Number(get('woRepitation','woRepetition'))||1,
-                    asmName:asm.replace(/\\s*\\.\\s*$/,'')||'-',
-                    bsmName:bsm.replace(/\\s*\\.\\s*$/,''),
+                    asmName:asm.replace(/\s*\.\s*$/,'')||'-',
+                    bsmName:bsm.replace(/\s*\.\s*$/,''),
                     statusWO:cleanText(get('Status WO','statusWO','WO Status'))||'-'
                 };
             }).filter(x=>x.workOrderNumber&&x.workOrderNumber!=='-');
@@ -3088,9 +3088,9 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
         async function handleWOCSVUpload(event) {
             const input=event?.target,file=input?.files?.[0];if(!file)return;
             try {
-                if(!/\\.csv$/i.test(file.name))throw new Error('Pilih file berformat .CSV.');
+                if(!/\.csv$/i.test(file.name))throw new Error('Pilih file berformat .CSV.');
                 const textData=await file.text();
-                if(/^\\s*<(!doctype|html)/i.test(textData.slice(0,300)))throw new Error('File bukan CSV yang valid.');
+                if(/^\s*<(!doctype|html)/i.test(textData.slice(0,300)))throw new Error('File bukan CSV yang valid.');
                 const mapped=mapVendorWOCSV(parseCSVText(textData));
                 const record={fileName:file.name,dateKey:jakartaDateKey(),createdAt:Date.now(),blob:new Blob([textData],{type:'text/csv;charset=utf-8'})};
                 await saveWOUpload(record);
