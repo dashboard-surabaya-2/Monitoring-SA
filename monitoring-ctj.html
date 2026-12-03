@@ -637,11 +637,11 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
       </div>
 
       <div class="ctj-map-kpis grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2.5 p-3 sm:p-4">
-        <div class="ctj-map-kpi"><span><i class="fa-solid fa-layer-group"></i> Total Cluster</span><strong id="map-kpi-total">0</strong><small>Data sesuai filter utama</small></div>
-        <div class="ctj-map-kpi is-danger"><span><i class="fa-solid fa-bullseye"></i> ZONK SA</span><strong id="map-kpi-zonk">0</strong><small id="map-kpi-zonk-pct">0% dari cluster</small></div>
-        <div class="ctj-map-kpi is-warning"><span><i class="fa-solid fa-arrow-trend-down"></i> Penetrasi &lt;10%</span><strong id="map-kpi-low">0</strong><small>Perlu pengembangan</small></div>
-        <div class="ctj-map-kpi is-info"><span><i class="fa-solid fa-calendar-xmark"></i> Belum Visit MTD</span><strong id="map-kpi-unvisited">0</strong><small>Visit MTD = 0</small></div>
-        <div class="ctj-map-kpi is-priority"><span><i class="fa-solid fa-fire"></i> Prioritas Tinggi</span><strong id="map-kpi-priority">0</strong><small>Skor prioritas ≥45</small></div>
+        <div class="ctj-map-kpi cursor-pointer hover:shadow-lg transition" role="button" tabindex="0" onclick="openCTJMapKPIDetail('TOTAL')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openCTJMapKPIDetail('TOTAL')}"><span><i class="fa-solid fa-layer-group"></i> Total Cluster</span><strong id="map-kpi-total">0</strong><small>Data sesuai filter utama</small></div>
+        <div class="ctj-map-kpi is-danger cursor-pointer hover:shadow-lg transition" role="button" tabindex="0" onclick="openCTJMapKPIDetail('ZONK')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openCTJMapKPIDetail('ZONK')}"><span><i class="fa-solid fa-bullseye"></i> ZONK SA</span><strong id="map-kpi-zonk">0</strong><small id="map-kpi-zonk-pct">0% dari cluster</small></div>
+        <div class="ctj-map-kpi is-warning cursor-pointer hover:shadow-lg transition" role="button" tabindex="0" onclick="openCTJMapKPIDetail('LOW')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openCTJMapKPIDetail('LOW')}"><span><i class="fa-solid fa-arrow-trend-down"></i> Penetrasi &lt;10%</span><strong id="map-kpi-low">0</strong><small>Perlu pengembangan</small></div>
+        <div class="ctj-map-kpi is-info cursor-pointer hover:shadow-lg transition" role="button" tabindex="0" onclick="openCTJMapKPIDetail('UNVISITED')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openCTJMapKPIDetail('UNVISITED')}"><span><i class="fa-solid fa-calendar-xmark"></i> Belum Visit MTD</span><strong id="map-kpi-unvisited">0</strong><small>Visit MTD = 0</small></div>
+        <div class="ctj-map-kpi is-priority cursor-pointer hover:shadow-lg transition" role="button" tabindex="0" onclick="openCTJMapKPIDetail('PRIORITY')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openCTJMapKPIDetail('PRIORITY')}"><span><i class="fa-solid fa-fire"></i> Prioritas Tinggi</span><strong id="map-kpi-priority">0</strong><small>Skor prioritas ≥45</small></div>
       </div>
 
       <div class="ctj-map-layout">
@@ -3555,6 +3555,60 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
       bindCloseEvents();
     }
   })();
+</script>
+<div id="ctj-map-kpi-modal" class="fixed inset-0 z-[12000] hidden items-center justify-center bg-slate-950/70 backdrop-blur-sm p-2 sm:p-5" role="dialog" aria-modal="true" aria-labelledby="ctj-map-kpi-title">
+ <div class="w-full max-w-6xl max-h-[94vh] flex flex-col overflow-hidden rounded-2xl sm:rounded-3xl bg-white shadow-2xl border border-slate-200">
+  <div class="shrink-0 flex items-start justify-between gap-3 px-4 sm:px-6 py-4 bg-gradient-to-r from-indigo-700 via-blue-700 to-cyan-600 text-white">
+   <div><div class="text-[10px] font-black tracking-widest">MORAREPUBLIC • MAPS CTJ</div><h2 id="ctj-map-kpi-title" class="text-lg sm:text-xl font-extrabold mt-1">Detail Cluster</h2><p id="ctj-map-kpi-subtitle" class="text-xs text-blue-100 mt-1"></p></div>
+   <button type="button" onclick="closeCTJMapKPIDetail()" aria-label="Tutup detail" class="w-9 h-9 rounded-xl bg-white/20 text-2xl">×</button>
+  </div>
+  <div class="shrink-0 grid grid-cols-2 sm:grid-cols-4 gap-2 p-3 sm:p-4 bg-slate-50 border-b border-slate-200">
+   <div class="rounded-xl bg-white border p-3"><div class="text-[10px] font-bold text-slate-500">JUMLAH CLUSTER</div><div id="ctj-map-kpi-total" class="text-xl font-black text-indigo-700">0</div></div>
+   <div class="rounded-xl bg-white border p-3"><div class="text-[10px] font-bold text-slate-500">TOTAL HP</div><div id="ctj-map-kpi-hp" class="text-xl font-black">0</div></div>
+   <div class="rounded-xl bg-white border p-3"><div class="text-[10px] font-bold text-slate-500">TOTAL SUBS</div><div id="ctj-map-kpi-subs" class="text-xl font-black">0</div></div>
+   <div class="rounded-xl bg-white border p-3"><div class="text-[10px] font-bold text-slate-500">TOTAL VISIT MTD</div><div id="ctj-map-kpi-visits" class="text-xl font-black">0</div></div>
+  </div>
+  <div class="shrink-0 p-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2"><input id="ctj-map-kpi-search" type="search" oninput="filterCTJMapKPIDetailRows()" placeholder="Cari nama cluster, kecamatan, ASM, AE..." class="w-full sm:max-w-md rounded-xl border border-slate-300 px-3 py-2 text-xs text-slate-800"><span class="text-[11px] text-slate-500">Geser daftar untuk melihat seluruh data</span></div>
+  <div class="flex-1 min-h-0 overflow-auto overscroll-contain" style="max-height:58vh">
+   <table class="min-w-[1050px] w-full text-xs text-left"><thead class="sticky top-0 z-10 bg-slate-100 text-slate-600 uppercase text-[10px]"><tr><th class="p-3">No</th><th class="p-3">Cluster</th><th class="p-3">Kecamatan / Kota</th><th class="p-3 text-right">HP Total</th><th class="p-3 text-right">HP Available</th><th class="p-3 text-right">Subs</th><th class="p-3 text-right">Penetrasi</th><th class="p-3 text-center">Visit MTD</th><th class="p-3">Prioritas</th><th class="p-3">ASM / AE</th></tr></thead><tbody id="ctj-map-kpi-tbody" class="divide-y divide-slate-100 text-slate-700"></tbody></table>
+  </div>
+  <div class="shrink-0 flex items-center justify-between gap-2 p-3 bg-slate-50 border-t border-slate-200"><span id="ctj-map-kpi-footer" class="text-xs text-slate-500">0 cluster</span><button type="button" onclick="closeCTJMapKPIDetail()" class="px-4 py-2 rounded-xl bg-indigo-700 text-white text-xs font-bold">Tutup</button></div>
+ </div>
+</div>
+<script>
+(function(){
+ let activeRows=[];
+ const defs={
+  TOTAL:{title:'Detail Total Cluster',sub:'Seluruh cluster sesuai filter Maps saat ini',test:function(d){return true;}},
+  ZONK:{title:'Detail Cluster ZONK SA',sub:'Cluster dengan status ZONK SA',test:function(d){return !!d.isZonkSA;}},
+  LOW:{title:'Detail Penetrasi <10%',sub:'Cluster dengan penetrasi di bawah 10%',test:function(d){return getCTJMapPenetration(d)<10;}},
+  UNVISITED:{title:'Detail Belum Visit MTD',sub:'Cluster dengan Visit MTD = 0',test:function(d){return Number(d.visitMTD||0)<=0;}},
+  PRIORITY:{title:'Detail Prioritas Tinggi',sub:'Cluster dengan skor prioritas minimal 45',test:function(d){return getCTJMapPriority(d).score>=45;}}
+ };
+ const el=function(id){return document.getElementById(id);};
+ function drawRows(){
+  const q=(el('ctj-map-kpi-search').value||'').toLowerCase().trim();
+  const rows=activeRows.filter(function(d){return !q||[d.clusterId,d.clusterName,d.kecamatan,d.kotaAsli,d.asm,d.ae,d.rfsClass].some(function(v){return String(v||'').toLowerCase().includes(q);});});
+  el('ctj-map-kpi-tbody').innerHTML=rows.map(function(d,i){
+   const p=getCTJMapPenetration(d),pr=getCTJMapPriority(d);
+   return '<tr class="hover:bg-indigo-50"><td class="p-3">'+(i+1)+'</td><td class="p-3"><b class="text-indigo-700">'+escapeHTML(d.clusterName||d.clusterId)+'</b><div class="text-[10px] text-slate-400">'+escapeHTML(d.clusterId)+'</div></td><td class="p-3">'+escapeHTML(d.kecamatan)+'<div class="text-[10px] text-slate-400">'+escapeHTML(d.kotaAsli)+'</div></td><td class="p-3 text-right">'+formatNumber(d.hpTotal)+'</td><td class="p-3 text-right">'+formatNumber(d.hpAvailable)+'</td><td class="p-3 text-right">'+formatNumber(d.totalSubs)+'</td><td class="p-3 text-right">'+p.toFixed(2)+'%</td><td class="p-3 text-center font-bold">'+formatNumber(d.visitMTD)+'</td><td class="p-3">'+escapeHTML(pr.level)+'<div class="text-[10px] text-slate-400">'+pr.score+'/95</div></td><td class="p-3">'+escapeHTML(d.asm)+'<div class="text-[10px] text-slate-400">'+escapeHTML(d.ae)+'</div></td></tr>';
+  }).join('')||'<tr><td colspan="10" class="p-8 text-center text-slate-400">Tidak ada cluster yang cocok.</td></tr>';
+  el('ctj-map-kpi-footer').textContent='Menampilkan '+formatNumber(rows.length)+' dari '+formatNumber(activeRows.length)+' cluster';
+ }
+ window.openCTJMapKPIDetail=function(type){
+  const cfg=defs[type];if(!cfg)return;
+  activeRows=(Array.isArray(ctjMapBaseData)?ctjMapBaseData:[]).filter(cfg.test);
+  el('ctj-map-kpi-title').textContent=cfg.title;el('ctj-map-kpi-subtitle').textContent=cfg.sub;
+  el('ctj-map-kpi-total').textContent=formatNumber(activeRows.length);
+  el('ctj-map-kpi-hp').textContent=formatNumber(activeRows.reduce(function(n,d){return n+(Number(d.hpTotal)||0);},0));
+  el('ctj-map-kpi-subs').textContent=formatNumber(activeRows.reduce(function(n,d){return n+(Number(d.totalSubs)||0);},0));
+  el('ctj-map-kpi-visits').textContent=formatNumber(activeRows.reduce(function(n,d){return n+(Number(d.visitMTD)||0);},0));
+  el('ctj-map-kpi-search').value='';drawRows();el('ctj-map-kpi-modal').classList.remove('hidden');el('ctj-map-kpi-modal').classList.add('flex');document.body.style.overflow='hidden';
+ };
+ window.filterCTJMapKPIDetailRows=drawRows;
+ window.closeCTJMapKPIDetail=function(){el('ctj-map-kpi-modal').classList.add('hidden');el('ctj-map-kpi-modal').classList.remove('flex');document.body.style.overflow='';};
+ document.addEventListener('keydown',function(e){if(e.key==='Escape')window.closeCTJMapKPIDetail();});
+})();
 </script>
 </body>
 </html>
