@@ -2954,11 +2954,17 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
             const rows=await listWOUploads();
             return rows.sort((a,b)=>b.createdAt-a.createdAt)[0]||null;
         }
+        function normalizeWOHeader(value) {
+            return String(value ?? '').replace(/^\\uFEFF/,'').normalize('NFKC').trim().toLowerCase().replace(/[^a-z0-9]/g,'');
+        }
         function csvHeaderIndex(headers) {
-            const map={};headers.forEach((h,i)=>map[String(h||'').replace(/^\\uFEFF/,'').normalize('NFKC').trim().toLowerCase()]=i);return map;
+            const map={};
+            headers.forEach((h,i)=>{const key=normalizeWOHeader(h);if(key)map[key]=i;});
+            return map;
         }
         function csvValue(row,index,names,fallback='') {
-            for(const name of names){const i=index[name.toLowerCase()];if(i!==undefined)return row[i]??fallback;}return fallback;
+            for(const name of names){const i=index[normalizeWOHeader(name)];if(i!==undefined)return row[i]??fallback;}
+            return fallback;
         }
         let WO_MASTER_AREA_MAP = {};
         function normalizeWOClusterKey(value) {
@@ -3031,8 +3037,8 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
             const ix=csvHeaderIndex(headers);
             const mapped=matrix.slice(1).map((r,i)=>{
                 const get=(...names)=>csvValue(r,ix,names);
-                const rawDate=get('appointmentDate','Appointment Date');
-                const rawCreatedDate=get('workOrderCreatedDatetime','Work Order Created Datetime');
+                const rawDate=get('appointmentDate','Appointment Date','Appointment_Date','Tanggal Appointment');
+                const rawCreatedDate=get('workOrderCreatedDatetime','Work Order Created Datetime','WO Created Date','Created Date');
                 const appointmentDay=normalizeAppointmentDate(rawDate);
                 const createdDay=normalizeAppointmentDate(rawCreatedDate);
                 const cluster=cleanText(get('clusterName','Cluster Name'))||'-';
@@ -3041,12 +3047,12 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
                 const asm=cleanText(get('asmName','ASM Name','ASM'));
                 const bsm=cleanText(get('bsmName','BSM Name','BSM'));
                 return {
-                    workOrderNumber:cleanText(get('workOrderNumber','Work Order Number'))||'WO-CSV-'+(i+1),
+                    workOrderNumber:cleanText(get('workOrderNumber','Work Order Number','WO Number','WO No','workOrderNo','woNo'))||'WO-CSV-'+(i+1),
                     customerId:cleanText(get('customerId','Customer ID'))||'-',
                     endUserName:cleanText(get('endUserName','End User Name'))||'-',
                     salesName:cleanText(get('salesName','Sales Name','AE'))||'-',
                     areaAsli:areaFromMaster||areaFallback, area:areaFallback, clusterName:cluster,
-                    contractorName:cleanText(get('contractorName'))||'Tidak Diketahui',
+                    contractorName:cleanText(get('contractorName','Contractor Name','IKR','Nama IKR'))||'Tidak Diketahui',
                     vendorName:cleanText(get('vendorName','Vendor Name'))||'-',
                     plan:cleanText(get('plan','Plan'))||'-',
                     serviceStatus:cleanText(get('serviceStatus','Service Status'))||'-',
