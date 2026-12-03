@@ -3047,6 +3047,9 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
             const mapped=matrix.slice(1).map((r,i)=>{
                 const get=(...names)=>csvValue(r,ix,names);
                 const rawDate=get('appointmentDate','Appointment Date');
+                const rawCreatedDate=get('workOrderCreatedDatetime','Work Order Created Datetime');
+                const appointmentDay=normalizeAppointmentDate(rawDate);
+                const createdDay=normalizeAppointmentDate(rawCreatedDate);
                 const cluster=cleanText(get('clusterName','Cluster Name'))||'-';
                 const areaFallback=cleanText(get('area','Area','City','Kota'));
                 const asm=cleanText(get('asmName','ASM Name','ASM'));
@@ -3057,7 +3060,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
                     endUserName:cleanText(get('endUserName','End User Name'))||'-',
                     salesName:cleanText(get('salesName','Sales Name','AE'))||'-',
                     areaAsli:areaFallback, area:areaFallback, clusterName:cluster,
-                    contractorName:cleanText(get('contractorName','contractor','IKR'))||'Tidak Diketahui',
+                    contractorName:cleanText(get('contractorName'))||'Tidak Diketahui',
                     vendorName:cleanText(get('vendorName','Vendor Name'))||'-',
                     plan:cleanText(get('plan','Plan'))||'-',
                     serviceStatus:cleanText(get('serviceStatus','Service Status'))||'-',
@@ -3069,7 +3072,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
                     woRepitation:Number(get('woRepitation','woRepetition'))||1,
                     asmName:asm.replace(/\s*\.\s*$/,'')||'-',
                     bsmName:bsm.replace(/\s*\.\s*$/,''),
-                    statusWO:cleanText(get('Status WO','statusWO','WO Status'))||'-'
+                    statusWO:appointmentDay&&createdDay&&appointmentDay===createdDay?'H+0':'Reguler'
                 };
             }).filter(x=>x.workOrderNumber&&x.workOrderNumber!=='-');
             if(!mapped.length)throw new Error('Tidak ada workOrderNumber yang valid pada CSV.');
