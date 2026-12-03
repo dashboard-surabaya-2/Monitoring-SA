@@ -394,6 +394,10 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
                         </select>
                         <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 absolute right-3 top-3 pointer-events-none"></i>
                     </div>
+                    <div class="relative mt-2">
+                        <input id="filter-bsm-search" type="search" autocomplete="off" placeholder="Ketik untuk mencari nama BSM lainnya..." oninput="handleBSMSearchInput()" onkeydown="handleBSMSearchKeydown(event)" class="w-full bg-white border border-slate-300 text-slate-700 text-xs rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <div id="filter-bsm-search-results" class="hidden absolute z-40 top-full left-0 right-0 mt-1 max-h-52 overflow-y-auto bg-white border border-slate-200 rounded-lg shadow-xl"></div>
+                    </div>
                 </div>
 
                 <!-- Filter Nama ASM -->
@@ -1165,7 +1169,61 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
             }
         }
 
+        let availableBsmSearchValues = [];
+
+        function handleBSMSearchInput() {
+            const input = document.getElementById('filter-bsm-search');
+            const results = document.getElementById('filter-bsm-search-results');
+            if (!input || !results) return;
+            const query = normalizePersonKey(input.value);
+            if (!query || query.length < 2) { results.classList.add('hidden'); results.innerHTML = ''; return; }
+            const matches = availableBsmSearchValues.filter(name => normalizePersonKey(name).includes(query)).slice(0, 30);
+            results.innerHTML = matches.length ? matches.map(name =>
+                '<button type="button" class="block w-full text-left px-3 py-2 text-xs hover:bg-blue-50 border-b border-slate-100" data-bsm-name="' +
+                String(name).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;') + '">' +
+                String(name).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') + '</button>'
+            ).join('') : '<div class="px-3 py-2 text-xs text-slate-400">Nama BSM tidak ditemukan pada cakupan filter saat ini.</div>';
+            results.classList.remove('hidden');
+            results.querySelectorAll('[data-bsm-name]').forEach(button => button.addEventListener('click', () => {
+                selectBSMFromSearch(button.getAttribute('data-bsm-name'));
+            }));
+        }
+
+        function handleBSMSearchKeydown(event) {
+            if (event.key !== 'Enter') return;
+            event.preventDefault();
+            const input = document.getElementById('filter-bsm-search');
+            const query = normalizePersonKey(input?.value || '');
+            if (!query) return;
+            const exact = availableBsmSearchValues.find(name => normalizePersonKey(name) === query);
+            const starts = availableBsmSearchValues.find(name => normalizePersonKey(name).startsWith(query));
+            const match = exact || starts;
+            if (match) selectBSMFromSearch(match);
+        }
+
+        function selectBSMFromSearch(name) {
+            const select = document.getElementById('filter-bsm');
+            const input = document.getElementById('filter-bsm-search');
+            const results = document.getElementById('filter-bsm-search-results');
+            if (!select || !name) return;
+            let option = [...select.options].find(item => normalizePersonKey(item.value) === normalizePersonKey(name));
+            if (!option) {
+                option = document.createElement('option');
+                option.value = name;
+                option.textContent = name + ' (hasil pencarian)';
+                select.appendChild(option);
+            }
+            select.value = name;
+            if (input) input.value = '';
+            if (results) { results.classList.add('hidden'); results.innerHTML = ''; }
+            applyFilters();
+        }
+
         function handleBSMChange() {
+            const input = document.getElementById('filter-bsm-search');
+            const results = document.getElementById('filter-bsm-search-results');
+            if (input) input.value = '';
+            if (results) { results.classList.add('hidden'); results.innerHTML = ''; }
             applyFilters();
         }
 
@@ -1354,9 +1412,14 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
                         const key = dim.norm(value);
                         if (key && !values.has(key)) values.set(key, value);
                     });
-                    const options = [...values.values()].sort((x, y) => x.localeCompare(y, 'id'));
+                    const allScopedOptions = [...values.values()].sort((x, y) => x.localeCompare(y, 'id'));
+                    if (dim.key === 'bsm') availableBsmSearchValues = allScopedOptions.slice();
+                    const quickNames = dim.key === 'bsm' ? ['BENNY HADIAWAN', 'DHARMAWAN EFENDI', 'KALEB FINNEY SITINJAK'] : [];
+                    const options = dim.key === 'bsm'
+                        ? quickNames.map(name => allScopedOptions.find(value => dim.norm(value) === dim.norm(name))).filter(Boolean)
+                        : allScopedOptions;
                     const currentKey = current === 'ALL' ? 'ALL' : dim.norm(current);
-                    const validCurrent = current === 'ALL' || options.some(value => dim.norm(value) === currentKey);
+                    const validCurrent = current === 'ALL' || allScopedOptions.some(value => dim.norm(value) === currentKey);
                     const nextValue = validCurrent ? current : 'ALL';
                     if (select.value !== nextValue) changed = true;
 
@@ -1371,6 +1434,14 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
                         option.textContent = value;
                         select.appendChild(option);
                     });
+                    // Nama BSM hasil pencarian tetap tampil sebagai pilihan aktif,
+                    // tanpa menambahkannya ke daftar tiga pilihan cepat.
+                    if (dim.key === 'bsm' && nextValue !== 'ALL' && !options.some(value => dim.norm(value) === dim.norm(nextValue))) {
+                        const selectedOption = document.createElement('option');
+                        selectedOption.value = nextValue;
+                        selectedOption.textContent = nextValue + ' (hasil pencarian)';
+                        select.appendChild(selectedOption);
+                    }
                     select.value = nextValue;
                 });
                 if (!changed) break;
