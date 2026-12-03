@@ -2829,9 +2829,15 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
             });
             if (!topAEs.length) text('Belum ada data AE',125,620,16,'#cbd5e1',500);
 
-            // Ranking cluster mengabaikan filter BSM dan ASM, tetapi tetap mengikuti filter lain.
+            // Ranking cluster hanya untuk area operasional Surabaya dan Sidoarjo.
+            // Sama seperti tabel ranking dashboard, pembatasan area ini selalu aktif,
+            // sementara filter global lain tetap diterapkan sesuai desain ranking cluster.
             const clusterCriteria = {...getFilterCriteria(), bsm:'ALL', asm:'ALL'};
-            const clusterRows = rawWorkOrders.filter(wo => matchesCriteria(wo, clusterCriteria, false));
+            const clusterRows = rawWorkOrders.filter(wo => {
+                const areaKey = normalizeAreaKey(getEffectiveArea(wo));
+                if (areaKey !== 'SURABAYA' && areaKey !== 'SIDOARJO') return false;
+                return matchesCriteria(wo, clusterCriteria, false);
+            });
             const clusterStats = {};
             clusterRows.forEach(wo => {
                 const clusterName = String(wo.clusterName || 'Tidak diketahui').trim() || 'Tidak diketahui';
