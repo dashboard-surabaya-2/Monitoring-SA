@@ -1426,7 +1426,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
                     select.innerHTML = '';
                     const allOption = document.createElement('option');
                     allOption.value = 'ALL';
-                    allOption.textContent = dim.label + ' (' + options.length.toLocaleString('id-ID') + ')';
+                    allOption.textContent = dim.label + ' (' + (dim.key === 'bsm' ? allScopedOptions.length : options.length).toLocaleString('id-ID') + ')';
                     select.appendChild(allOption);
                     options.forEach(value => {
                         const option = document.createElement('option');
