@@ -2924,7 +2924,12 @@ window.addEventListener("load",()=>{
       const key=normalizeRankName(row.asm_name);
       if(!key)return;
       if(!grouped[key])grouped[key]={rankName:String(row.asm_name||'').trim(),total:0,comparisonSA:0,target:0};
-      grouped[key].comparisonSA++;
+    });
+    // Angka kolom pembanding mengikuti tanggal pembanding yang sedang dipilih,
+    // bukan total EOM bulan lalu.
+    prev.forEach(row=>{
+      const key=normalizeRankName(row.asm_name);
+      if(grouped[key])grouped[key].comparisonSA++;
     });
     now.forEach(row=>{
       const key=normalizeRankName(row.asm_name);
