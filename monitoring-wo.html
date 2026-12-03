@@ -3081,7 +3081,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
                 const textData=await file.text();
                 if(/^\s*<(!doctype|html)/i.test(textData.slice(0,300)))throw new Error('File bukan CSV yang valid.');
                 if (!Object.keys(WO_MASTER_AREA_MAP).length) await loadWOMasterAreaMap();
-                const mapped=mapVendorWOCSV(parseCSVText(textData));
+                const mapped=mapVendorWOCSV(window.parseCSVText(textData));
                 const record={fileName:file.name,dateKey:jakartaDateKey(),createdAt:Date.now(),blob:new Blob([textData],{type:'text/csv;charset=utf-8'})};
                 await saveWOUpload(record);
                 const latest=await getLatestWOUpload();
