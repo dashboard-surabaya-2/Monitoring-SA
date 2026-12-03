@@ -1327,7 +1327,6 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
         // Semua dropdown bersifat saling-terkait: opsi setiap filter dihitung
         // dari data yang memenuhi seluruh filter LAINNYA (termasuk tanggal, slot, dan pencarian).
         function refreshDependentFilterOptions() {
-            const crit = getFilterCriteria();
             const dimensions = [
                 { id: 'filter-bsm', key: 'bsm', label: 'Semua BSM', get: d => cleanText(d.bsmName), norm: normalizePersonKey },
                 { id: 'filter-asm', key: 'asm', label: 'Semua ASM', get: d => cleanText(d.asmName), norm: normalizePersonKey },
@@ -1337,41 +1336,46 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
                 { id: 'filter-slottime', key: 'slot', label: 'Semua Slot Time', get: d => normalizeSlotTime(d.slotTime), norm: v => cleanText(v).toLowerCase() }
             ];
 
-            dimensions.forEach(dim => {
-                const select = document.getElementById(dim.id);
-                if (!select) return;
-                const current = dim.key === 'slot'
-                    ? (crit.slot || 'ALL')
-                    : (crit[dim.key] || 'ALL');
-                const otherCriteria = { ...crit, [dim.key]: dim.key === 'slot' ? null : 'ALL' };
-                const source = rawWorkOrders.filter(item => matchesCriteria(item, otherCriteria, false));
-                const values = new Map();
-                source.forEach(item => {
-                    const value = dim.get(item);
-                    if (!value || value === '-' || value.toLowerCase?.() === 'null') return;
-                    const key = dim.norm(value);
-                    if (key && !values.has(key)) values.set(key, value);
-                });
-                const options = [...values.values()].sort((a, b) => a.localeCompare(b, 'id'));
-                const currentKey = current === 'ALL' ? 'ALL' : dim.norm(current);
-                const validCurrent = current === 'ALL' || options.some(v => dim.norm(v) === currentKey);
-                const nextValue = validCurrent ? current : 'ALL';
+            // Ulangi sampai pilihan yang tidak lagi valid dibersihkan dan seluruh
+            // dropdown mencerminkan cakupan yang sama (tanpa efek urutan update).
+            for (let pass = 0; pass <= dimensions.length; pass++) {
+                let changed = false;
+                const crit = getFilterCriteria();
+                dimensions.forEach(dim => {
+                    const select = document.getElementById(dim.id);
+                    if (!select) return;
+                    const current = dim.key === 'slot' ? (crit.slot || 'ALL') : (crit[dim.key] || 'ALL');
+                    const otherCriteria = { ...crit, [dim.key]: dim.key === 'slot' ? null : 'ALL' };
+                    const source = rawWorkOrders.filter(item => matchesCriteria(item, otherCriteria, false));
+                    const values = new Map();
+                    source.forEach(item => {
+                        const value = dim.get(item);
+                        if (!value || value === '-' || String(value).toLowerCase() === 'null') return;
+                        const key = dim.norm(value);
+                        if (key && !values.has(key)) values.set(key, value);
+                    });
+                    const options = [...values.values()].sort((x, y) => x.localeCompare(y, 'id'));
+                    const currentKey = current === 'ALL' ? 'ALL' : dim.norm(current);
+                    const validCurrent = current === 'ALL' || options.some(value => dim.norm(value) === currentKey);
+                    const nextValue = validCurrent ? current : 'ALL';
+                    if (select.value !== nextValue) changed = true;
 
-                select.innerHTML = '';
-                const allOption = document.createElement('option');
-                allOption.value = 'ALL';
-                allOption.textContent = dim.label + ' (' + options.length.toLocaleString('id-ID') + ')';
-                select.appendChild(allOption);
-                options.forEach(value => {
-                    const option = document.createElement('option');
-                    option.value = value;
-                    option.textContent = value;
-                    select.appendChild(option);
+                    select.innerHTML = '';
+                    const allOption = document.createElement('option');
+                    allOption.value = 'ALL';
+                    allOption.textContent = dim.label + ' (' + options.length.toLocaleString('id-ID') + ')';
+                    select.appendChild(allOption);
+                    options.forEach(value => {
+                        const option = document.createElement('option');
+                        option.value = value;
+                        option.textContent = value;
+                        select.appendChild(option);
+                    });
+                    select.value = nextValue;
                 });
-                select.value = nextValue;
-            });
+                if (!changed) break;
+            }
 
-            // Sinkronkan state slot yang juga dapat dipilih dari tabel.
             const slotSelect = document.getElementById('filter-slottime');
             if (slotSelect && selectedSlotFromTable && slotSelect.value === 'ALL') {
                 selectedSlotFromTable = null;
