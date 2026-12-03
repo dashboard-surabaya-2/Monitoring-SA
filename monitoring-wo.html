@@ -1389,7 +1389,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
             if (showMessage) showToast(`Data Google Sheets berhasil dimuat: ${mapped.length} WO, ${bsmCount} nama BSM.`, 'success');
         }
 
-        async async function refreshDashboard() {
+        async async async function refreshDashboard() {
             const button = document.getElementById('btn-refresh-dashboard');
             const icon = button ? button.querySelector('i') : null;
             if (button) button.disabled = true;
@@ -3085,7 +3085,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
             const reset=document.getElementById('btn-reset-sample');if(reset)reset.classList.add('hidden');
             if(showMessage)showToast('CSV WO berhasil dimuat: '+mapped.length.toLocaleString('id-ID')+' WO.','success');
         }
-        async function handleWOCSVUpload(event) {
+        async async function handleWOCSVUpload(event) {
             const input=event?.target,file=input?.files?.[0];if(!file)return;
             try {
                 if(!/\\.csv$/i.test(file.name))throw new Error('Pilih file berformat .CSV.');
