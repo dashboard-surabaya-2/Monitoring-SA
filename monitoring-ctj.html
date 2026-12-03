@@ -2236,11 +2236,11 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
       document.getElementById('filter-rfs').value = 'ALL';
       document.getElementById('filter-sa').value = 'ALL';
       document.getElementById('filter-search').value = '';
-      document.getElementById('week-target-select').value = '20';
+      setCurrentTargetWeek();
       updateRemainingDaysDisplay();
       updateDependentDropdowns();
       applyFilters();
-      showToast('Filter dikembalikan ke default BM Benny Hadiawan (Week 4)');
+      showToast('Filter dikembalikan ke default BM Benny Hadiawan dan acuan week tanggal berjalan.');
     }
 
     // Toggle / Clear RFS Filter dari tabel ringkasan RFS Classification
@@ -2452,6 +2452,21 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
       `;
 
       tbody.innerHTML = bodyHTML + totalRowHTML;
+    }
+
+    // Acuan week otomatis mengikuti tanggal kalender berjalan: 1–7, 8–14, 15–21, 22–akhir bulan.
+    function getCurrentTargetWeekValue() {
+      const day = new Date().getDate();
+      if (day <= 7) return '5';
+      if (day <= 14) return '10';
+      if (day <= 21) return '15';
+      return '20';
+    }
+
+    function setCurrentTargetWeek() {
+      const select = document.getElementById('week-target-select');
+      if (!select) return;
+      select.value = getCurrentTargetWeekValue();
     }
 
     // Core Filter & Kalkulasi KPI
@@ -3213,6 +3228,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
 
     // Inisialisasi saat halaman dimuat
     window.addEventListener('DOMContentLoaded', () => {
+      setCurrentTargetWeek();
       updateRemainingDaysDisplay();
       // Lazy loading: peta baru dirender saat pengguna mendekati bagian Maps.
       const mapWorkspace = document.getElementById('ctj-map-workspace');
@@ -3235,6 +3251,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
         const currentCalendarDate = new Date().toDateString();
         if (currentCalendarDate !== lastCalendarDate) {
           lastCalendarDate = currentCalendarDate;
+          setCurrentTargetWeek();
           updateRemainingDaysDisplay();
           if (typeof applyFilters === 'function') applyFilters();
         }
