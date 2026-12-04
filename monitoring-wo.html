@@ -3109,6 +3109,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
         const WO_ADMIN_SESSION_KEY = "moraAdminDailySession";
         let woCloudLoading = false;
         let woCloudLastUpdatedAt = "";
+        let woDashboardIsActive = window.parent === window;
         function jakartaDateKey(date = new Date()) {
             const parts = new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(date);
             const v = Object.fromEntries(parts.map(p=>[p.type,p.value]));
@@ -3167,7 +3168,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
                 const tx = db.transaction('dataset', 'readwrite');
                 tx.objectStore('dataset').put({
                     id:'latest', csv:payload.csv, fileName:payload.fileName || 'Dataset WO Cloud.csv',
-                    updatedAt:payload.updatedAt || '', cachedAt:Date.now()
+                    updatedAt:payload.version || payload.updatedAt || '', cachedAt:Date.now()
                 });
                 tx.oncomplete = () => { db.close(); resolve(); };
                 tx.onerror = () => { db.close(); reject(tx.error); };
@@ -3219,7 +3220,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
                     if (showMessage) showToast(meta && meta.message || 'Belum ada CSV WO di cloud.', 'info');
                     return;
                 }
-                const version = String(meta.updatedAt || meta.fileName || '');
+                const version = String(meta.version || meta.updatedAt || meta.fileName || '');
                 if (version === woCloudLastUpdatedAt && rawWorkOrders.length) {
                     updateWOCloudBadge(meta.fileName, meta.updatedAt);
                     return;
@@ -3246,7 +3247,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
                     blob:new Blob([payload.csv], {type:'text/csv;charset=utf-8'})
                 };
                 await activateWOCSVRecord(record, false);
-                woCloudLastUpdatedAt = String(payload.updatedAt || payload.fileName || '');
+                woCloudLastUpdatedAt = String(payload.version || payload.updatedAt || payload.fileName || '');
                 updateWOCloudBadge(payload.fileName, payload.updatedAt);
                 try { await writeWOCloudCache(payload); } catch (cacheError) { console.warn('Gagal menyimpan cache WO:', cacheError); }
                 if (showMessage) showToast('Data WO cloud berhasil diperbarui.', 'success');
@@ -3464,7 +3465,10 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
         window.addEventListener('message', event => {
             if (event.origin !== window.location.origin || event.source !== window.parent) return;
             const message = event.data || {};
-            if (message.type === 'MORA_ADMIN_AUTH' && message.session) {
+            if (message.type === 'MORA_DASHBOARD_ACTIVE') {
+                woDashboardIsActive = message.active === true;
+                if (woDashboardIsActive) loadWOCloudDataset(false);
+            } else if (message.type === 'MORA_ADMIN_AUTH' && message.session) {
                 try { localStorage.setItem(WO_ADMIN_SESSION_KEY, JSON.stringify(message.session)); } catch (err) {}
                 updateWOAdminUploadUi();
             } else if (message.type === 'MORA_ADMIN_LOGOUT') {
@@ -3478,7 +3482,8 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
                 await loadWOMasterAreaMap();
                 updateWOAdminUploadUi();
                 loadWOCloudDataset(false);
-                setInterval(() => { updateWOAdminUploadUi(); loadWOCloudDataset(false); }, 300000);
+                // Cek versi data tiap 10 detik hanya ketika dashboard WO sedang aktif.
+                setInterval(() => { updateWOAdminUploadUi(); if (woDashboardIsActive) loadWOCloudDataset(false); }, 10000);
                 window.addEventListener('storage', event => {
                     if (event.key === WO_ADMIN_SESSION_KEY) updateWOAdminUploadUi();
                 });
