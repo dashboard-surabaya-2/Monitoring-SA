@@ -3335,6 +3335,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
         });
         window.addEventListener('DOMContentLoaded', async () => {
             try {
+                if (window.parent !== window) window.parent.postMessage({type:'MORA_DASHBOARD_READY'}, window.location.origin);
                 await loadWOMasterAreaMap();
                 updateWOAdminUploadUi();
                 loadWOCloudDataset(false);
