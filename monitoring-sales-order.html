@@ -585,28 +585,21 @@
     </div>
 
     <!-- Modal laporan WhatsApp khusus detail transaksi dari kartu KPI -->
-    <div id="detailWaModal" class="fixed inset-0 z-[60] hidden bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 max-w-2xl w-full overflow-hidden animate-enter">
-            <div class="p-5 border-b border-slate-100 flex items-center justify-between bg-emerald-50/70">
-                <div>
-                    <h3 class="text-base font-extrabold text-slate-900">Report Detail Group WhatsApp</h3>
-                    <p id="detailWaSubtitle" class="text-xs text-slate-500 mt-0.5">Rincian transaksi dari KPI terpilih</p>
-                </div>
-                <button onclick="closeModal('detailWaModal')" class="p-2 rounded-xl bg-white hover:bg-slate-100 text-slate-500 border border-slate-200">
-                    <i data-lucide="x" class="w-4 h-4"></i>
-                </button>
+    <div id="detailWaModal" class="fixed inset-0 z-[60] hidden bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
+        <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 max-w-3xl w-full max-h-[92vh] flex flex-col overflow-hidden animate-enter">
+            <div class="px-5 py-4 sm:px-6 border-b border-slate-100 flex items-center justify-between bg-gradient-to-r from-emerald-50 to-teal-50">
+                <div class="flex items-center gap-3"><div class="w-10 h-10 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shadow-sm"><i data-lucide="message-circle" class="w-5 h-5"></i></div><div><h3 class="text-base sm:text-lg font-extrabold text-slate-900">Report Detail Group WhatsApp</h3><p id="detailWaSubtitle" class="text-xs text-slate-500 mt-0.5">Rincian transaksi dari KPI terpilih</p></div></div>
+                <button onclick="closeModal('detailWaModal')" aria-label="Tutup" class="p-2 rounded-xl bg-white hover:bg-slate-100 text-slate-500 border border-slate-200"><i data-lucide="x" class="w-4 h-4"></i></button>
             </div>
-            <div class="p-5 space-y-4">
-                <textarea id="detailWaTextarea" rows="15" class="w-full p-4 rounded-2xl text-xs font-mono-num bg-slate-50 border border-slate-200 text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 leading-relaxed"></textarea>
-                <div class="flex flex-wrap items-center justify-end gap-2">
-                    <button onclick="closeModal('detailWaModal')" class="px-4 py-2.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700">Tutup</button>
-                    <button onclick="copyDetailWaReport()" class="px-4 py-2.5 rounded-xl text-xs font-bold bg-slate-700 hover:bg-slate-800 text-white flex items-center gap-2">
-                        <i data-lucide="copy" class="w-4 h-4"></i><span>Salin Teks</span>
-                    </button>
-                    <button onclick="shareDetailWaReport()" class="px-5 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white flex items-center gap-2">
-                        <i data-lucide="send" class="w-4 h-4"></i><span>Kirim ke Group WA</span>
-                    </button>
-                </div>
+            <div class="p-4 sm:p-6 space-y-3 overflow-y-auto">
+                <div class="flex flex-wrap items-center justify-between gap-2"><div class="text-xs font-bold text-slate-700">Preview pesan WhatsApp</div><div class="text-[11px] text-slate-500">Bisa diedit sebelum disalin atau dikirim</div></div>
+                <textarea id="detailWaTextarea" rows="18" spellcheck="false" class="w-full min-h-[340px] p-4 sm:p-5 rounded-2xl text-xs sm:text-sm font-mono-num bg-slate-50 border border-slate-200 text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 leading-relaxed resize-y"></textarea>
+                <div class="flex items-start gap-2 rounded-xl bg-sky-50 border border-sky-100 px-3 py-2.5 text-[11px] text-sky-800"><i data-lucide="info" class="w-4 h-4 shrink-0 mt-0.5"></i><span>Format menggunakan bold WhatsApp. Data mengikuti hasil pencarian pada popup detail KPI saat report dibuka.</span></div>
+            </div>
+            <div class="px-4 py-3 sm:px-6 border-t border-slate-100 bg-white flex flex-wrap items-center justify-end gap-2">
+                <button onclick="closeModal('detailWaModal')" class="px-4 py-2.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700">Tutup</button>
+                <button onclick="copyDetailWaReport()" class="px-4 py-2.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-900 text-white flex items-center gap-2"><i data-lucide="copy" class="w-4 h-4"></i><span>Salin Teks</span></button>
+                <button onclick="shareDetailWaReport()" class="px-5 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white flex items-center gap-2 shadow-sm"><i data-lucide="send" class="w-4 h-4"></i><span>Kirim ke WhatsApp</span></button>
             </div>
         </div>
     </div>
@@ -1982,28 +1975,45 @@
 
         function buildDetailWaMessage() {
             const rows = appState.currentModalVisibleRows || appState.currentModalRows || [];
+            const clean = value => String(value == null || value === "" ? "-" : value).replace(/[\r\n]+/g, " ").trim();
+            const statusCounts = {};
+            rows.forEach(r => {
+                const status = clean(r.fabStatus);
+                statusCounts[status] = (statusCounts[status] || 0) + 1;
+            });
             const lines = [
-                "*REPORT DETAIL SALES ORDER - MORA REPUBLIC*",
-                `KPI: *${appState.currentModalTitle || "Detail Sales Order"}*`,
-                `Tanggal acuan: *${formatIndoDate(appState.refDate)}*`,
-                `Total transaksi: *${rows.length}*`,
+                "*MORAREPUBLIC | MONITORING SO*",
+                "*LAPORAN DETAIL TRANSAKSI*",
+                "━━━━━━━━━━━━━━━━━━━━",
+                "*KPI:* " + clean(appState.currentModalTitle),
+                "*Tanggal acuan:* " + formatIndoDate(appState.refDate),
+                "*Total transaksi:* " + rows.length + " SO",
                 "",
-                "*RINCIAN TRANSAKSI*"
+                "*RINGKASAN STATUS*"
             ];
+            Object.entries(statusCounts).sort((a,b) => b[1]-a[1] || a[0].localeCompare(b[0])).forEach(([status,count]) => {
+                lines.push("• " + status + ": *" + count + "*");
+            });
+            lines.push("", "━━━━━━━━━━━━━━━━━━━━", "*DAFTAR DETAIL SO*");
             if (!rows.length) {
-                lines.push("- Tidak ada data transaksi.");
+                lines.push("Tidak ada transaksi pada data yang dipilih.");
             } else {
-                rows.forEach((r, i) => {
+                rows.forEach((r,i) => {
                     lines.push(
-                        `${i + 1}. *Request No:* ${r.reqNo || "-"}`,
-                        `   Pelanggan: ${r.customer || "-"} | Cluster: ${r.cluster || "-"}`,
-                        `   FAB: ${r.fabStatus || "-"} | Request Date: ${r.reqDateRaw || "-"}`,
-                        `   Sales: ${r.ae || "-"} | DS: ${r.ds || "-"} | ASM: ${r.asm || "-"}`
+                        "*" + (i+1) + ". " + clean(r.reqNo) + "*",
+                        "   Pelanggan : " + clean(r.customer),
+                        "   Cluster   : " + clean(r.cluster),
+                        "   FAB Status: *" + clean(r.fabStatus) + "*",
+                        "   Request   : " + clean(r.reqDateRaw),
+                        "   Sales     : " + clean(r.ae),
+                        "   DS        : " + clean(r.ds),
+                        "   ASM       : " + clean(r.asm),
+                        " "
                     );
                 });
             }
-            lines.push("", "_Generated by Monitoring SO Surabaya 2_");
-            return lines.join("\\n");
+            lines.push("━━━━━━━━━━━━━━━━━━━━", "_Monitoring Sales Order Surabaya 2 • MoraRepublic_");
+            return lines.join("\n");
         }
 
         function openDetailWaReport() {
