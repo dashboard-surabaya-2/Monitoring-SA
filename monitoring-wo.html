@@ -3302,22 +3302,6 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
             const reset=document.getElementById('btn-reset-sample');if(reset)reset.classList.add('hidden');
             if(showMessage)showToast('CSV WO berhasil dimuat: '+mapped.length.toLocaleString('id-ID')+' WO.','success');
         }
-        async function handleWOCSVUpload(event) {
-            const input=event?.target,file=input?.files?.[0];if(!file)return;
-            try {
-                if(!/\.csv$/i.test(file.name))throw new Error('Pilih file berformat .CSV.');
-                const textData=await file.text();
-                if(/^\s*<(!doctype|html)/i.test(textData.slice(0,300)))throw new Error('File bukan CSV yang valid.');
-                if (!Object.keys(WO_MASTER_AREA_MAP).length) await loadWOMasterAreaMap();
-                const mapped=mapVendorWOCSV(window.parseCSVText(textData));
-                const record={fileName:file.name,dateKey:jakartaDateKey(),createdAt:Date.now(),blob:new Blob([textData],{type:'text/csv;charset=utf-8'})};
-                await saveWOUpload(record);
-                const latest=await getLatestWOUpload();
-                await activateWOCSVRecord(latest,false);
-                showToast('Upload berhasil: '+mapped.length.toLocaleString('id-ID')+' WO. Retensi maksimal 3 file per hari dan 2 tanggal kalender.','success');
-            } catch(err){console.error('Upload CSV WO gagal:',err);showToast('Upload CSV gagal: '+err.message,'error');}
-            finally{if(input)input.value='';}
-        }
 
         // ============================================================================
         // 10. INISIALISASI AWAL
