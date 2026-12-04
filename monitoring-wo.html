@@ -334,7 +334,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
 
                 <!-- Tombol Impor Excel/CSV & Ekspor CSV -->
                     <input id="wo-csv-file" type="file" accept=".csv,text/csv" class="hidden" onchange="handleWOCSVUpload(event)">
-                    <button type="button" onclick="document.getElementById('wo-csv-file').click()" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold rounded-xl shadow-sm transition">
+                    <button type="button" id="wo-upload-button" onclick="document.getElementById('wo-csv-file').click()" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold rounded-xl shadow-sm transition">
                         <i data-lucide="file-up" class="w-4 h-4"></i><span>Upload CSV WO</span>
                     </button>
 
@@ -3080,51 +3080,102 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
         // ========================================================================
         // SUMBER DATA CSV WO + RETENSI INDEXEDDB (2 HARI KALENDER, 3 FILE/HARI)
         // ========================================================================
-        const WO_DB_NAME = 'mora-monitoring-wo-csv';
-        const WO_DB_STORE = 'uploads';
+        const WO_CLOUD_API_URL = "https://script.google.com/macros/s/AKfycbwAKKYAKdhb2TZljvT1ACtqW34uI--xlrAeoXmriKZyc4KIH0B_rWvb6MEXWJKCzgPV/exec";
+        const WO_ADMIN_SESSION_KEY = "moraAdminDailySession";
+        let woCloudLoading = false;
+        let woCloudLastUpdatedAt = "";
         function jakartaDateKey(date = new Date()) {
             const parts = new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(date);
             const v = Object.fromEntries(parts.map(p=>[p.type,p.value]));
             return v.year + '-' + v.month + '-' + v.day;
         }
-        function openWOUploadDB() {
-            return new Promise((resolve,reject)=>{
-                const req=indexedDB.open(WO_DB_NAME,1);
-                req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains(WO_DB_STORE))db.createObjectStore(WO_DB_STORE,{keyPath:'id',autoIncrement:true});};
-                req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||new Error('IndexedDB gagal dibuka.'));
-            });
+        function readWOAdminSession() {
+            try {
+                const session = JSON.parse(localStorage.getItem(WO_ADMIN_SESSION_KEY) || "null");
+                if (!session || !session.sessionToken || session.dateJakarta !== jakartaDateKey() || Number(session.expiresAt || 0) <= Date.now()) return null;
+                return session;
+            } catch (err) { return null; }
         }
-        async function listWOUploads() {
-            const db=await openWOUploadDB();
-            return new Promise((resolve,reject)=>{const tx=db.transaction(WO_DB_STORE,'readonly'),req=tx.objectStore(WO_DB_STORE).getAll();req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error);tx.oncomplete=()=>db.close();});
+        function updateWOAdminUploadUi() {
+            const button = document.getElementById('wo-upload-button');
+            const input = document.getElementById('wo-csv-file');
+            const admin = !!readWOAdminSession();
+            if (button) button.classList.toggle('hidden', !admin);
+            if (input) input.disabled = !admin;
         }
-        async function deleteWOUpload(id) {
-            const db=await openWOUploadDB();
-            return new Promise((resolve,reject)=>{const tx=db.transaction(WO_DB_STORE,'readwrite');tx.objectStore(WO_DB_STORE).delete(id);tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>{db.close();reject(tx.error);};});
+        function loadWOCloudDataset(showMessage = false) {
+            if (woCloudLoading) return;
+            woCloudLoading = true;
+            const callbackName = '__moraWoCloud_' + Date.now() + '_' + Math.random().toString(36).slice(2);
+            const script = document.createElement('script');
+            let finished = false;
+            const finish = () => {
+                if (finished) return;
+                finished = true;
+                woCloudLoading = false;
+                if (script.parentNode) script.parentNode.removeChild(script);
+                try { delete window[callbackName]; } catch (err) { window[callbackName] = undefined; }
+            };
+            const timer = setTimeout(() => {
+                finish();
+                if (showMessage) showToast('Cloud WO tidak merespons. Periksa koneksi internet.', 'error');
+            }, 20000);
+            window[callbackName] = async payload => {
+                if (finished) return;
+                clearTimeout(timer);
+                finish();
+                if (payload && payload.ok && typeof payload.csv === 'string' && payload.csv.trim()) {
+                    try {
+                        const version = String(payload.updatedAt || payload.fileName || '');
+                        if (version !== woCloudLastUpdatedAt || !rawWorkOrders.length) {
+                            const record = {fileName: payload.fileName || 'Dataset WO Cloud.csv', createdAt: Date.now(), blob: new Blob([payload.csv], {type:'text/csv;charset=utf-8'})};
+                            await activateWOCSVRecord(record, false);
+                            woCloudLastUpdatedAt = version;
+                            const badge = document.getElementById('data-source-badge');
+                            if (badge) badge.title = 'Data bersama • diperbarui ' + (payload.updatedAt || '');
+                            if (showMessage) showToast('Data WO bersama berhasil diperbarui.', 'success');
+                        }
+                    } catch (err) {
+                        console.error('Gagal memproses CSV cloud WO:', err);
+                        showToast('Data cloud WO tidak dapat diproses: ' + err.message, 'error');
+                    }
+                } else if (!rawWorkOrders.length) {
+                    const badge = document.getElementById('data-source-badge');
+                    if (badge) badge.textContent = 'Menunggu upload CSV WO bersama';
+                    resetAllFilters(false);
+                    if (showMessage) showToast(payload && payload.message || 'Belum ada CSV WO di cloud.', 'info');
+                }
+            };
+            script.async = true;
+            script.src = WO_CLOUD_API_URL + '?dataset=wo&callback=' + encodeURIComponent(callbackName) + '&_=' + Date.now();
+            document.head.appendChild(script);
         }
-        async function saveWOUpload(record) {
-            const db=await openWOUploadDB();
-            const id=await new Promise((resolve,reject)=>{const tx=db.transaction(WO_DB_STORE,'readwrite'),req=tx.objectStore(WO_DB_STORE).add(record);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);tx.oncomplete=()=>db.close();});
-            await cleanupWOUploadRetention();
-            return id;
+        async function handleWOCSVUpload(event) {
+            const input=event?.target,file=input?.files?.[0];if(!file)return;
+            try {
+                const session = readWOAdminSession();
+                if (!session) throw new Error('Login admin harian diperlukan. Login melalui Monitoring SA terlebih dahulu.');
+                if (!/\.csv$/i.test(file.name)) throw new Error('Pilih file berformat .CSV.');
+                const textData = await file.text();
+                if (/^\s*<(!doctype|html)/i.test(textData.slice(0,300))) throw new Error('File bukan CSV yang valid.');
+                if (!Object.keys(WO_MASTER_AREA_MAP).length) await loadWOMasterAreaMap();
+                mapVendorWOCSV(window.parseCSVText(textData));
+                if (new Blob([textData]).size > 40 * 1024 * 1024) throw new Error('Ukuran CSV melebihi batas 40 MB.');
+                showToast('Mengirim CSV WO ke penyimpanan bersama...', 'info');
+                await fetch(WO_CLOUD_API_URL, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: {'Content-Type':'text/plain;charset=utf-8'},
+                    body: JSON.stringify({action:'upload',datasetKey:'wo',sessionToken:session.sessionToken,fileName:file.name,csv:textData})
+                });
+                setTimeout(() => loadWOCloudDataset(true), 1500);
+                showToast('Upload WO dikirim ke cloud. Memverifikasi data bersama...', 'success');
+            } catch(err) {
+                console.error('Upload CSV WO gagal:',err);
+                showToast('Upload CSV gagal: '+err.message,'error');
+            } finally { if(input) input.value=''; }
         }
-        async function cleanupWOUploadRetention() {
-            const rows=await listWOUploads(),today=jakartaDateKey();
-            const cutoff=new Date(today+'T00:00:00+07:00');
-            const allowed=new Set([0,1].map(n=>{const d=new Date(cutoff);d.setDate(d.getDate()-n);return jakartaDateKey(d);}));
-            const grouped={};
-            rows.forEach(x=>(grouped[x.dateKey] ||= []).push(x));
-            for(const row of rows) if(!allowed.has(row.dateKey)) await deleteWOUpload(row.id);
-            for(const [day,items] of Object.entries(grouped)) {
-                if(!allowed.has(day)) continue;
-                items.sort((a,b)=>a.createdAt-b.createdAt);
-                while(items.length>3){const oldest=items.shift();await deleteWOUpload(oldest.id);}
-            }
-        }
-        async function getLatestWOUpload() {
-            const rows=await listWOUploads();
-            return rows.sort((a,b)=>b.createdAt-a.createdAt)[0]||null;
-        }
+
         function normalizeWOHeader(value) {
             return String(value ?? '').replace(/^\\uFEFF/,'').normalize('NFKC').trim().toLowerCase().replace(/[^a-z0-9]/g,'');
         }
@@ -3271,21 +3322,29 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
         // ============================================================================
         // 10. INISIALISASI AWAL
         // ============================================================================
+        window.addEventListener('message', event => {
+            if (event.origin !== window.location.origin || event.source !== window.parent) return;
+            const message = event.data || {};
+            if (message.type === 'MORA_ADMIN_AUTH' && message.session) {
+                try { localStorage.setItem(WO_ADMIN_SESSION_KEY, JSON.stringify(message.session)); } catch (err) {}
+                updateWOAdminUploadUi();
+            } else if (message.type === 'MORA_ADMIN_LOGOUT') {
+                try { localStorage.removeItem(WO_ADMIN_SESSION_KEY); } catch (err) {}
+                updateWOAdminUploadUi();
+            }
+        });
         window.addEventListener('DOMContentLoaded', async () => {
             try {
                 await loadWOMasterAreaMap();
-                await cleanupWOUploadRetention();
-                const latest = await getLatestWOUpload();
-                if (latest) await activateWOCSVRecord(latest, false);
-                else {
-                    const badge = document.getElementById('data-source-badge');
-                    if (badge) badge.textContent = 'Menunggu upload CSV WO';
-                    resetAllFilters(false);
-                    showToast('Upload CSV Monitoring WO untuk mulai menggunakan dashboard.', 'info');
-                }
+                updateWOAdminUploadUi();
+                loadWOCloudDataset(false);
+                setInterval(() => { updateWOAdminUploadUi(); loadWOCloudDataset(false); }, 60000);
+                window.addEventListener('storage', event => {
+                    if (event.key === WO_ADMIN_SESSION_KEY) updateWOAdminUploadUi();
+                });
             } catch (err) {
-                console.error('Gagal memuat penyimpanan CSV Monitoring WO:', err);
-                showToast('Penyimpanan CSV tidak dapat dibuka: ' + err.message, 'error');
+                console.error('Gagal menginisialisasi Monitoring WO Cloud:', err);
+                showToast('Monitoring WO gagal diinisialisasi: ' + err.message, 'error');
             }
         });
     
