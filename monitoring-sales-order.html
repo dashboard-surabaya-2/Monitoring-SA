@@ -807,6 +807,7 @@
         let cloudRequestSequence = 0;
         let cloudRequestTimeout = null;
         let lastCloudUpdatedAt = "";
+        let cloudMetaCheckInProgress = false;
 
         function setCloudStatus(message, tone = "neutral") {
             const el = document.getElementById("cloudSyncStatus");
@@ -903,7 +904,7 @@
 
                 if (payload && payload.ok && typeof payload.csv === "string" && payload.csv.trim()) {
                     try {
-                        const cloudVersion = String(payload.updatedAt || payload.fileName || "");
+                        const cloudVersion = String(payload.version || payload.updatedAt || payload.fileName || "");
                         if (cloudVersion !== lastCloudUpdatedAt || !appState.allRecords.length) {
                             appState.fileName = payload.fileName || "Dataset cloud";
                             ingestCsvText(payload.csv, appState.fileName);
@@ -1066,6 +1067,8 @@
                 updateAdminUi(false);
             }
         });
+        // Pemeriksaan metadata ringan setiap 10 detik hanya saat dashboard SO aktif.
+        setInterval(checkCloudDatasetVersion, 10000);
 
         function handleGoogleCredentialResponse(response) {
             if (!response || !response.credential) return;
@@ -1117,6 +1120,35 @@
             if (event.key === ADMIN_CREDENTIAL_KEY) enforceDailyAdminExpiry();
         });
         setInterval(enforceDailyAdminExpiry, 15000);
+
+        function checkCloudDatasetVersion() {
+            if (!dashboardIsActive || cloudMetaCheckInProgress || !isCloudConfigured()) return;
+            cloudMetaCheckInProgress = true;
+            const requestId = ++cloudRequestSequence;
+            const callbackName = "__moraSoMetaCallback_" + requestId;
+            const script = document.createElement("script");
+            let completed = false;
+            const finish = () => {
+                if (completed) return;
+                completed = true;
+                cloudMetaCheckInProgress = false;
+                if (script.parentNode) script.parentNode.removeChild(script);
+                try { delete window[callbackName]; } catch (ignored) { window[callbackName] = undefined; }
+            };
+            const timer = setTimeout(finish, 8000);
+            window[callbackName] = payload => {
+                if (completed) return;
+                clearTimeout(timer);
+                finish();
+                if (!payload || !payload.ok) return;
+                const version = String(payload.version || payload.updatedAt || payload.fileName || "");
+                if (version && version !== lastCloudUpdatedAt) loadCloudDataset(false);
+            };
+            script.async = true;
+            script.onerror = () => { clearTimeout(timer); finish(); };
+            script.src = CLOUD_API_URL + "?dataset=so&meta=1&callback=" + encodeURIComponent(callbackName) + "&_=" + Date.now();
+            document.head.appendChild(script);
+        }
 
         function uploadCsvToCloud(file) {
             if (!isCloudConfigured()) {
