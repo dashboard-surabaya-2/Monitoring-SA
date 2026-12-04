@@ -3115,56 +3115,122 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
             }).format(date) + ' WIB';
         }
 
-        function loadWOCloudDataset(showMessage = false) {
+        const WO_CACHE_DB_NAME = 'mora-wo-cloud-cache-v1';
+        function openWOCloudCacheDB() {
+            return new Promise((resolve, reject) => {
+                const request = indexedDB.open(WO_CACHE_DB_NAME, 1);
+                request.onupgradeneeded = () => {
+                    const db = request.result;
+                    if (!db.objectStoreNames.contains('dataset')) db.createObjectStore('dataset', {keyPath:'id'});
+                };
+                request.onsuccess = () => resolve(request.result);
+                request.onerror = () => reject(request.error || new Error('Cache browser tidak dapat dibuka.'));
+            });
+        }
+        async function readWOCloudCache() {
+            const db = await openWOCloudCacheDB();
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction('dataset', 'readonly');
+                const request = tx.objectStore('dataset').get('latest');
+                request.onsuccess = () => { db.close(); resolve(request.result || null); };
+                request.onerror = () => { db.close(); reject(request.error); };
+            });
+        }
+        async function writeWOCloudCache(payload) {
+            const db = await openWOCloudCacheDB();
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction('dataset', 'readwrite');
+                tx.objectStore('dataset').put({
+                    id:'latest', csv:payload.csv, fileName:payload.fileName || 'Dataset WO Cloud.csv',
+                    updatedAt:payload.updatedAt || '', cachedAt:Date.now()
+                });
+                tx.oncomplete = () => { db.close(); resolve(); };
+                tx.onerror = () => { db.close(); reject(tx.error); };
+            });
+        }
+        function requestWOCloudJSONP(query) {
+            return new Promise((resolve, reject) => {
+                const callbackName = '__moraWoCloud_' + Date.now() + '_' + Math.random().toString(36).slice(2);
+                const script = document.createElement('script');
+                let settled = false;
+                const finish = (error, payload) => {
+                    if (settled) return;
+                    settled = true;
+                    clearTimeout(timer);
+                    if (script.parentNode) script.parentNode.removeChild(script);
+                    try { delete window[callbackName]; } catch (err) { window[callbackName] = undefined; }
+                    if (error) reject(error); else resolve(payload);
+                };
+                const timer = setTimeout(() => finish(new Error('Cloud WO tidak merespons.')), 20000);
+                window[callbackName] = payload => finish(null, payload);
+                script.onerror = () => finish(new Error('Gagal menghubungi server cloud WO.'));
+                script.async = true;
+                script.src = WO_CLOUD_API_URL + query + '&callback=' + encodeURIComponent(callbackName) + '&_=' + Date.now();
+                document.head.appendChild(script);
+            });
+        }
+        function updateWOCloudBadge(fileName, updatedAt) {
+            const badge = document.getElementById('data-source-badge');
+            if (!badge) return;
+            const uploadTime = formatWOUploadTime(updatedAt);
+            badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span> CSV • ' +
+                rawWorkOrders.length.toLocaleString('id-ID') + ' WO • ' + (fileName || 'Dataset WO Cloud.csv') +
+                ' • Terakhir upload: ' + uploadTime;
+            badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200';
+            badge.title = 'Data bersama • terakhir diupload ' + uploadTime;
+        }
+        async function loadWOCloudDataset(showMessage = false) {
             if (woCloudLoading) return;
             woCloudLoading = true;
-            const callbackName = '__moraWoCloud_' + Date.now() + '_' + Math.random().toString(36).slice(2);
-            const script = document.createElement('script');
-            let finished = false;
-            const finish = () => {
-                if (finished) return;
-                finished = true;
-                woCloudLoading = false;
-                if (script.parentNode) script.parentNode.removeChild(script);
-                try { delete window[callbackName]; } catch (err) { window[callbackName] = undefined; }
-            };
-            const timer = setTimeout(() => {
-                finish();
-                if (showMessage) showToast('Cloud WO tidak merespons. Periksa koneksi internet.', 'error');
-            }, 20000);
-            window[callbackName] = async payload => {
-                if (finished) return;
-                clearTimeout(timer);
-                finish();
-                if (payload && payload.ok && typeof payload.csv === 'string' && payload.csv.trim()) {
-                    try {
-                        const version = String(payload.updatedAt || payload.fileName || '');
-                        if (version !== woCloudLastUpdatedAt || !rawWorkOrders.length) {
-                            const record = {fileName: payload.fileName || 'Dataset WO Cloud.csv', createdAt: Date.now(), blob: new Blob([payload.csv], {type:'text/csv;charset=utf-8'})};
-                            await activateWOCSVRecord(record, false);
-                            woCloudLastUpdatedAt = version;
-                            const badge = document.getElementById('data-source-badge');
-                            if (badge) {
-                                const uploadTime = formatWOUploadTime(payload.updatedAt);
-                                badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span> CSV • ' + rawWorkOrders.length.toLocaleString('id-ID') + ' WO • ' + (payload.fileName || 'Dataset WO Cloud.csv') + ' • Terakhir upload: ' + uploadTime;
-                                badge.title = 'Data bersama • terakhir diupload ' + uploadTime;
-                            }
-                            if (showMessage) showToast('Data WO bersama berhasil diperbarui.', 'success');
-                        }
-                    } catch (err) {
-                        console.error('Gagal memproses CSV cloud WO:', err);
-                        showToast('Data cloud WO tidak dapat diproses: ' + err.message, 'error');
+            try {
+                // Cek metadata kecil terlebih dahulu; CSV besar hanya diunduh jika versinya berubah.
+                const meta = await requestWOCloudJSONP('?dataset=wo&meta=1');
+                if (!meta || !meta.ok) {
+                    if (!rawWorkOrders.length) {
+                        const badge = document.getElementById('data-source-badge');
+                        if (badge) badge.textContent = 'Menunggu upload CSV WO bersama';
+                        resetAllFilters(false);
                     }
-                } else if (!rawWorkOrders.length) {
-                    const badge = document.getElementById('data-source-badge');
-                    if (badge) badge.textContent = 'Menunggu upload CSV WO bersama';
-                    resetAllFilters(false);
-                    if (showMessage) showToast(payload && payload.message || 'Belum ada CSV WO di cloud.', 'info');
+                    if (showMessage) showToast(meta && meta.message || 'Belum ada CSV WO di cloud.', 'info');
+                    return;
                 }
-            };
-            script.async = true;
-            script.src = WO_CLOUD_API_URL + '?dataset=wo&callback=' + encodeURIComponent(callbackName) + '&_=' + Date.now();
-            document.head.appendChild(script);
+                const version = String(meta.updatedAt || meta.fileName || '');
+                if (version === woCloudLastUpdatedAt && rawWorkOrders.length) {
+                    updateWOCloudBadge(meta.fileName, meta.updatedAt);
+                    return;
+                }
+                let cached = null;
+                try { cached = await readWOCloudCache(); } catch (cacheError) { console.warn('Cache WO tidak tersedia:', cacheError); }
+                if (cached && cached.updatedAt === version && cached.csv) {
+                    await activateWOCSVRecord({
+                        fileName:cached.fileName, createdAt:cached.cachedAt || Date.now(),
+                        blob:new Blob([cached.csv], {type:'text/csv;charset=utf-8'})
+                    }, false);
+                    woCloudLastUpdatedAt = version;
+                    updateWOCloudBadge(meta.fileName, meta.updatedAt);
+                    if (showMessage) showToast('Data WO terbaru dimuat dari cache; versi cloud sudah cocok.', 'success');
+                    return;
+                }
+                const payload = await requestWOCloudJSONP('?dataset=wo');
+                if (!payload || !payload.ok || typeof payload.csv !== 'string' || !payload.csv.trim()) {
+                    throw new Error(payload && payload.message || 'CSV WO tidak ditemukan di cloud.');
+                }
+                const record = {
+                    fileName:payload.fileName || 'Dataset WO Cloud.csv',
+                    createdAt:Date.now(),
+                    blob:new Blob([payload.csv], {type:'text/csv;charset=utf-8'})
+                };
+                await activateWOCSVRecord(record, false);
+                woCloudLastUpdatedAt = String(payload.updatedAt || payload.fileName || '');
+                updateWOCloudBadge(payload.fileName, payload.updatedAt);
+                try { await writeWOCloudCache(payload); } catch (cacheError) { console.warn('Gagal menyimpan cache WO:', cacheError); }
+                if (showMessage) showToast('Data WO cloud berhasil diperbarui.', 'success');
+            } catch (err) {
+                console.error('Gagal memuat dataset cloud WO:', err);
+                if (showMessage) showToast(err.message || 'Gagal memuat data WO cloud.', 'error');
+            } finally {
+                woCloudLoading = false;
+            }
         }
         async function handleWOCSVUpload(event) {
             const input=event?.target,file=input?.files?.[0];if(!file)return;
@@ -3339,7 +3405,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
                 await loadWOMasterAreaMap();
                 updateWOAdminUploadUi();
                 loadWOCloudDataset(false);
-                setInterval(() => { updateWOAdminUploadUi(); loadWOCloudDataset(false); }, 60000);
+                setInterval(() => { updateWOAdminUploadUi(); loadWOCloudDataset(false); }, 300000);
                 window.addEventListener('storage', event => {
                     if (event.key === WO_ADMIN_SESSION_KEY) updateWOAdminUploadUi();
                 });
