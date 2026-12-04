@@ -87,8 +87,6 @@ function doGet(e) {
   }
   if (dataset === "wo") {
     try {
-      const todayJakarta = Utilities.formatDate(new Date(), ADMIN_TIME_ZONE, "yyyy-MM-dd");
-      if (PROP.getProperty(WO_LAST_CLEANUP_DATE_PROP) !== todayJakarta) cleanupWORetention_();
       const fileId=PROP.getProperty(WO_LATEST_FILE_PROP);
       if (!fileId) return jsonp_(callback,{ok:false,dataset:"wo",message:"Belum ada dataset WO di cloud.",lastUploadStatus:getWOLastUploadStatus_()});
       const file=DriveApp.getFileById(fileId);
@@ -190,14 +188,32 @@ function doPost(e) {
       if (!folderId) throw new Error("Folder WO belum dibuat. Jalankan setupBackend() pada Apps Script.");
       const folder=DriveApp.getFolderById(folderId);
       const name=String(body.fileName||"monitoring-wo.csv").replace(/[\\/:*?"<>|]/g,"_").slice(0,120);
+      if (!/\.csv$/i.test(name)) throw new Error("Nama file harus berakhiran .CSV.");
       const lock=LockService.getScriptLock(); lock.waitLock(30000);
       let newFile;
       try {
+        // Simpan dan aktifkan file baru terlebih dahulu. File lama tetap aman jika pembuatan gagal.
         newFile=folder.createFile(Utilities.newBlob(csv,"text/csv",name));
+        const previousActiveId=PROP.getProperty(WO_LATEST_FILE_PROP);
         PROP.setProperty(WO_LATEST_FILE_PROP,newFile.getId());
-        cleanupWORetention_();
+
+        // Hapus hanya file CSV lama. Master mapping JSON dan file non-CSV tidak disentuh.
+        const it=folder.getFiles();
+        while(it.hasNext()) {
+          const oldFile=it.next();
+          if (oldFile.getId()===newFile.getId()) continue;
+          if (!/\.csv$/i.test(oldFile.getName())) continue;
+          try { oldFile.setTrashed(true); }
+          catch(cleanupError) { Logger.log("Gagal menghapus CSV WO lama "+oldFile.getName()+": "+cleanupError.message); }
+        }
+      } catch(uploadError) {
+        // Jika penyimpanan baru gagal sebelum aktif, pertahankan pointer lama.
+        if (newFile) {
+          try { PROP.setProperty(WO_LATEST_FILE_PROP,newFile.getId()); } catch(ignore) {}
+        }
+        throw uploadError;
       } finally { lock.releaseLock(); }
-      saveWOLastUploadStatus_({ok:true,fileName:newFile.getName(),timestamp:Date.now(),message:"WO tersimpan. Retensi maksimal 3 file per hari dan 2 tanggal kalender."});
+      saveWOLastUploadStatus_({ok:true,fileName:newFile.getName(),timestamp:Date.now(),message:"WO berhasil diperbarui. Hanya 1 CSV terbaru yang disimpan; Master Mapping tetap aman."});
       return ContentService.createTextOutput(JSON.stringify({ok:true,datasetKey:"wo",fileName:newFile.getName(),updatedAt:newFile.getLastUpdated().toISOString()})).setMimeType(ContentService.MimeType.JSON);
     }
 
@@ -223,22 +239,19 @@ function cleanupOldCsvFiles_(folder,maxFiles) {
   files.sort((a,b)=>b.created-a.created);
   for(let i=maxFiles;i<files.length;i++){try{const id=files[i].file.getId();files[i].file.setTrashed(true);if(PROP.getProperty(DATA_FILE_PROP)===id)PROP.setProperty(DATA_FILE_PROP,files[0].file.getId());}catch(err){Logger.log("Gagal menghapus file SO lama: "+err.message);}}
 }
-/** WO: keep max 3 files per Jakarta calendar day, and only today plus yesterday. */
-/** WO: keep only the 3 most recent CSV files in the shared folder, regardless of upload date. */
+/** WO CSV cleanup is performed only after a new CSV is saved and activated. */
 function cleanupWORetention_() {
   const folderId=PROP.getProperty(WO_FOLDER_PROP); if(!folderId)return;
   const folder=DriveApp.getFolderById(folderId);
-  const files=[],it=folder.getFiles();
-  while(it.hasNext()){const file=it.next();files.push({file:file,created:file.getDateCreated().getTime()});}
-  files.sort((a,b)=>b.created-a.created);
-  for(let i=3;i<files.length;i++) {
-    try { files[i].file.setTrashed(true); }
-    catch(err) { Logger.log("Gagal menghapus file WO lama: "+err.message); }
+  const activeId=PROP.getProperty(WO_LATEST_FILE_PROP);
+  const it=folder.getFiles();
+  while(it.hasNext()) {
+    const file=it.next();
+    if(file.getId()===activeId || !/\\.csv$/i.test(file.getName())) continue;
+    try { file.setTrashed(true); }
+    catch(err) { Logger.log("Gagal menghapus CSV WO lama: "+err.message); }
   }
-  if(files.length) PROP.setProperty(WO_LATEST_FILE_PROP,files[0].file.getId());
-  else PROP.deleteProperty(WO_LATEST_FILE_PROP);
-  const today=Utilities.formatDate(new Date(),ADMIN_TIME_ZONE,"yyyy-MM-dd");
-  PROP.setProperty(WO_LAST_CLEANUP_DATE_PROP,today);
+  PROP.setProperty(WO_LAST_CLEANUP_DATE_PROP,Utilities.formatDate(new Date(),ADMIN_TIME_ZONE,"yyyy-MM-dd"));
 }
 function saveLastUploadStatus_(status){PROP.setProperty(LAST_UPLOAD_STATUS_PROP,JSON.stringify(status));}
 function getLastUploadStatus_(){try{return JSON.parse(PROP.getProperty(LAST_UPLOAD_STATUS_PROP)||"null");}catch(err){return null;}}
