@@ -63,4 +63,40 @@ function scheduleDailyCleanup(){if(cleanupTimer)clearTimeout(cleanupTimer);const
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&db){pruneUploads().then(refreshUploadList).catch(()=>{});}});
 rebuildRows();populateFilters();
 apply();initStorage();
-</script></body></html>
+</script>
+<!-- Global Escape support for future and dynamically-created SO dialogs/popups -->
+<script>
+document.addEventListener('keydown', function (event) {
+  if (event.key !== 'Escape' || event.isComposing) return;
+  const visible = el => {
+    if (!el) return false;
+    const style = getComputedStyle(el);
+    return style.display !== 'none' && style.visibility !== 'hidden' &&
+      !el.hidden && el.getAttribute('aria-hidden') !== 'true';
+  };
+  // Native dialog first.
+  const dialogs = [...document.querySelectorAll('dialog[open]')].filter(visible);
+  if (dialogs.length) {
+    dialogs[dialogs.length - 1].close();
+    event.preventDefault();
+    return;
+  }
+  // Generic modal / popup overlays, including elements inserted dynamically.
+  const candidates = [...document.querySelectorAll(
+    '[aria-modal="true"], [role="dialog"], [data-modal], [data-popup], .modal.show, .popup.show'
+  )].filter(visible);
+  if (!candidates.length) return;
+  const top = candidates[candidates.length - 1];
+  const close = top.querySelector(
+    '[data-close], [aria-label="Tutup"], [aria-label="Close"], .close, button[title="Tutup"], button[title="Close"]'
+  );
+  if (close) close.click();
+  else {
+    top.setAttribute('aria-hidden', 'true');
+    top.hidden = true;
+  }
+  event.preventDefault();
+});
+</script>
+
+</body></html>
