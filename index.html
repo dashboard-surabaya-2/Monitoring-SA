@@ -1403,10 +1403,12 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
       const dayCurrentTotals = Array(daysInMonth).fill(0);
       const dayPreviousTotals = Array(daysInMonth).fill(0);
       let grandCurrent = 0, grandPrevious = 0;
-      const cell = (value, available, delta = false) => {
+      const cell = (value, available, delta = false, highlightZero = false) => {
         if (!available) return '<td class="px-2 py-2 text-center border-b border-slate-100 dark:border-slate-800 text-slate-300 dark:text-slate-700">—</td>';
-        const tone = delta ? (value > 0 ? 'text-emerald-600 dark:text-emerald-400' : value < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-400') : (value > 0 ? 'text-cyan-600 dark:text-cyan-300' : 'text-slate-400 dark:text-slate-500');
-        return '<td class="px-2 py-2 text-center border-b border-slate-100 dark:border-slate-800 font-mono font-semibold ' + tone + '">' + (delta && value > 0 ? '+' : '') + value + '</td>';
+        const isZeroAlert = highlightZero && !delta && Number(value) === 0;
+        const tone = isZeroAlert ? 'text-white' : (delta ? (value > 0 ? 'text-emerald-600 dark:text-emerald-400' : value < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-400') : (value > 0 ? 'text-cyan-600 dark:text-cyan-300' : 'text-slate-400 dark:text-slate-500'));
+        const alertStyle = isZeroAlert ? ' style="background-color:#dc2626;color:#ffffff;border-radius:6px;"' : '';
+        return '<td' + alertStyle + ' class="px-2 py-2 text-center border-b border-slate-100 dark:border-slate-800 font-mono font-semibold ' + tone + '">' + (delta && value > 0 ? '+' : '') + value + '</td>';
       };
       const dayHeaders = Array.from({length: daysInMonth}, (_, i) =>
         '<th colspan="3" class="px-2 py-2 text-center min-w-[126px] border-b border-slate-200 dark:border-slate-700">' + String(i + 1).padStart(2, '0') + '</th>'
@@ -1432,8 +1434,8 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
           const previousAvailable = i < previousCutoff && i < previousPeriod.days;
           if (currentAvailable) dayCurrentTotals[i] += current[i];
           if (previousAvailable) dayPreviousTotals[i] += previous[i];
-          return cell(current[i], currentAvailable) +
-            cell(previous[i], previousAvailable) +
+          return cell(current[i], currentAvailable, false, true) +
+            cell(previous[i], previousAvailable, false, true) +
             cell(current[i] - previous[i], currentAvailable && previousAvailable, true);
         }).join('');
         return '<tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40"><th class="sticky left-0 z-10 text-left px-3 py-2 border-b border-r border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 font-semibold whitespace-nowrap">' + escapeText(name) + '</th>' +
@@ -1443,7 +1445,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
       const footerCells = Array.from({length:daysInMonth}, (_,i) => {
         const currentAvailable = i < currentCutoff;
         const previousAvailable = i < previousCutoff && i < previousPeriod.days;
-        return cell(dayCurrentTotals[i], currentAvailable) + cell(dayPreviousTotals[i], previousAvailable) +
+        return cell(dayCurrentTotals[i], currentAvailable, false, true) + cell(dayPreviousTotals[i], previousAvailable, false, true) +
           cell(dayCurrentTotals[i] - dayPreviousTotals[i], currentAvailable && previousAvailable, true);
       }).join('');
       foot.innerHTML = '<tr class="bg-slate-100 dark:bg-slate-950 font-extrabold"><th class="sticky left-0 z-10 text-left px-3 py-2 border-t border-r border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-950">TOTAL SA</th>' +
