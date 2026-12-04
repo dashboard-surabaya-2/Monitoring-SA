@@ -1620,7 +1620,9 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
             }
             const fmt = value => Number(value || 0).toLocaleString("id-ID");
             const safe = value => String(value).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
-            tbody.innerHTML = rows.map((r,index) =>
+            // Tampilkan hanya 10 cluster teratas agar tabel lebih ringkas di layar.
+            const topRows = rows.slice(0, 10);
+            tbody.innerHTML = topRows.map((r,index) =>
                 "<tr class='hover:bg-amber-50/60 transition'>"+
                 "<td class='px-3 py-3 text-center font-extrabold "+(index<3?"text-amber-600":"text-slate-500")+"'>"+(index+1)+"</td>"+
                 "<td class='px-3 py-3 font-bold text-slate-800'>"+safe(r.name)+"</td>"+
@@ -1631,7 +1633,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
                 "<td class='px-3 py-3 text-center font-semibold text-amber-700'>"+fmt(r.progress)+"</td>"+
                 "<td class='px-3 py-3 text-center font-semibold text-slate-600'>"+fmt(r.cancelled)+"</td>"+
                 "<td class='px-3 py-3 text-center font-semibold text-rose-700'>"+fmt(r.unsuccessful)+"</td></tr>").join("");
-            const totals = rows.reduce((sum,r) => {
+            const totals = topRows.reduce((sum,r) => {
                 ["total","clean","completed","newCount","progress","cancelled","unsuccessful"].forEach(k => sum[k]+=r[k]);
                 return sum;
             },{total:0,repTotal:0,clean:0,completed:0,newCount:0,progress:0,cancelled:0,unsuccessful:0});
