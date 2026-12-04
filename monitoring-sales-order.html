@@ -1053,7 +1053,8 @@
                 const shouldBeActive = message.active === true;
                 if (shouldBeActive && !dashboardIsActive) {
                     dashboardIsActive = true;
-                    loadCloudDataset();
+                    if (lastCloudUpdatedAt) checkCloudDatasetVersion();
+                    else loadCloudDataset();
                 } else if (!shouldBeActive) {
                     dashboardIsActive = false;
                 }
