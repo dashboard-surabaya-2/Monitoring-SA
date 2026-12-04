@@ -3052,5 +3052,63 @@ window.addEventListener("load",()=>{
 })();
 </script>
 
+
+<!-- Standardized popup report actions: WhatsApp, TXT, PNG -->
+<script>
+(function(){
+  const CONFIG={"ids":["saDetailModal","waModal","saImageReportModal"],"saDetailModal":{"panel":":scope > div"},"waModal":{"panel":":scope > div"},"saImageReportModal":{"panel":":scope > div"}};
+  const $=id=>document.getElementById(id);
+  function isVisible(el){if(!el)return false;const s=getComputedStyle(el);return s.display!=='none'&&s.visibility!=='hidden'&&!el.hidden;}
+  function reportText(id,panel){
+    if(id==='waModal'){
+      const ta=panel.querySelector('textarea');if(ta&&ta.value.trim())return ta.value.trim();
+    }
+    if(id==='saImageReportModal' && CONFIG[id]?.textFn){
+      try{return CONFIG[id].textFn();}catch(e){}
+    }
+    const clone=panel.cloneNode(true);
+    clone.querySelectorAll('[data-export-toolbar],button,a').forEach(n=>n.remove());
+    clone.querySelectorAll('input').forEach(n=>{n.replaceWith(document.createTextNode(n.value||''));});
+    clone.querySelectorAll('textarea').forEach(n=>{n.replaceWith(document.createTextNode(n.value||n.textContent||''));});
+    const raw=(clone.innerText||clone.textContent||'').replace(/[\\t ]+\\n/g,'\\n').replace(/\\n{3,}/g,'\\n\\n').trim();
+    return ('*MORAREPUBLIC • REPORT SA*\\n' + raw).trim();
+  }
+  function downloadText(text,id){
+    const blob=new Blob([text+'\\n'],{type:'text/plain;charset=utf-8'});
+    const url=URL.createObjectURL(blob),a=document.createElement('a');
+    a.href=url;a.download='MoraRepublic_SA_'+id+'_'+new Date().toISOString().slice(0,10)+'.txt';
+    document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+  }
+  async function downloadImage(panel,id){
+    if(!window.html2canvas)throw new Error('Fitur gambar belum termuat. Reload dashboard lalu coba lagi.');
+    const canvas=await html2canvas(panel,{scale:2,useCORS:true,backgroundColor:'#ffffff',logging:false,
+      ignoreElements:el=>el.hasAttribute&&el.hasAttribute('data-export-toolbar')});
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+    if(!blob)throw new Error('Gagal membuat gambar report.');
+    const url=URL.createObjectURL(blob),a=document.createElement('a');
+    a.href=url;a.download='MoraRepublic_SA_'+id+'_'+new Date().toISOString().slice(0,10)+'.png';
+    document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+  }
+  function addActions(id){
+    const modal=$(id);if(!modal||!isVisible(modal))return;
+    const panel=modal.querySelector(CONFIG[id]?.panel||':scope > div')||modal.firstElementChild;
+    if(!panel||panel.querySelector('[data-export-toolbar]'))return;
+    const bar=document.createElement('div');bar.dataset.exportToolbar='1';
+    bar.style.cssText='display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end;padding:10px 14px;border-top:1px solid #cbd5e1;background:#f8fafc;color:#0f172a;position:relative;z-index:2';
+    const status=document.createElement('span');status.style.cssText='font:600 11px system-ui;color:#64748b;margin-right:auto';status.textContent='Report siap dibagikan atau diunduh';
+    const btn=(text,bg,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=text;b.style.cssText='border:0;border-radius:9px;padding:9px 12px;background:'+bg+';color:white;font:700 11px system-ui;cursor:pointer';b.addEventListener('click',async()=>{b.disabled=true;try{await fn();status.textContent='Berhasil diproses';}catch(e){status.textContent=e.message||'Gagal memproses report';}finally{b.disabled=false;}});return b;};
+    bar.append(status,
+      btn('Kirim WA Group','#16a34a',()=>{const text=reportText(id,panel);window.open('https://wa.me/?text='+encodeURIComponent(text),'_blank','noopener,noreferrer');}),
+      btn('Download Text','#2563eb',()=>downloadText(reportText(id,panel),id)),
+      btn('Download Gambar','#4f46e5',()=>downloadImage(panel,id))
+    );
+    panel.appendChild(bar);
+  }
+  function scan(){CONFIG.ids.forEach(addActions);}
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',scan);else scan();
+  new MutationObserver(scan).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['class','style','aria-hidden']});
+})();
+</script>
+
 </body>
 </html>
