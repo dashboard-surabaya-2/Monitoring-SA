@@ -1402,8 +1402,8 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
         '<th colspan="3" class="px-2 py-2 text-center min-w-[126px] border-b border-slate-200 dark:border-slate-700">' + String(i + 1).padStart(2, '0') + '</th>'
       ).join('');
       const subHeaders = Array.from({length: daysInMonth}, () =>
-        '<th class="px-2 py-1 text-center min-w-[42px] text-cyan-600 dark:text-cyan-300">' + currentPeriod.month.toString().padStart(2,'0') + '</th>' +
-        '<th class="px-2 py-1 text-center min-w-[42px] text-indigo-600 dark:text-indigo-300">' + previousPeriod.month.toString().padStart(2,'0') + '</th>' +
+        '<th class="px-2 py-1 text-center min-w-[42px] text-cyan-600 dark:text-cyan-300">' + MONTH_NAMES_ID[currentPeriod.month - 1].slice(0,3).toUpperCase() + '</th>' +
+        '<th class="px-2 py-1 text-center min-w-[42px] text-indigo-600 dark:text-indigo-300">' + MONTH_NAMES_ID[previousPeriod.month - 1].slice(0,3).toUpperCase() + '</th>' +
         '<th class="px-2 py-1 text-center min-w-[42px]">Δ</th>'
       ).join('');
       head.innerHTML =
