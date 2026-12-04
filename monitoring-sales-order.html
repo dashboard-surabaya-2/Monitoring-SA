@@ -1976,43 +1976,67 @@
         function buildDetailWaMessage() {
             const rows = appState.currentModalVisibleRows || appState.currentModalRows || [];
             const clean = value => String(value == null || value === "" ? "-" : value).replace(/[\r\n]+/g, " ").trim();
-            const statusCounts = {};
+            const asmGroups = new Map();
+
             rows.forEach(r => {
-                const status = clean(r.fabStatus);
-                statusCounts[status] = (statusCounts[status] || 0) + 1;
+                const asmName = clean(r.asm);
+                const aeName = clean(r.ae);
+                if (!asmGroups.has(asmName)) asmGroups.set(asmName, new Map());
+                const aeGroups = asmGroups.get(asmName);
+                if (!aeGroups.has(aeName)) aeGroups.set(aeName, []);
+                aeGroups.get(aeName).push(r);
             });
+
+            const sortedAsm = Array.from(asmGroups.entries()).sort((a,b) => a[0].localeCompare(b[0], "id"));
             const lines = [
                 "*MORAREPUBLIC | MONITORING SO*",
-                "*LAPORAN DETAIL TRANSAKSI*",
+                "*LAPORAN DETAIL SALES ORDER*",
                 "━━━━━━━━━━━━━━━━━━━━",
                 "*KPI:* " + clean(appState.currentModalTitle),
                 "*Tanggal acuan:* " + formatIndoDate(appState.refDate),
                 "*Total transaksi:* " + rows.length + " SO",
+                "*Total ASM:* " + sortedAsm.length,
                 "",
-                "*RINGKASAN STATUS*"
+                "━━━━━━━━━━━━━━━━━━━━"
             ];
-            Object.entries(statusCounts).sort((a,b) => b[1]-a[1] || a[0].localeCompare(b[0])).forEach(([status,count]) => {
-                lines.push("• " + status + ": *" + count + "*");
-            });
-            lines.push("", "━━━━━━━━━━━━━━━━━━━━", "*DAFTAR DETAIL SO*");
-            if (!rows.length) {
-                lines.push("Tidak ada transaksi pada data yang dipilih.");
-            } else {
-                rows.forEach((r,i) => {
+
+            sortedAsm.forEach(([asmName, aeGroups], asmIndex) => {
+                const asmRows = Array.from(aeGroups.values()).reduce((sum, list) => sum + list.length, 0);
+                lines.push(
+                    "",
+                    "*" + (asmIndex + 1) + ". ASM: " + asmName + "*",
+                    "*Total ASM: " + asmRows + " SO*"
+                );
+
+                const sortedAe = Array.from(aeGroups.entries()).sort((a,b) => a[0].localeCompare(b[0], "id"));
+                sortedAe.forEach(([aeName, aeRows], aeIndex) => {
+                    const statusCounts = {};
+                    aeRows.forEach(r => {
+                        const status = clean(r.fabStatus);
+                        statusCounts[status] = (statusCounts[status] || 0) + 1;
+                    });
                     lines.push(
-                        "*" + (i+1) + ". " + clean(r.reqNo) + "*",
-                        "   Pelanggan : " + clean(r.customer),
-                        "   Cluster   : " + clean(r.cluster),
-                        "   FAB Status: *" + clean(r.fabStatus) + "*",
-                        "   Request   : " + clean(r.reqDateRaw),
-                        "   Sales     : " + clean(r.ae),
-                        "   DS        : " + clean(r.ds),
-                        "   ASM       : " + clean(r.asm),
-                        " "
+                        "",
+                        "  *" + (asmIndex + 1) + "." + (aeIndex + 1) + " AE: " + aeName + " — " + aeRows.length + " SO*"
                     );
+                    Object.entries(statusCounts).sort((a,b) => b[1]-a[1] || a[0].localeCompare(b[0])).forEach(([status,count]) => {
+                        lines.push("     • " + status + ": " + count);
+                    });
+                    aeRows.forEach((r,i) => {
+                        lines.push(
+                            "     " + (i+1) + ") *" + clean(r.reqNo) + "*",
+                            "        Pelanggan: " + clean(r.customer),
+                            "        Cluster: " + clean(r.cluster),
+                            "        Request Date: " + clean(r.reqDateRaw),
+                            "        FAB: " + clean(r.fabStatus) + " | DS: " + clean(r.ds)
+                        );
+                    });
                 });
-            }
-            lines.push("━━━━━━━━━━━━━━━━━━━━", "_Monitoring Sales Order Surabaya 2 • MoraRepublic_");
+                lines.push("", "────────────────────");
+            });
+
+            if (!rows.length) lines.push("Tidak ada transaksi pada data yang dipilih.");
+            lines.push("", "_Monitoring Sales Order Surabaya 2 • MoraRepublic_");
             return lines.join("\n");
         }
 
