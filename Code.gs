@@ -214,7 +214,7 @@ function doPost(e) {
     return ContentService.createTextOutput(JSON.stringify({ok:true,fileName:newFile.getName(),updatedAt:newFile.getLastUpdated().toISOString()})).setMimeType(ContentService.MimeType.JSON);
   } catch(err) {
     const status={ok:false,datasetKey:datasetKey,timestamp:Date.now(),message:String(err&&err.message||err).slice(0,240)};
-    if (datasetKey==="wo") saveWOLastUploadStatus_(status); else saveLastUploadStatus_(status);
+    if (datasetKey==="wo" || datasetKey==="wo_mapping") saveWOLastUploadStatus_(status); else saveLastUploadStatus_(status);
     return ContentService.createTextOutput(JSON.stringify({ok:false,message:err.message})).setMimeType(ContentService.MimeType.JSON);
   }
 }
