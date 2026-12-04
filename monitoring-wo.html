@@ -3798,10 +3798,15 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
 <!-- Standardized popup report actions: WhatsApp, TXT, PNG -->
 <script>
 (function(){
-  const CONFIG={"ids":["preview-wa-modal","wo-modal","capture-report-preview"],"preview-wa-modal":{"panel":":scope > div"},"wo-modal":{"panel":":scope > div"},"capture-report-preview":{"panel":":scope > div"}};
+  const CONFIG={"ids":["preview-wa-modal","wo-modal","capture-report-preview","posterModalOverlay"],"preview-wa-modal":{"panel":":scope > div"},"wo-modal":{"panel":":scope > div"},"capture-report-preview":{"panel":":scope > div"},"posterModalOverlay":{"panel":"#posterModalCard"}}
   const $=id=>document.getElementById(id);
   function isVisible(el){if(!el)return false;const s=getComputedStyle(el);return s.display!=='none'&&s.visibility!=='hidden'&&!el.hidden;}
   function reportText(id,panel){
+    if(id==='posterModalOverlay'){
+      const date=$('posterDateLabel')?.innerText||'Poster Motivasi Harian';
+      const alt=$('dailyPosterImg')?.alt||'Poster motivasi MoraRepublic';
+      return ['*MORAREPUBLIC • SURABAYA 2*',date,alt,'Silakan bagikan poster motivasi ini ke grup WhatsApp.'].join(String.fromCharCode(10));
+    }
     if(id==='capture-report-preview'){ 
       try{
         const rows=Array.isArray(filteredWorkOrders)?filteredWorkOrders:[];
@@ -3835,6 +3840,17 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
     document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
   }
   async function downloadImage(panel,id){
+    if(id==='posterModalOverlay'){
+      const img=panel.querySelector('#dailyPosterImg');
+      if(img&&img.src){
+        try{
+          const response=await fetch(img.src,{mode:'cors'});if(!response.ok)throw new Error('Poster tidak dapat diunduh.');
+          const blob=await response.blob(),url=URL.createObjectURL(blob),a=document.createElement('a');
+          a.href=url;a.download='MoraRepublic_Poster_'+new Date().toISOString().slice(0,10)+'.'+(blob.type.includes('png')?'png':'webp');
+          document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);return;
+        }catch(e){/* Fallback ke tangkapan popup jika sumber gambar tidak mengizinkan unduhan langsung. */}
+      }
+    }
     if(!window.html2canvas)throw new Error('Fitur gambar belum termuat. Reload dashboard lalu coba lagi.');
     const canvas=await html2canvas(panel,{scale:2,useCORS:true,backgroundColor:'#ffffff',logging:false,
       ignoreElements:el=>el.hasAttribute&&el.hasAttribute('data-export-toolbar')});
