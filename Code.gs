@@ -18,6 +18,7 @@ const SA_SYNC_VERSION_PROP = "MORA_SA_SYNC_VERSION";
 const SO_SYNC_VERSION_PROP = "MORA_SO_SYNC_VERSION";
 const WO_SYNC_VERSION_PROP = "MORA_WO_SYNC_VERSION";
 const WO_LATEST_FILE_NAME_PROP = "MORA_WO_LATEST_FILE_NAME";
+const WO_SYNC_UPDATED_AT_PROP = "MORA_WO_SYNC_UPDATED_AT";
 const GOOGLE_CLIENT_ID = "114192723523-47jfb459po71uef2dh8pe968td8cv42d.apps.googleusercontent.com";
 const ADMIN_EMAIL = "bennyhad1205@gmail.com";
 const MAX_CSV_BYTES = 40 * 1024 * 1024;
@@ -100,7 +101,7 @@ function doGet(e) {
       const fileId=PROP.getProperty(WO_LATEST_FILE_PROP);
       if (String(e.parameter.meta || "") === "1") {
         const savedVersion=PROP.getProperty(WO_SYNC_VERSION_PROP);
-        if (savedVersion && fileId) return jsonp_(callback,{ok:true,dataset:"wo",version:savedVersion,updatedAt:savedVersion,fileName:PROP.getProperty(WO_LATEST_FILE_NAME_PROP)||"Dataset WO Cloud.csv",lastUploadStatus:getWOLastUploadStatus_()});
+        if (savedVersion && fileId) return jsonp_(callback,{ok:true,dataset:"wo",version:savedVersion,updatedAt:PROP.getProperty(WO_SYNC_UPDATED_AT_PROP)||"",fileName:PROP.getProperty(WO_LATEST_FILE_NAME_PROP)||"Dataset WO Cloud.csv",lastUploadStatus:getWOLastUploadStatus_()});
       }
       if (!fileId) return jsonp_(callback,{ok:false,dataset:"wo",message:"Belum ada dataset WO di cloud.",lastUploadStatus:getWOLastUploadStatus_()});
       const file=DriveApp.getFileById(fileId);
@@ -220,6 +221,7 @@ function doPost(e) {
         PROP.setProperty(WO_LATEST_FILE_PROP,newFile.getId());
         PROP.setProperty(WO_SYNC_VERSION_PROP,makeSyncVersion_());
         PROP.setProperty(WO_LATEST_FILE_NAME_PROP,newFile.getName());
+        PROP.setProperty(WO_SYNC_UPDATED_AT_PROP,newFile.getLastUpdated().toISOString());
 
         // Hapus hanya file CSV lama. Master mapping JSON dan file non-CSV tidak disentuh.
         const it=folder.getFiles();
