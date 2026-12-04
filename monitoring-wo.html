@@ -2759,10 +2759,25 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
             const areaFilter = captureFilterValue('filter-area');
             const areaLabel = areaFilter && !/^all$|^semua/i.test(areaFilter) ? areaFilter : 'All Area';
 
-            // Header premium: tipografi lebih luwes, hierarki jelas, dan metadata tidak kaku.
-            text('M',55,69,56,'#d946ef',800);
-            text('morarepublic',55,94,16,'#ffffff',700);
-            line(230,24,230,105,'rgba(255,255,255,.34)',1.5);
+            // Logo resmi MoraRepublic sebagai identitas utama dan watermark premium.
+            const logoUrl = 'https://raw.githubusercontent.com/dashboard-surabaya-2/Monitoring-SA/main/assets/morarepublic-report-logo.svg';
+            const logoImage = new Image();
+            logoImage.crossOrigin = 'anonymous';
+            logoImage.src = logoUrl + '?v=1';
+            await new Promise((resolve,reject) => {
+                logoImage.onload = resolve;
+                logoImage.onerror = () => reject(new Error('Logo MoraRepublic gagal dimuat.'));
+            });
+            ctx.save();
+            ctx.globalAlpha = 0.10;
+            ctx.drawImage(logoImage,1265,38,270,255);
+            ctx.restore();
+            ctx.save();
+            ctx.shadowColor = 'rgba(236,72,153,.42)';
+            ctx.shadowBlur = 24;
+            ctx.drawImage(logoImage,42,9,132,124);
+            ctx.restore();
+            line(195,24,195,105,'rgba(255,255,255,.34)',1.5);
 
             ctx.textAlign='left';
             ctx.font='800 45px "Plus Jakarta Sans",Inter,sans-serif';
