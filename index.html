@@ -1344,65 +1344,97 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
     }
 
     function renderASMDailyMatrix() {
-      const period = monthParts(selectedPrimaryMonth);
-      const daysInMonth = period.days;
-      const cutoff = Math.min(dayFromDateKey(selectedPrimaryDate), daysInMonth);
+      const currentPeriod = monthParts(selectedPrimaryMonth);
+      const previousPeriod = monthParts(selectedComparisonMonth);
+      const daysInMonth = currentPeriod.days;
+      const currentCutoff = Math.min(dayFromDateKey(selectedPrimaryDate), daysInMonth);
+      const previousCutoff = Math.min(dayFromDateKey(selectedComparisonDate), previousPeriod.days);
       const currentRows = filteredCurrentData.filter(row => rowMatchesMonth(row, selectedPrimaryMonth));
-      const names = [...new Set(filteredData.map(row => String(row.asm_name || '').trim()).filter(Boolean))]
-        .sort((a, b) => a.localeCompare(b, 'id'));
-      const counts = new Map(names.map(name => [name, Array(daysInMonth).fill(0)]));
-      currentRows.forEach(row => {
-        const info = parseDateInfo(row.service_activation_date);
-        if (!info || info.day < 1 || info.day > daysInMonth || info.day > cutoff) return;
-        const name = String(row.asm_name || '').trim();
-        if (!counts.has(name)) counts.set(name, Array(daysInMonth).fill(0));
-        counts.get(name)[info.day - 1]++;
-      });
+      const previousRows = filteredPreviousData.filter(row => rowMatchesMonth(row, selectedComparisonMonth));
+      const names = [...new Set([
+        ...currentRows.map(row => String(row.asm_name || '').trim()),
+        ...previousRows.map(row => String(row.asm_name || '').trim())
+      ].filter(Boolean))];
+      const makeCounts = rows => {
+        const result = new Map(names.map(name => [name, Array(daysInMonth).fill(0)]));
+        rows.forEach(row => {
+          const info = parseDateInfo(row.service_activation_date);
+          const name = String(row.asm_name || '').trim();
+          if (!info || info.day < 1 || info.day > daysInMonth || info.day > (rows === currentRows ? currentCutoff : previousCutoff)) return;
+          if (!result.has(name)) result.set(name, Array(daysInMonth).fill(0));
+          result.get(name)[info.day - 1]++;
+        });
+        return result;
+      };
+      const currentCounts = makeCounts(currentRows);
+      const previousCounts = makeCounts(previousRows);
+      const totalCurrent = values => values.slice(0, currentCutoff).reduce((sum, value) => sum + value, 0);
+      const totalPrevious = values => values.slice(0, previousCutoff).reduce((sum, value) => sum + value, 0);
+      const orderedNames = names.sort((a, b) =>
+        totalCurrent(currentCounts.get(b) || []) - totalCurrent(currentCounts.get(a) || []) ||
+        a.localeCompare(b, 'id')
+      );
 
-      const monthName = MONTH_NAMES_ID[period.month - 1];
-      const periodLabel = monthName + ' ' + period.year;
+      const currentLabel = MONTH_NAMES_ID[currentPeriod.month - 1] + ' ' + currentPeriod.year;
+      const previousLabel = MONTH_NAMES_ID[previousPeriod.month - 1] + ' ' + previousPeriod.year;
       const subtitle = document.getElementById('subChartASMBar');
       const badge = document.getElementById('asmMatrixPeriod');
-      if (subtitle) subtitle.textContent = 'Jumlah aktivasi SA harian per ASM • ' + periodLabel + ' • s/d tanggal ' + cutoff;
-      if (badge) badge.textContent = periodLabel + ' • 1–' + daysInMonth;
+      if (subtitle) subtitle.textContent = 'SA harian: ' + currentLabel + ' vs ' + previousLabel + ' • selisih per tanggal • s/d ' + currentCutoff + ' dan ' + previousCutoff;
+      if (badge) badge.textContent = currentLabel + ' vs ' + previousLabel;
 
       const head = document.getElementById('asmDailyMatrixHead');
       const body = document.getElementById('asmDailyMatrixBody');
       const foot = document.getElementById('asmDailyMatrixFoot');
       if (!head || !body || !foot) return;
-
       const escapeText = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-      const totalByDay = Array(daysInMonth).fill(0);
-      let grandTotal = 0;
+      const dayCurrentTotals = Array(daysInMonth).fill(0);
+      const dayPreviousTotals = Array(daysInMonth).fill(0);
+      let grandCurrent = 0, grandPrevious = 0;
+      const cell = (value, available, delta = false) => {
+        if (!available) return '<td class="px-2 py-2 text-center border-b border-slate-100 dark:border-slate-800 text-slate-300 dark:text-slate-700">—</td>';
+        const tone = delta ? (value > 0 ? 'text-emerald-600 dark:text-emerald-400' : value < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-400') : (value > 0 ? 'text-cyan-600 dark:text-cyan-300' : 'text-slate-400 dark:text-slate-500');
+        return '<td class="px-2 py-2 text-center border-b border-slate-100 dark:border-slate-800 font-mono font-semibold ' + tone + '">' + (delta && value > 0 ? '+' : '') + value + '</td>';
+      };
       const dayHeaders = Array.from({length: daysInMonth}, (_, i) =>
-        '<th class="px-2 py-2 text-center min-w-[42px] border-b border-slate-200 dark:border-slate-700">' + String(i + 1).padStart(2, '0') + '</th>'
+        '<th colspan="3" class="px-2 py-2 text-center min-w-[126px] border-b border-slate-200 dark:border-slate-700">' + String(i + 1).padStart(2, '0') + '</th>'
       ).join('');
-      head.innerHTML = '<tr class="bg-slate-100 dark:bg-slate-950 text-slate-600 dark:text-slate-300">' +
-        '<th class="sticky left-0 z-30 text-left px-3 py-2 min-w-[190px] bg-slate-100 dark:bg-slate-950 border-b border-r border-slate-200 dark:border-slate-700">Nama ASM</th>' +
-        dayHeaders +
-        '<th class="sticky right-0 z-30 px-3 py-2 text-center min-w-[72px] bg-cyan-50 dark:bg-cyan-950 border-b border-l border-slate-200 dark:border-slate-700 text-cyan-700 dark:text-cyan-300">TOTAL</th></tr>';
+      const subHeaders = Array.from({length: daysInMonth}, () =>
+        '<th class="px-2 py-1 text-center min-w-[42px] text-cyan-600 dark:text-cyan-300">' + currentPeriod.month.toString().padStart(2,'0') + '</th>' +
+        '<th class="px-2 py-1 text-center min-w-[42px] text-indigo-600 dark:text-indigo-300">' + previousPeriod.month.toString().padStart(2,'0') + '</th>' +
+        '<th class="px-2 py-1 text-center min-w-[42px]">Δ</th>'
+      ).join('');
+      head.innerHTML =
+        '<tr class="bg-slate-100 dark:bg-slate-950 text-slate-600 dark:text-slate-300"><th rowspan="2" class="sticky left-0 z-30 text-left px-3 py-2 min-w-[190px] bg-slate-100 dark:bg-slate-950 border-b border-r border-slate-200 dark:border-slate-700">Nama ASM</th>' +
+        dayHeaders + '<th colspan="3" class="sticky right-0 z-30 px-3 py-2 text-center min-w-[150px] bg-slate-100 dark:bg-slate-950 border-b border-l border-slate-200 dark:border-slate-700">TOTAL MTD</th></tr>' +
+        '<tr class="bg-slate-50 dark:bg-slate-900 text-[10px] text-slate-500">' + subHeaders +
+        '<th class="sticky right-0 z-30 px-2 py-1 text-center text-cyan-600 dark:text-cyan-300 bg-slate-50 dark:bg-slate-900">Bulan ini</th><th class="sticky right-0 z-30 px-2 py-1 text-center text-indigo-600 dark:text-indigo-300 bg-slate-50 dark:bg-slate-900">Bulan lalu</th><th class="sticky right-0 z-30 px-2 py-1 text-center bg-slate-50 dark:bg-slate-900">Δ</th></tr>';
 
-      body.innerHTML = names.map(name => {
-        const values = counts.get(name) || Array(daysInMonth).fill(0);
-        const total = values.slice(0, cutoff).reduce((sum, value) => sum + value, 0);
-        grandTotal += total;
-        values.forEach((value, index) => { if (index < cutoff) totalByDay[index] += value; });
-        const cells = values.map((value, index) => {
-          const future = index >= cutoff;
-          return '<td class="px-2 py-2 text-center border-b border-slate-100 dark:border-slate-800 font-mono ' +
-            (future ? 'text-slate-300 dark:text-slate-700' : value > 0 ? 'text-cyan-600 dark:text-cyan-300 font-bold' : 'text-slate-400 dark:text-slate-500') +
-            '">' + (future ? '—' : value) + '</td>';
+      body.innerHTML = orderedNames.map(name => {
+        const current = currentCounts.get(name) || Array(daysInMonth).fill(0);
+        const previous = previousCounts.get(name) || Array(daysInMonth).fill(0);
+        const currentTotal = totalCurrent(current), previousTotal = totalPrevious(previous);
+        grandCurrent += currentTotal; grandPrevious += previousTotal;
+        const cells = Array.from({length:daysInMonth}, (_,i) => {
+          const currentAvailable = i < currentCutoff;
+          const previousAvailable = i < previousCutoff && i < previousPeriod.days;
+          if (currentAvailable) dayCurrentTotals[i] += current[i];
+          if (previousAvailable) dayPreviousTotals[i] += previous[i];
+          return cell(current[i], currentAvailable) +
+            cell(previous[i], previousAvailable) +
+            cell(current[i] - previous[i], currentAvailable && previousAvailable);
         }).join('');
-        return '<tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">' +
-          '<th class="sticky left-0 z-10 text-left px-3 py-2 border-b border-r border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 font-semibold whitespace-nowrap">' + escapeText(name) + '</th>' +
-          cells +
-          '<td class="sticky right-0 z-10 px-3 py-2 text-center border-b border-l border-slate-100 dark:border-slate-800 bg-cyan-50 dark:bg-cyan-950/70 text-cyan-700 dark:text-cyan-300 font-extrabold font-mono">' + total + '</td></tr>';
-      }).join('') || '<tr><td colspan="' + (daysInMonth + 2) + '" class="px-4 py-8 text-center text-slate-400">Belum ada data ASM untuk periode ini.</td></tr>';
+        return '<tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40"><th class="sticky left-0 z-10 text-left px-3 py-2 border-b border-r border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 font-semibold whitespace-nowrap">' + escapeText(name) + '</th>' +
+          cells + cell(currentTotal, true) + cell(previousTotal, true) + cell(currentTotal - previousTotal, true, true) + '</tr>';
+      }).join('') || '<tr><td colspan="' + (daysInMonth * 3 + 4) + '" class="px-4 py-8 text-center text-slate-400">Belum ada data ASM untuk periode ini.</td></tr>';
 
-      foot.innerHTML = '<tr class="bg-slate-100 dark:bg-slate-950 font-extrabold">' +
-        '<th class="sticky left-0 z-10 text-left px-3 py-2 border-t border-r border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-950">TOTAL SA</th>' +
-        totalByDay.map((value, index) => '<td class="px-2 py-2 text-center border-t border-slate-200 dark:border-slate-700 font-mono ' + (index < cutoff ? 'text-cyan-600 dark:text-cyan-300' : 'text-slate-300 dark:text-slate-700') + '">' + (index < cutoff ? value : '—') + '</td>').join('') +
-        '<td class="sticky right-0 z-10 px-3 py-2 text-center border-t border-l border-slate-200 dark:border-slate-700 bg-cyan-100 dark:bg-cyan-900 text-cyan-800 dark:text-cyan-200 font-mono">' + grandTotal + '</td></tr>';
+      const footerCells = Array.from({length:daysInMonth}, (_,i) => {
+        const currentAvailable = i < currentCutoff;
+        const previousAvailable = i < previousCutoff && i < previousPeriod.days;
+        return cell(dayCurrentTotals[i], currentAvailable) + cell(dayPreviousTotals[i], previousAvailable) +
+          cell(dayCurrentTotals[i] - dayPreviousTotals[i], currentAvailable && previousAvailable, true);
+      }).join('');
+      foot.innerHTML = '<tr class="bg-slate-100 dark:bg-slate-950 font-extrabold"><th class="sticky left-0 z-10 text-left px-3 py-2 border-t border-r border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-950">TOTAL SA</th>' +
+        footerCells + cell(grandCurrent,true) + cell(grandPrevious,true) + cell(grandCurrent-grandPrevious,true,true) + '</tr>';
     }
 
     function renderTab1Charts() {
