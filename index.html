@@ -1424,7 +1424,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
           if (previousAvailable) dayPreviousTotals[i] += previous[i];
           return cell(current[i], currentAvailable) +
             cell(previous[i], previousAvailable) +
-            cell(current[i] - previous[i], currentAvailable && previousAvailable);
+            cell(current[i] - previous[i], currentAvailable && previousAvailable, true);
         }).join('');
         return '<tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40"><th class="sticky left-0 z-10 text-left px-3 py-2 border-b border-r border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 font-semibold whitespace-nowrap">' + escapeText(name) + '</th>' +
           cells + cell(currentTotal, true) + cell(previousTotal, true) + cell(currentTotal - previousTotal, true, true) + '</tr>';
