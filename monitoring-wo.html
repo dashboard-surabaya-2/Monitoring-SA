@@ -3103,6 +3103,18 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
             if (button) button.classList.toggle('hidden', !admin);
             if (input) input.disabled = !admin;
         }
+        function formatWOUploadTime(value) {
+            if (!value) return 'Waktu upload tidak tersedia';
+            const date = new Date(value);
+            if (Number.isNaN(date.getTime())) return 'Waktu upload tidak tersedia';
+            return new Intl.DateTimeFormat('id-ID', {
+                timeZone: 'Asia/Jakarta',
+                day: '2-digit', month: 'short', year: 'numeric',
+                hour: '2-digit', minute: '2-digit', second: '2-digit',
+                hour12: false
+            }).format(date) + ' WIB';
+        }
+
         function loadWOCloudDataset(showMessage = false) {
             if (woCloudLoading) return;
             woCloudLoading = true;
@@ -3132,7 +3144,11 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
                             await activateWOCSVRecord(record, false);
                             woCloudLastUpdatedAt = version;
                             const badge = document.getElementById('data-source-badge');
-                            if (badge) badge.title = 'Data bersama • diperbarui ' + (payload.updatedAt || '');
+                            if (badge) {
+                                const uploadTime = formatWOUploadTime(payload.updatedAt);
+                                badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span> CSV • ' + rawWorkOrders.length.toLocaleString('id-ID') + ' WO • ' + (payload.fileName || 'Dataset WO Cloud.csv') + ' • Terakhir upload: ' + uploadTime;
+                                badge.title = 'Data bersama • terakhir diupload ' + uploadTime;
+                            }
                             if (showMessage) showToast('Data WO bersama berhasil diperbarui.', 'success');
                         }
                     } catch (err) {
