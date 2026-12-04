@@ -224,19 +224,20 @@ function cleanupOldCsvFiles_(folder,maxFiles) {
   for(let i=maxFiles;i<files.length;i++){try{const id=files[i].file.getId();files[i].file.setTrashed(true);if(PROP.getProperty(DATA_FILE_PROP)===id)PROP.setProperty(DATA_FILE_PROP,files[0].file.getId());}catch(err){Logger.log("Gagal menghapus file SO lama: "+err.message);}}
 }
 /** WO: keep max 3 files per Jakarta calendar day, and only today plus yesterday. */
+/** WO: keep only the 3 most recent CSV files in the shared folder, regardless of upload date. */
 function cleanupWORetention_() {
   const folderId=PROP.getProperty(WO_FOLDER_PROP); if(!folderId)return;
   const folder=DriveApp.getFolderById(folderId);
-  const today=Utilities.formatDate(new Date(),ADMIN_TIME_ZONE,"yyyy-MM-dd"), p=today.split("-").map(Number);
-  const yesterday=Utilities.formatDate(new Date(Date.UTC(p[0],p[1]-1,p[2]-1,12)),ADMIN_TIME_ZONE,"yyyy-MM-dd");
-  const allowed={}; allowed[today]=true; allowed[yesterday]=true;
   const files=[],it=folder.getFiles();
-  while(it.hasNext()){const file=it.next(),created=file.getDateCreated();files.push({file:file,day:Utilities.formatDate(created,ADMIN_TIME_ZONE,"yyyy-MM-dd"),created:created.getTime()});}
-  const grouped={}; files.forEach(x=>(grouped[x.day]=grouped[x.day]||[]).push(x));
-  files.forEach(x=>{if(!allowed[x.day])try{x.file.setTrashed(true);}catch(err){Logger.log(err.message);}});
-  Object.keys(grouped).forEach(day=>{if(!allowed[day])return;const items=grouped[day].sort((a,b)=>b.created-a.created);for(let i=3;i<items.length;i++)try{items[i].file.setTrashed(true);}catch(err){Logger.log(err.message);}});
-  const latest=files.filter(x=>allowed[x.day]).sort((a,b)=>b.created-a.created)[0];
-  if(latest)PROP.setProperty(WO_LATEST_FILE_PROP,latest.file.getId()); else PROP.deleteProperty(WO_LATEST_FILE_PROP);
+  while(it.hasNext()){const file=it.next();files.push({file:file,created:file.getDateCreated().getTime()});}
+  files.sort((a,b)=>b.created-a.created);
+  for(let i=3;i<files.length;i++) {
+    try { files[i].file.setTrashed(true); }
+    catch(err) { Logger.log("Gagal menghapus file WO lama: "+err.message); }
+  }
+  if(files.length) PROP.setProperty(WO_LATEST_FILE_PROP,files[0].file.getId());
+  else PROP.deleteProperty(WO_LATEST_FILE_PROP);
+  const today=Utilities.formatDate(new Date(),ADMIN_TIME_ZONE,"yyyy-MM-dd");
   PROP.setProperty(WO_LAST_CLEANUP_DATE_PROP,today);
 }
 function saveLastUploadStatus_(status){PROP.setProperty(LAST_UPLOAD_STATUS_PROP,JSON.stringify(status));}
