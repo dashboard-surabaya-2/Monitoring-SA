@@ -3260,23 +3260,41 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
         async function handleWOCSVUpload(event) {
             const input=event?.target,file=input?.files?.[0];if(!file)return;
             try {
-                const session = readWOAdminSession();
-                if (!session) throw new Error('Login admin harian diperlukan. Login melalui Monitoring SA terlebih dahulu.');
-                if (!/\.csv$/i.test(file.name)) throw new Error('Pilih file berformat .CSV.');
-                const textData = await file.text();
-                if (/^\s*<(!doctype|html)/i.test(textData.slice(0,300))) throw new Error('File bukan CSV yang valid.');
-                if (!Object.keys(WO_MASTER_AREA_MAP).length) await loadWOMasterAreaMap();
-                mapVendorWOCSV(window.parseCSVText(textData));
-                if (new Blob([textData]).size > 40 * 1024 * 1024) throw new Error('Ukuran CSV melebihi batas 40 MB.');
+                const session=readWOAdminSession();
+                if(!session) throw new Error('Login admin harian diperlukan. Login melalui Monitoring SA terlebih dahulu.');
+                if(!/\\.csv$/i.test(file.name)) throw new Error('Pilih file berformat .CSV.');
+                if(file.size>40*1024*1024) throw new Error('Ukuran CSV melebihi batas 40 MB.');
+                showToast('Membaca dan memproses CSV WO...', 'info');
+                const textData=await file.text();
+                if(/^\\s*<(!doctype|html)/i.test(textData.slice(0,300))) throw new Error('File bukan CSV yang valid.');
+                if(!Object.keys(WO_MASTER_AREA_MAP).length) await loadWOMasterAreaMap();
+
+                // Parse dan mapping cukup satu kali; hasilnya langsung dipakai setelah upload terverifikasi.
+                const mapped=mapVendorWOCSV(window.parseCSVText(textData));
                 showToast('Mengirim CSV WO ke penyimpanan bersama...', 'info');
                 await fetch(WO_CLOUD_API_URL, {
-                    method: 'POST',
-                    mode: 'no-cors',
-                    headers: {'Content-Type':'text/plain;charset=utf-8'},
-                    body: JSON.stringify({action:'upload',datasetKey:'wo',sessionToken:session.sessionToken,fileName:file.name,csv:textData})
+                    method:'POST',
+                    mode:'no-cors',
+                    headers:{'Content-Type':'text/plain;charset=utf-8'},
+                    body:JSON.stringify({action:'upload',datasetKey:'wo',sessionToken:session.sessionToken,fileName:file.name,csv:textData})
                 });
-                setTimeout(() => loadWOCloudDataset(true), 1500);
-                showToast('Upload WO dikirim ke cloud. Memverifikasi data bersama...', 'success');
+
+                // Cukup verifikasi metadata. Hindari mengunduh ulang CSV besar dari cloud.
+                await new Promise(resolve=>setTimeout(resolve,700));
+                const meta=await requestWOCloudJSONP('?dataset=wo&meta=1');
+                if(!meta || !meta.ok || meta.fileName!==file.name || !meta.updatedAt) {
+                    throw new Error(meta && meta.message || 'Upload belum dapat diverifikasi di cloud. Muat ulang data cloud untuk memastikan status terbaru.');
+                }
+
+                rawWorkOrders=mapped;
+                woCloudLastUpdatedAt=String(meta.updatedAt);
+                resetAllFilters(false);
+                updateWOCloudBadge(meta.fileName,meta.updatedAt);
+                const badge=document.getElementById('data-source-badge');
+                if(badge) badge.innerHTML='<span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span> CSV • '+mapped.length.toLocaleString('id-ID')+' WO • '+meta.fileName;
+                try { await writeWOCloudCache({csv:textData,fileName:meta.fileName,updatedAt:meta.updatedAt}); }
+                catch(cacheError) { console.warn('Gagal menyimpan cache WO:',cacheError); }
+                showToast('Upload WO terverifikasi. '+mapped.length.toLocaleString('id-ID')+' WO siap ditampilkan.', 'success');
             } catch(err) {
                 console.error('Upload CSV WO gagal:',err);
                 showToast('Upload CSV gagal: '+err.message,'error');
