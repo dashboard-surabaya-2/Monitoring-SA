@@ -2452,19 +2452,26 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
 
         // Tutup popup dengan tombol Escape pada keyboard.
         document.addEventListener('keydown', function (event) {
-            if (event.key !== 'Escape') return;
+            if (event.key !== 'Escape' || event.isComposing) return;
 
+            const capturePreview = document.getElementById('capture-report-preview');
             const previewModal = document.getElementById('preview-wa-modal');
             const woModal = document.getElementById('wo-modal');
 
-            // Jika preview WA terbuka, tutup itu terlebih dahulu.
-            if (previewModal && !previewModal.classList.contains('hidden')) {
-                closePreviewWAModal();
+            // Tutup popup paling atas satu per satu.
+            if (capturePreview && !capturePreview.classList.contains('hidden')) {
+                closeCaptureReportPreview();
+                event.preventDefault();
                 return;
             }
-
+            if (previewModal && !previewModal.classList.contains('hidden')) {
+                closePreviewWAModal();
+                event.preventDefault();
+                return;
+            }
             if (woModal && !woModal.classList.contains('hidden')) {
                 closeModal();
+                event.preventDefault();
             }
         });
 
