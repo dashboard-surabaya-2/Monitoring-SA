@@ -13,6 +13,7 @@ const WO_FOLDER_PROP = "MORA_WO_FOLDER_ID";
 const WO_LATEST_FILE_PROP = "MORA_WO_LATEST_FILE_ID";
 const WO_LAST_UPLOAD_STATUS_PROP = "MORA_WO_LAST_UPLOAD_STATUS";
 const WO_LAST_CLEANUP_DATE_PROP = "MORA_WO_LAST_CLEANUP_DATE";
+const WO_MAPPING_FILE_PROP = "MORA_WO_MASTER_MAPPING_FILE_ID";
 const GOOGLE_CLIENT_ID = "114192723523-47jfb459po71uef2dh8pe968td8cv42d.apps.googleusercontent.com";
 const ADMIN_EMAIL = "bennyhad1205@gmail.com";
 const MAX_CSV_BYTES = 40 * 1024 * 1024;
@@ -72,6 +73,17 @@ function doGet(e) {
         previousUpdatedAt:previousFile?previousFile.getLastUpdated().toISOString():"",
         currentUpdatedAt:currentFile?currentFile.getLastUpdated().toISOString():"",lastUploadStatus:getLastUploadStatus_()});
     } catch(err) { return jsonp_(callback,{ok:false,dataset:"sa",message:"Gagal membaca dataset SA: "+err.message}); }
+  }
+  if (dataset === "wo_mapping") {
+    try {
+      const fileId=PROP.getProperty(WO_MAPPING_FILE_PROP);
+      if (fileId) {
+        const file=DriveApp.getFileById(fileId);
+        const mapping=JSON.parse(file.getBlob().getDataAsString("UTF-8"));
+        return jsonp_(callback,{ok:true,dataset:"wo_mapping",mapping:mapping,fileName:file.getName(),updatedAt:file.getLastUpdated().toISOString()});
+      }
+      return jsonp_(callback,{ok:false,dataset:"wo_mapping",message:"Master Mapping WO cloud belum pernah diupload."});
+    } catch(err) { return jsonp_(callback,{ok:false,dataset:"wo_mapping",message:"Gagal membaca Master Mapping WO: "+err.message}); }
   }
   if (dataset === "wo") {
     try {
@@ -144,6 +156,33 @@ function doPost(e) {
       } finally { lock.releaseLock(); }
       saveLastUploadStatus_({ok:true,datasetKey:datasetKey,fileName:newFile.getName(),timestamp:Date.now(),message:"Dataset SA berhasil diperbarui."});
       return ContentService.createTextOutput(JSON.stringify({ok:true,datasetKey:datasetKey,fileName:newFile.getName(),updatedAt:newFile.getLastUpdated().toISOString()})).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    if (datasetKey==="wo_mapping") {
+      const mappingText=String(body.csv||"");
+      let mapping;
+      try { mapping=JSON.parse(mappingText); } catch(parseError) { throw new Error("Format master mapping JSON tidak valid."); }
+      if (!mapping || typeof mapping!=="object" || Array.isArray(mapping)) throw new Error("Master mapping harus berupa objek cluster dan area.");
+      const entries=Object.entries(mapping);
+      if (!entries.length || entries.length>20000) throw new Error("Jumlah mapping harus antara 1 sampai 20.000 cluster.");
+      entries.forEach(([cluster,area])=>{
+        const key=String(cluster||"").trim(), value=String(area||"").trim().toUpperCase();
+        if (!key) throw new Error("Ditemukan nama cluster kosong.");
+        if (value!=="SURABAYA" && value!=="SIDOARJO") throw new Error("Area untuk cluster '"+key+"' harus SURABAYA atau SIDOARJO.");
+      });
+      const folderId=PROP.getProperty(WO_FOLDER_PROP);
+      if (!folderId) throw new Error("Folder WO belum dibuat. Jalankan setupBackend().");
+      const folder=DriveApp.getFolderById(folderId);
+      const lock=LockService.getScriptLock(); lock.waitLock(30000);
+      let newFile;
+      try {
+        newFile=folder.createFile(Utilities.newBlob(JSON.stringify(mapping), "application/json", "wo-master-area-map.json"));
+        const oldId=PROP.getProperty(WO_MAPPING_FILE_PROP);
+        PROP.setProperty(WO_MAPPING_FILE_PROP,newFile.getId());
+        if (oldId && oldId!==newFile.getId()) { try { DriveApp.getFileById(oldId).setTrashed(true); } catch(cleanupError) { Logger.log(cleanupError.message); } }
+      } finally { lock.releaseLock(); }
+      saveWOLastUploadStatus_({ok:true,datasetKey:"wo_mapping",fileName:newFile.getName(),timestamp:Date.now(),message:"Master Mapping WO berhasil diperbarui."});
+      return ContentService.createTextOutput(JSON.stringify({ok:true,datasetKey:"wo_mapping",fileName:newFile.getName(),updatedAt:newFile.getLastUpdated().toISOString(),count:entries.length})).setMimeType(ContentService.MimeType.JSON);
     }
 
     if (datasetKey==="wo") {
