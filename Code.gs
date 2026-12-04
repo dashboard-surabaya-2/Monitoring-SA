@@ -17,6 +17,7 @@ const WO_MAPPING_FILE_PROP = "MORA_WO_MASTER_MAPPING_FILE_ID";
 const SA_SYNC_VERSION_PROP = "MORA_SA_SYNC_VERSION";
 const SO_SYNC_VERSION_PROP = "MORA_SO_SYNC_VERSION";
 const WO_SYNC_VERSION_PROP = "MORA_WO_SYNC_VERSION";
+const WO_LATEST_FILE_NAME_PROP = "MORA_WO_LATEST_FILE_NAME";
 const GOOGLE_CLIENT_ID = "114192723523-47jfb459po71uef2dh8pe968td8cv42d.apps.googleusercontent.com";
 const ADMIN_EMAIL = "bennyhad1205@gmail.com";
 const MAX_CSV_BYTES = 40 * 1024 * 1024;
@@ -67,6 +68,10 @@ function doGet(e) {
   const dataset = String((e && e.parameter && e.parameter.dataset) || "so").toLowerCase();
   if (dataset === "sa") {
     try {
+      if (String(e.parameter.meta || "") === "1") {
+        const savedVersion=PROP.getProperty(SA_SYNC_VERSION_PROP);
+        if (savedVersion) return jsonp_(callback,{ok:true,dataset:"sa",version:savedVersion,updatedAt:savedVersion,lastUploadStatus:getLastUploadStatus_()});
+      }
       const previousId=PROP.getProperty(SA_PREVIOUS_FILE_PROP), currentId=PROP.getProperty(SA_CURRENT_FILE_PROP);
       const previousFile=previousId?DriveApp.getFileById(previousId):null, currentFile=currentId?DriveApp.getFileById(currentId):null;
       const version=getSaSyncVersion_(previousFile,currentFile);
@@ -93,6 +98,10 @@ function doGet(e) {
   if (dataset === "wo") {
     try {
       const fileId=PROP.getProperty(WO_LATEST_FILE_PROP);
+      if (String(e.parameter.meta || "") === "1") {
+        const savedVersion=PROP.getProperty(WO_SYNC_VERSION_PROP);
+        if (savedVersion && fileId) return jsonp_(callback,{ok:true,dataset:"wo",version:savedVersion,updatedAt:savedVersion,fileName:PROP.getProperty(WO_LATEST_FILE_NAME_PROP)||"Dataset WO Cloud.csv",lastUploadStatus:getWOLastUploadStatus_()});
+      }
       if (!fileId) return jsonp_(callback,{ok:false,dataset:"wo",message:"Belum ada dataset WO di cloud.",lastUploadStatus:getWOLastUploadStatus_()});
       const file=DriveApp.getFileById(fileId);
       const version=getDatasetSyncVersion_(WO_SYNC_VERSION_PROP,file.getLastUpdated().getTime());
@@ -103,6 +112,10 @@ function doGet(e) {
     } catch(err) { return jsonp_(callback,{ok:false,dataset:"wo",message:"Gagal membaca dataset WO: "+err.message,lastUploadStatus:getWOLastUploadStatus_()}); }
   }
   const fileId=PROP.getProperty(DATA_FILE_PROP);
+  if (String(e.parameter.meta || "") === "1") {
+    const savedVersion=PROP.getProperty(SO_SYNC_VERSION_PROP);
+    if (savedVersion) return jsonp_(callback,{ok:true,dataset:"so",version:savedVersion,updatedAt:savedVersion,lastUploadStatus:getLastUploadStatus_()});
+  }
   if (!fileId) return jsonp_(callback,{ok:false,message:"Belum ada dataset.",lastUploadStatus:getLastUploadStatus_()});
   try {
     const file=DriveApp.getFileById(fileId);
@@ -206,6 +219,7 @@ function doPost(e) {
         const previousActiveId=PROP.getProperty(WO_LATEST_FILE_PROP);
         PROP.setProperty(WO_LATEST_FILE_PROP,newFile.getId());
         PROP.setProperty(WO_SYNC_VERSION_PROP,makeSyncVersion_());
+        PROP.setProperty(WO_LATEST_FILE_NAME_PROP,newFile.getName());
 
         // Hapus hanya file CSV lama. Master mapping JSON dan file non-CSV tidak disentuh.
         const it=folder.getFiles();
