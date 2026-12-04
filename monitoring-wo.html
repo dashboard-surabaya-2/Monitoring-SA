@@ -3262,15 +3262,18 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
             try {
                 const session=readWOAdminSession();
                 if(!session) throw new Error('Login admin harian diperlukan. Login melalui Monitoring SA terlebih dahulu.');
-                if(!/\\.csv$/i.test(file.name)) throw new Error('Pilih file berformat .CSV.');
+                if(!/\.csv$/i.test(file.name)) throw new Error('Pilih file berformat .CSV.');
                 if(file.size>40*1024*1024) throw new Error('Ukuran CSV melebihi batas 40 MB.');
-                showToast('Membaca dan memproses CSV WO...', 'info');
+                showToast('Memvalidasi dan memproses CSV WO...', 'info');
                 const textData=await file.text();
-                if(/^\\s*<(!doctype|html)/i.test(textData.slice(0,300))) throw new Error('File bukan CSV yang valid.');
+                if(/^\s*<(!doctype|html)/i.test(textData.slice(0,300))) throw new Error('File bukan CSV yang valid.');
                 if(!Object.keys(WO_MASTER_AREA_MAP).length) await loadWOMasterAreaMap();
 
-                // Parse dan mapping cukup satu kali; hasilnya langsung dipakai setelah upload terverifikasi.
-                const mapped=mapVendorWOCSV(window.parseCSVText(textData));
+                // Validasi struktur dan mapping dilakukan sebelum file dikirim ke cloud.
+                const matrix=window.parseCSVText(textData);
+                validateWOUploadMatrix(matrix);
+                const mapped=mapVendorWOCSV(matrix);
+                if(!mapped.length) throw new Error('CSV tidak menghasilkan data WO yang dapat diproses.');
                 showToast('Mengirim CSV WO ke penyimpanan bersama...', 'info');
                 await fetch(WO_CLOUD_API_URL, {
                     method:'POST',
@@ -3299,6 +3302,28 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
                 console.error('Upload CSV WO gagal:',err);
                 showToast('Upload CSV gagal: '+err.message,'error');
             } finally { if(input) input.value=''; }
+        }
+
+        function validateWOUploadMatrix(matrix) {
+            if(!Array.isArray(matrix) || matrix.length<2) throw new Error('CSV harus memiliki header dan minimal satu baris data.');
+            const headers=matrix[0].map(normalizeWOHeader);
+            const hasAny=names=>names.some(name=>headers.includes(normalizeWOHeader(name)));
+            if(!hasAny(['workOrderNumber','Work Order Number','WO Number','WO No','workOrderNo','woNo','customerId','Customer ID'])) {
+                throw new Error('Kolom identitas WO tidak ditemukan. Pastikan ada Work Order Number atau Customer ID.');
+            }
+            if(!hasAny(['appointmentDate','Appointment Date','Appointment_Date','Tanggal Appointment','workOrderCreatedDatetime','Work Order Created Datetime','WO Created Date','Created Date'])) {
+                throw new Error('Kolom tanggal WO tidak ditemukan. Pastikan ada Appointment Date atau Created Date.');
+            }
+            if(!hasAny(['clusterName','Cluster Name','area','Area','City','Kota'])) {
+                throw new Error('Kolom Cluster Name atau Area tidak ditemukan.');
+            }
+            const dataRows=matrix.slice(1).filter(row=>row.some(value=>String(value??'').trim()!==''));
+            if(!dataRows.length) throw new Error('CSV tidak memiliki baris data WO.');
+            const idIndexes=headers.map((header,index)=>['workordernumber','wonumber','wono','workorderno','customerid'].includes(header)?index:-1).filter(index=>index>=0);
+            if(idIndexes.length && !dataRows.some(row=>idIndexes.some(index=>String(row[index]??'').trim()!==''))) {
+                throw new Error('Kolom identitas WO kosong pada seluruh baris data.');
+            }
+            return true;
         }
 
         function normalizeWOHeader(value) {
