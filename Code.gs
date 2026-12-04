@@ -14,6 +14,9 @@ const WO_LATEST_FILE_PROP = "MORA_WO_LATEST_FILE_ID";
 const WO_LAST_UPLOAD_STATUS_PROP = "MORA_WO_LAST_UPLOAD_STATUS";
 const WO_LAST_CLEANUP_DATE_PROP = "MORA_WO_LAST_CLEANUP_DATE";
 const WO_MAPPING_FILE_PROP = "MORA_WO_MASTER_MAPPING_FILE_ID";
+const SA_SYNC_VERSION_PROP = "MORA_SA_SYNC_VERSION";
+const SO_SYNC_VERSION_PROP = "MORA_SO_SYNC_VERSION";
+const WO_SYNC_VERSION_PROP = "MORA_WO_SYNC_VERSION";
 const GOOGLE_CLIENT_ID = "114192723523-47jfb459po71uef2dh8pe968td8cv42d.apps.googleusercontent.com";
 const ADMIN_EMAIL = "bennyhad1205@gmail.com";
 const MAX_CSV_BYTES = 40 * 1024 * 1024;
@@ -66,7 +69,9 @@ function doGet(e) {
     try {
       const previousId=PROP.getProperty(SA_PREVIOUS_FILE_PROP), currentId=PROP.getProperty(SA_CURRENT_FILE_PROP);
       const previousFile=previousId?DriveApp.getFileById(previousId):null, currentFile=currentId?DriveApp.getFileById(currentId):null;
-      return jsonp_(callback,{ok:true,dataset:"sa",
+      const version=getSaSyncVersion_(previousFile,currentFile);
+      if (String(e.parameter.meta || "") === "1") return jsonp_(callback,{ok:true,dataset:"sa",version:version,updatedAt:version,lastUploadStatus:getLastUploadStatus_()});
+      return jsonp_(callback,{ok:true,dataset:"sa",version:version,
         previousCsv:previousFile?previousFile.getBlob().getDataAsString("UTF-8"):"",
         currentCsv:currentFile?currentFile.getBlob().getDataAsString("UTF-8"):"",
         previousFileName:previousFile?previousFile.getName():"",currentFileName:currentFile?currentFile.getName():"",
@@ -90,7 +95,8 @@ function doGet(e) {
       const fileId=PROP.getProperty(WO_LATEST_FILE_PROP);
       if (!fileId) return jsonp_(callback,{ok:false,dataset:"wo",message:"Belum ada dataset WO di cloud.",lastUploadStatus:getWOLastUploadStatus_()});
       const file=DriveApp.getFileById(fileId);
-      const meta={ok:true,dataset:"wo",fileName:file.getName(),updatedAt:file.getLastUpdated().toISOString(),lastUploadStatus:getWOLastUploadStatus_()};
+      const version=getDatasetSyncVersion_(WO_SYNC_VERSION_PROP,file.getLastUpdated().getTime());
+      const meta={ok:true,dataset:"wo",version:version,fileName:file.getName(),updatedAt:file.getLastUpdated().toISOString(),lastUploadStatus:getWOLastUploadStatus_()};
       if (String(e.parameter.meta || "") === "1") return jsonp_(callback,meta);
       meta.csv=file.getBlob().getDataAsString("UTF-8");
       return jsonp_(callback,meta);
@@ -99,8 +105,11 @@ function doGet(e) {
   const fileId=PROP.getProperty(DATA_FILE_PROP);
   if (!fileId) return jsonp_(callback,{ok:false,message:"Belum ada dataset.",lastUploadStatus:getLastUploadStatus_()});
   try {
-    const file=DriveApp.getFileById(fileId), csv=file.getBlob().getDataAsString("UTF-8");
-    return jsonp_(callback,{ok:true,lastUploadStatus:getLastUploadStatus_(),csv:csv,fileName:file.getName(),
+    const file=DriveApp.getFileById(fileId);
+    const version=getDatasetSyncVersion_(SO_SYNC_VERSION_PROP,file.getLastUpdated().getTime());
+    if (String(e.parameter.meta || "") === "1") return jsonp_(callback,{ok:true,dataset:"so",version:version,updatedAt:version,lastUploadStatus:getLastUploadStatus_()});
+    const csv=file.getBlob().getDataAsString("UTF-8");
+    return jsonp_(callback,{ok:true,version:version,lastUploadStatus:getLastUploadStatus_(),csv:csv,fileName:file.getName(),
       updatedAt:Utilities.formatDate(file.getLastUpdated(),Session.getScriptTimeZone(),"dd MMM yyyy HH:mm:ss")});
   } catch(err) { return jsonp_(callback,{ok:false,message:"Gagal membaca dataset: "+err.message}); }
 }
@@ -149,7 +158,7 @@ function doPost(e) {
       try {
         newFile=folder.createFile(Utilities.newBlob(csv,"text/csv",name));
         const prop=datasetKey==="sa_previous"?SA_PREVIOUS_FILE_PROP:SA_CURRENT_FILE_PROP;
-        const oldId=PROP.getProperty(prop); PROP.setProperty(prop,newFile.getId());
+        const oldId=PROP.getProperty(prop); PROP.setProperty(prop,newFile.getId()); PROP.setProperty(SA_SYNC_VERSION_PROP,makeSyncVersion_());
         if (oldId && oldId!==newFile.getId()) { try { DriveApp.getFileById(oldId).setTrashed(true); } catch(cleanupError) { Logger.log(cleanupError.message); } }
       } finally { lock.releaseLock(); }
       saveLastUploadStatus_({ok:true,datasetKey:datasetKey,fileName:newFile.getName(),timestamp:Date.now(),message:"Dataset SA berhasil diperbarui."});
@@ -196,6 +205,7 @@ function doPost(e) {
         newFile=folder.createFile(Utilities.newBlob(csv,"text/csv",name));
         const previousActiveId=PROP.getProperty(WO_LATEST_FILE_PROP);
         PROP.setProperty(WO_LATEST_FILE_PROP,newFile.getId());
+        PROP.setProperty(WO_SYNC_VERSION_PROP,makeSyncVersion_());
 
         // Hapus hanya file CSV lama. Master mapping JSON dan file non-CSV tidak disentuh.
         const it=folder.getFiles();
@@ -224,7 +234,7 @@ function doPost(e) {
     const name=String(body.fileName||"monitoring-so.csv").replace(/[\\/:*?"<>|]/g,"_").slice(0,120);
     const lock=LockService.getScriptLock(); lock.waitLock(30000);
     let newFile;
-    try { newFile=folder.createFile(Utilities.newBlob(csv,"text/csv",name)); PROP.setProperty(DATA_FILE_PROP,newFile.getId()); cleanupOldCsvFiles_(folder,3); }
+    try { newFile=folder.createFile(Utilities.newBlob(csv,"text/csv",name)); PROP.setProperty(DATA_FILE_PROP,newFile.getId()); PROP.setProperty(SO_SYNC_VERSION_PROP,makeSyncVersion_()); cleanupOldCsvFiles_(folder,3); }
     finally { lock.releaseLock(); }
     saveLastUploadStatus_({ok:true,fileName:newFile.getName(),timestamp:Date.now(),message:"File tersimpan. Cloud menyimpan maksimal 3 upload terbaru."});
     return ContentService.createTextOutput(JSON.stringify({ok:true,fileName:newFile.getName(),updatedAt:newFile.getLastUpdated().toISOString()})).setMimeType(ContentService.MimeType.JSON);
@@ -252,6 +262,13 @@ function cleanupWORetention_() {
     catch(err) { Logger.log("Gagal menghapus CSV WO lama: "+err.message); }
   }
   PROP.setProperty(WO_LAST_CLEANUP_DATE_PROP,Utilities.formatDate(new Date(),ADMIN_TIME_ZONE,"yyyy-MM-dd"));
+}
+function makeSyncVersion_(){return String(Date.now())+"-"+Utilities.getUuid();}
+function getDatasetSyncVersion_(propertyKey,fallback){return PROP.getProperty(propertyKey)||String(fallback||"");}
+function getSaSyncVersion_(previousFile,currentFile){
+  const saved=PROP.getProperty(SA_SYNC_VERSION_PROP);
+  if(saved)return saved;
+  return [previousFile?previousFile.getLastUpdated().getTime():"none",currentFile?currentFile.getLastUpdated().getTime():"none"].join("|");
 }
 function saveLastUploadStatus_(status){PROP.setProperty(LAST_UPLOAD_STATUS_PROP,JSON.stringify(status));}
 function getLastUploadStatus_(){try{return JSON.parse(PROP.getProperty(LAST_UPLOAD_STATUS_PROP)||"null");}catch(err){return null;}}
