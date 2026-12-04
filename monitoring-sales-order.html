@@ -542,6 +542,10 @@
                         <i data-lucide="download" class="w-3.5 h-3.5"></i>
                         <span>Export CSV</span>
                     </button>
+                    <button onclick="openDetailWaReport()" class="flex-1 sm:flex-none justify-center px-2.5 sm:px-3.5 py-2 rounded-xl text-[11px] sm:text-xs font-bold bg-green-600 hover:bg-green-700 text-white transition flex items-center gap-1.5">
+                        <i data-lucide="message-circle" class="w-3.5 h-3.5"></i>
+                        <span>Report Group WA</span>
+                    </button>
                     <button onclick="closeModal('detailModal')" class="p-2 rounded-xl bg-white hover:bg-slate-100 text-slate-500 border border-slate-200 transition">
                         <i data-lucide="x" class="w-4 h-4"></i>
                     </button>
@@ -576,6 +580,33 @@
                     </thead>
                     <tbody id="detailModalBody" class="divide-y divide-slate-100 text-xs"></tbody>
                 </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal laporan WhatsApp khusus detail transaksi dari kartu KPI -->
+    <div id="detailWaModal" class="fixed inset-0 z-[60] hidden bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 max-w-2xl w-full overflow-hidden animate-enter">
+            <div class="p-5 border-b border-slate-100 flex items-center justify-between bg-emerald-50/70">
+                <div>
+                    <h3 class="text-base font-extrabold text-slate-900">Report Detail Group WhatsApp</h3>
+                    <p id="detailWaSubtitle" class="text-xs text-slate-500 mt-0.5">Rincian transaksi dari KPI terpilih</p>
+                </div>
+                <button onclick="closeModal('detailWaModal')" class="p-2 rounded-xl bg-white hover:bg-slate-100 text-slate-500 border border-slate-200">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <div class="p-5 space-y-4">
+                <textarea id="detailWaTextarea" rows="15" class="w-full p-4 rounded-2xl text-xs font-mono-num bg-slate-50 border border-slate-200 text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 leading-relaxed"></textarea>
+                <div class="flex flex-wrap items-center justify-end gap-2">
+                    <button onclick="closeModal('detailWaModal')" class="px-4 py-2.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700">Tutup</button>
+                    <button onclick="copyDetailWaReport()" class="px-4 py-2.5 rounded-xl text-xs font-bold bg-slate-700 hover:bg-slate-800 text-white flex items-center gap-2">
+                        <i data-lucide="copy" class="w-4 h-4"></i><span>Salin Teks</span>
+                    </button>
+                    <button onclick="shareDetailWaReport()" class="px-5 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white flex items-center gap-2">
+                        <i data-lucide="send" class="w-4 h-4"></i><span>Kirim ke Group WA</span>
+                    </button>
+                </div>
             </div>
         </div>
     </div>
@@ -1913,6 +1944,7 @@
         function showDetailModal(title, rows) {
             appState.currentModalTitle = title;
             appState.currentModalRows = rows;
+            appState.currentModalVisibleRows = rows;
 
             document.getElementById("detailModalTitle").textContent = title;
             document.getElementById("detailModalSubtitle").textContent = `Periode ${formatIndoDate(appState.refDate)} • Total ${rows.length} transaksi unik`;
@@ -1923,6 +1955,7 @@
         }
 
         function renderDetailModalRows(rows) {
+            appState.currentModalVisibleRows = rows;
             const tbody = document.getElementById("detailModalBody");
             document.getElementById("detailModalCount").textContent = rows.length;
 
@@ -1945,6 +1978,67 @@
                     <td class="py-3 px-4 font-semibold text-slate-600">${escapeHtml(r.asm)}</td>
                 </tr>
             `).join("");
+        }
+
+        function buildDetailWaMessage() {
+            const rows = appState.currentModalVisibleRows || appState.currentModalRows || [];
+            const lines = [
+                "*REPORT DETAIL SALES ORDER - MORA REPUBLIC*",
+                `KPI: *${appState.currentModalTitle || "Detail Sales Order"}*`,
+                `Tanggal acuan: *${formatIndoDate(appState.refDate)}*`,
+                `Total transaksi: *${rows.length}*`,
+                "",
+                "*RINCIAN TRANSAKSI*"
+            ];
+            if (!rows.length) {
+                lines.push("- Tidak ada data transaksi.");
+            } else {
+                rows.forEach((r, i) => {
+                    lines.push(
+                        `${i + 1}. *Request No:* ${r.reqNo || "-"}`,
+                        `   Pelanggan: ${r.customer || "-"} | Cluster: ${r.cluster || "-"}`,
+                        `   FAB: ${r.fabStatus || "-"} | Request Date: ${r.reqDateRaw || "-"}`,
+                        `   Sales: ${r.ae || "-"} | DS: ${r.ds || "-"} | ASM: ${r.asm || "-"}`
+                    );
+                });
+            }
+            lines.push("", "_Generated by Monitoring SO Surabaya 2_");
+            return lines.join("\\n");
+        }
+
+        function openDetailWaReport() {
+            const rows = appState.currentModalVisibleRows || appState.currentModalRows || [];
+            if (!rows.length) {
+                showToast("Tidak ada data detail untuk dibuatkan report WA.", "error");
+                return;
+            }
+            document.getElementById("detailWaSubtitle").textContent =
+                `${appState.currentModalTitle} • ${rows.length} transaksi • ${formatIndoDate(appState.refDate)}`;
+            document.getElementById("detailWaTextarea").value = buildDetailWaMessage();
+            document.getElementById("detailWaModal").classList.remove("hidden");
+        }
+
+        function copyDetailWaReport() {
+            const textarea = document.getElementById("detailWaTextarea");
+            textarea.focus();
+            textarea.select();
+            textarea.setSelectionRange(0, textarea.value.length);
+            try {
+                document.execCommand("copy");
+                showToast("Report detail berhasil disalin.", "success");
+            } catch (err) {
+                showToast("Gagal menyalin report detail.", "error");
+            }
+        }
+
+        function shareDetailWaReport() {
+            const message = document.getElementById("detailWaTextarea").value;
+            if (!message.trim()) {
+                showToast("Teks report masih kosong.", "error");
+                return;
+            }
+            const url = "https://wa.me/?text=" + encodeURIComponent(message);
+            window.open(url, "_blank", "noopener,noreferrer");
         }
 
         function getFabBadgeHtml(status) {
@@ -2485,12 +2579,12 @@
             document.getElementById("detailModalSearch").addEventListener("input", (e) => {
                 const q = e.target.value.toLowerCase().trim();
                 const filtered = appState.currentModalRows.filter(r =>
-                    r.reqNo.toLowerCase().includes(q) ||
-                    r.customer.toLowerCase().includes(q) ||
-                    r.cluster.toLowerCase().includes(q) ||
-                    r.ae.toLowerCase().includes(q) ||
-                    r.asm.toLowerCase().includes(q) ||
-                    r.fabStatus.toLowerCase().includes(q)
+                    String(r.reqNo || "").toLowerCase().includes(q) ||
+                    String(r.customer || "").toLowerCase().includes(q) ||
+                    String(r.cluster || "").toLowerCase().includes(q) ||
+                    String(r.ae || "").toLowerCase().includes(q) ||
+                    String(r.asm || "").toLowerCase().includes(q) ||
+                    String(r.fabStatus || "").toLowerCase().includes(q)
                 );
                 renderDetailModalRows(filtered);
             });
