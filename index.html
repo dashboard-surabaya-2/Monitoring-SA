@@ -82,7 +82,10 @@
       });
       window.scrollTo({ top: 0, behavior: 'smooth' });
       // Data SA dimuat ulang setiap kali pengguna masuk ke dashboard SA.
-      if (view === 'sa' && typeof loadSaCloudData === 'function') loadSaCloudData(false);
+      if (view === 'sa') {
+        if (saCloudVersion && typeof checkSaCloudVersion === 'function') checkSaCloudVersion();
+        else if (typeof loadSaCloudData === 'function') loadSaCloudData(false);
+      }
       // Beri tahu iframe dashboard apakah sedang aktif; SO hanya mengambil data saat aktif.
       notifyDashboardFrameStates(view);
       // HOLD poster motivasi harian: popup tidak ditampilkan saat berpindah dashboard.
