@@ -3267,11 +3267,10 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
                 showToast('Memvalidasi dan memproses CSV WO...', 'info');
                 const textData=await file.text();
                 if(/^\s*<(!doctype|html)/i.test(textData.slice(0,300))) throw new Error('File bukan CSV yang valid.');
-                if(!Object.keys(WO_MASTER_AREA_MAP).length) await loadWOMasterAreaMap();
-
-                // Validasi struktur dan mapping dilakukan sebelum file dikirim ke cloud.
+                // Validasi struktur dilakukan sebelum memuat mapping dan mengirim file ke cloud.
                 const matrix=window.parseCSVText(textData);
                 validateWOUploadMatrix(matrix);
+                if(!Object.keys(WO_MASTER_AREA_MAP).length) await loadWOMasterAreaMap();
                 const mapped=mapVendorWOCSV(matrix);
                 if(!mapped.length) throw new Error('CSV tidak menghasilkan data WO yang dapat diproses.');
                 showToast('Mengirim CSV WO ke penyimpanan bersama...', 'info');
