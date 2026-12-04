@@ -3026,5 +3026,31 @@ window.addEventListener("load",()=>{
 })();
 </script>
 
+
+<!-- Global Escape support: close the topmost Monitoring SA popup -->
+<script>
+(function () {
+  document.addEventListener('keydown', function (event) {
+    if (event.key !== 'Escape' || event.isComposing) return;
+    const visible = id => {
+      const el = document.getElementById(id);
+      return !!el && !el.classList.contains('hidden') &&
+        getComputedStyle(el).display !== 'none' &&
+        getComputedStyle(el).visibility !== 'hidden';
+    };
+    // Tutup satu popup teratas terlebih dahulu agar popup di belakang tidak ikut tertutup.
+    if (visible('saImageReportModal')) { window.closeSaImageReport?.(); event.preventDefault(); return; }
+    if (visible('waModal')) { window.closeWAModal?.(); event.preventDefault(); return; }
+    if (visible('saDetailModal')) { window.closeSADetailModal?.(); event.preventDefault(); return; }
+    if (visible('sheetModal')) { window.closeSheetModal?.(); event.preventDefault(); return; }
+    if (visible('posterModalOverlay')) {
+      const close = document.getElementById('closePosterModalBtn');
+      if (close) close.click();
+      event.preventDefault();
+    }
+  });
+})();
+</script>
+
 </body>
 </html>
