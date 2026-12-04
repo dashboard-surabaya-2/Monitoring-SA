@@ -12,6 +12,7 @@ const SA_CURRENT_FILE_PROP = "MORA_SA_CURRENT_FILE_ID";
 const WO_FOLDER_PROP = "MORA_WO_FOLDER_ID";
 const WO_LATEST_FILE_PROP = "MORA_WO_LATEST_FILE_ID";
 const WO_LAST_UPLOAD_STATUS_PROP = "MORA_WO_LAST_UPLOAD_STATUS";
+const WO_LAST_CLEANUP_DATE_PROP = "MORA_WO_LAST_CLEANUP_DATE";
 const GOOGLE_CLIENT_ID = "114192723523-47jfb459po71uef2dh8pe968td8cv42d.apps.googleusercontent.com";
 const ADMIN_EMAIL = "bennyhad1205@gmail.com";
 const MAX_CSV_BYTES = 40 * 1024 * 1024;
@@ -74,12 +75,15 @@ function doGet(e) {
   }
   if (dataset === "wo") {
     try {
-      cleanupWORetention_();
+      const todayJakarta = Utilities.formatDate(new Date(), ADMIN_TIME_ZONE, "yyyy-MM-dd");
+      if (PROP.getProperty(WO_LAST_CLEANUP_DATE_PROP) !== todayJakarta) cleanupWORetention_();
       const fileId=PROP.getProperty(WO_LATEST_FILE_PROP);
       if (!fileId) return jsonp_(callback,{ok:false,dataset:"wo",message:"Belum ada dataset WO di cloud.",lastUploadStatus:getWOLastUploadStatus_()});
       const file=DriveApp.getFileById(fileId);
-      return jsonp_(callback,{ok:true,dataset:"wo",csv:file.getBlob().getDataAsString("UTF-8"),
-        fileName:file.getName(),updatedAt:file.getLastUpdated().toISOString(),lastUploadStatus:getWOLastUploadStatus_()});
+      const meta={ok:true,dataset:"wo",fileName:file.getName(),updatedAt:file.getLastUpdated().toISOString(),lastUploadStatus:getWOLastUploadStatus_()};
+      if (String(e.parameter.meta || "") === "1") return jsonp_(callback,meta);
+      meta.csv=file.getBlob().getDataAsString("UTF-8");
+      return jsonp_(callback,meta);
     } catch(err) { return jsonp_(callback,{ok:false,dataset:"wo",message:"Gagal membaca dataset WO: "+err.message,lastUploadStatus:getWOLastUploadStatus_()}); }
   }
   const fileId=PROP.getProperty(DATA_FILE_PROP);
@@ -194,6 +198,7 @@ function cleanupWORetention_() {
   Object.keys(grouped).forEach(day=>{if(!allowed[day])return;const items=grouped[day].sort((a,b)=>b.created-a.created);for(let i=3;i<items.length;i++)try{items[i].file.setTrashed(true);}catch(err){Logger.log(err.message);}});
   const latest=files.filter(x=>allowed[x.day]).sort((a,b)=>b.created-a.created)[0];
   if(latest)PROP.setProperty(WO_LATEST_FILE_PROP,latest.file.getId()); else PROP.deleteProperty(WO_LATEST_FILE_PROP);
+  PROP.setProperty(WO_LAST_CLEANUP_DATE_PROP,today);
 }
 function saveLastUploadStatus_(status){PROP.setProperty(LAST_UPLOAD_STATUS_PROP,JSON.stringify(status));}
 function getLastUploadStatus_(){try{return JSON.parse(PROP.getProperty(LAST_UPLOAD_STATUS_PROP)||"null");}catch(err){return null;}}
