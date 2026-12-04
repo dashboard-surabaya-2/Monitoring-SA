@@ -3802,6 +3802,19 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
   const $=id=>document.getElementById(id);
   function isVisible(el){if(!el)return false;const s=getComputedStyle(el);return s.display!=='none'&&s.visibility!=='hidden'&&!el.hidden;}
   function reportText(id,panel){
+    if(id==='capture-report-preview'){ 
+      try{
+        const rows=Array.isArray(filteredWorkOrders)?filteredWorkOrders:[];
+        const lines=['*MORAREPUBLIC • MONITORING WORK ORDER*','Waktu: '+new Date().toLocaleString('id-ID'),'Total WO: *'+rows.length+'*','━━━━━━━━━━━━━━━━━━','*RINGKASAN STATUS*'];
+        const counts={};rows.forEach(wo=>{const st=normalizeStatus(wo.appointmentStatus||wo.statusWO||'')||'Unknown';counts[st]=(counts[st]||0)+1;});
+        Object.entries(counts).sort((a,b)=>b[1]-a[1]).forEach(([st,n])=>lines.push('• '+st+': '+n));
+        lines.push('','*DAFTAR WO*');
+        rows.slice(0,30).forEach((wo,i)=>lines.push((i+1)+'. '+(wo.workOrderNumber||'-')+' | '+(wo.appointmentStatus||wo.statusWO||'-')+' | ASM: '+(wo.asmName||'-')+' | AE: '+(wo.salesName||'-')+' | '+(getEffectiveArea(wo)||'-')+' | '+(normalizeSlotTime(wo.slotTime)||'-')));
+        if(rows.length>30)lines.push('… dan '+(rows.length-30)+' WO lainnya.');
+        lines.push('','Report mengikuti filter aktif Monitoring WO • MoraRepublic Surabaya 2');
+        return lines.join('\\n');
+      }catch(e){}
+    }
     if(id==='preview-wa-modal'){
       const ta=panel.querySelector('textarea');if(ta&&ta.value.trim())return ta.value.trim();
     }
