@@ -3291,7 +3291,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
         }
 
         function normalizeWOHeader(value) {
-            return String(value ?? '').replace(/^\\uFEFF/,'').normalize('NFKC').trim().toLowerCase().replace(/[^a-z0-9]/g,'');
+            return String(value ?? '').replace(/^\uFEFF/,'').normalize('NFKC').trim().toLowerCase().replace(/[^a-z0-9]/g,'');
         }
         function csvHeaderIndex(headers) {
             const map={};
@@ -3334,9 +3334,9 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
 
         function parseWOMappingUpload(textData, fileName) {
             let source = {};
-            const trimmed = String(textData || '').replace(/^\\uFEFF/, '').trim();
+            const trimmed = String(textData || '').replace(/^\uFEFF/, '').trim();
             if (!trimmed) throw new Error('File master mapping kosong.');
-            if (/\\.json$/i.test(fileName) || trimmed[0] === '{') {
+            if (/\.json$/i.test(fileName) || trimmed[0] === '{') {
                 try { source = JSON.parse(trimmed); } catch (err) { throw new Error('Format JSON master mapping tidak valid.'); }
                 if (!source || typeof source !== 'object' || Array.isArray(source)) throw new Error('JSON harus berisi pasangan nama cluster dan area.');
             } else {
@@ -3384,7 +3384,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
                     merged[cluster] = area;
                 });
                 const counts = Object.values(merged).reduce((acc,area)=>{acc[area]=(acc[area]||0)+1;return acc;},{});
-                const summary = 'Mapping masuk: '+Object.keys(incoming).length+' cluster\\nDitambahkan: '+added+'\\nDiubah: '+changed+'\\nTidak berubah: '+unchanged+'\\n\\nTotal setelah digabung: '+Object.keys(merged).length+' cluster\\nSurabaya: '+(counts.SURABAYA||0)+' | Sidoarjo: '+(counts.SIDOARJO||0)+'\\n\\nMapping lama yang tidak ada di file tetap dipertahankan. Lanjutkan upload?';
+                const summary = 'Mapping masuk: '+Object.keys(incoming).length+' cluster\nDitambahkan: '+added+'\nDiubah: '+changed+'\nTidak berubah: '+unchanged+'\n\nTotal setelah digabung: '+Object.keys(merged).length+' cluster\nSurabaya: '+(counts.SURABAYA||0)+' | Sidoarjo: '+(counts.SIDOARJO||0)+'\n\nMapping lama yang tidak ada di file tetap dipertahankan. Lanjutkan upload?';
                 if (!window.confirm(summary)) return;
                 showToast('Mengirim Master Mapping WO ke penyimpanan bersama...', 'info');
                 await fetch(WO_CLOUD_API_URL, {
@@ -3407,7 +3407,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
                     const mappedArea = WO_MASTER_AREA_MAP[normalizeWOClusterKey(wo.clusterName)] || '';
                     wo.areaAsli = mappedArea || wo.area || '';
                 });
-                renderAllComponents();
+                applyFilters();
                 showToast('Master Mapping WO berhasil diperbarui. '+Object.keys(WO_MASTER_AREA_MAP).length+' cluster aktif.', 'success');
             } catch (err) {
                 console.error('Upload Master Mapping WO gagal:', err);
@@ -3470,7 +3470,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
 
         function mapVendorWOCSV(matrix) {
             if(!matrix||matrix.length<2)throw new Error('CSV kosong atau tidak memiliki baris data.');
-            const headers=matrix[0].map(x=>cleanText(x).replace(/^\\uFEFF/,'').normalize('NFKC'));
+            const headers=matrix[0].map(x=>cleanText(x).replace(/^\uFEFF/,'').normalize('NFKC'));
             const ix=csvHeaderIndex(headers);
             const mapped=matrix.slice(1).map((r,i)=>{
                 const get=(...names)=>csvValue(r,ix,names);
@@ -3928,7 +3928,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
         rows.slice(0,30).forEach((wo,i)=>lines.push((i+1)+'. '+(wo.workOrderNumber||'-')+' | '+(wo.appointmentStatus||wo.statusWO||'-')+' | ASM: '+(wo.asmName||'-')+' | AE: '+(wo.salesName||'-')+' | '+(getEffectiveArea(wo)||'-')+' | '+(normalizeSlotTime(wo.slotTime)||'-')));
         if(rows.length>30)lines.push('… dan '+(rows.length-30)+' WO lainnya.');
         lines.push('','Report mengikuti filter aktif Monitoring WO • MoraRepublic Surabaya 2');
-        return lines.join('\\n');
+        return lines.join('\n');
       }catch(e){}
     }
     if(id==='preview-wa-modal'){
@@ -3941,11 +3941,11 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
     clone.querySelectorAll('[data-export-toolbar],button,a').forEach(n=>n.remove());
     clone.querySelectorAll('input').forEach(n=>{n.replaceWith(document.createTextNode(n.value||''));});
     clone.querySelectorAll('textarea').forEach(n=>{n.replaceWith(document.createTextNode(n.value||n.textContent||''));});
-    const raw=(clone.innerText||clone.textContent||'').replace(/[\\t ]+\\n/g,'\\n').replace(/\\n{3,}/g,'\\n\\n').trim();
-    return ('*MORAREPUBLIC • REPORT WO*\\n' + raw).trim();
+    const raw=(clone.innerText||clone.textContent||'').replace(/[\\t ]+\n/g,'\n').replace(/\n{3,}/g,'\n\n').trim();
+    return ('*MORAREPUBLIC • REPORT WO*\n' + raw).trim();
   }
   function downloadText(text,id){
-    const blob=new Blob([text+'\\n'],{type:'text/plain;charset=utf-8'});
+    const blob=new Blob([text+'\n'],{type:'text/plain;charset=utf-8'});
     const url=URL.createObjectURL(blob),a=document.createElement('a');
     a.href=url;a.download='MoraRepublic_WO_'+id+'_'+new Date().toISOString().slice(0,10)+'.txt';
     document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
