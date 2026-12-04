@@ -2344,14 +2344,14 @@
             const cols = [
                 { label: "RANK", x: 82, align: "center" },
                 { label: isAeReport ? "NAMA AE" : "NAMA ASM", x: 150, align: "left" },
-                { label: "TOTAL SO", x: 365, align: "center" },
-                { label: "SO HARI INI", x: 445, align: "center" },
-                { label: "SO KEMARIN", x: 530, align: "center" },
-                { label: "VERIFIED", x: 615, align: "center" },
-                { label: "NO", x: 700, align: "center" },
-                { label: "BTS", x: 785, align: "center" },
-                { label: "BTDS", x: 870, align: "center" },
-                { label: "REJECTED", x: 945, align: "center" },
+                { label: "SO HARI INI", x: 365, align: "center" },
+                { label: "SO KEMARIN", x: 445, align: "center" },
+                { label: "VERIFIED", x: 530, align: "center" },
+                { label: "NO", x: 615, align: "center" },
+                { label: "BTS", x: 700, align: "center" },
+                { label: "BTDS", x: 785, align: "center" },
+                { label: "REJECTED", x: 870, align: "center" },
+                { label: "TOTAL SO", x: 945, align: "center" },
                 { label: "RATE", x: 1020, align: "center" }
             ];
             ctx.fillStyle = "#475569";
@@ -2412,16 +2412,16 @@
 
                     ctx.textAlign = "center";
                     ctx.font = "800 20px 'JetBrains Mono', monospace";
-                    ctx.fillStyle = r.totalLaa < 5 ? "#e11d48" : "#0f172a"; ctx.font = "800 22px 'JetBrains Mono', monospace";
-                    ctx.fillText(String(r.totalLaa), 365, rY + 42);
                     ctx.fillStyle = r.soHariIni < 5 ? "#e11d48" : "#0284c7"; ctx.font = "800 20px 'JetBrains Mono', monospace";
-                    ctx.fillText(String(r.soHariIni), 445, rY + 42);
-                    ctx.fillStyle = r.soKemarin < 5 ? "#e11d48" : "#0891b2"; ctx.fillText(String(r.soKemarin), 530, rY + 42);
-                    ctx.fillStyle = "#059669"; ctx.fillText(String(r.verified), 615, rY + 42);
-                    ctx.fillStyle = "#2563eb"; ctx.fillText(String(r.newOrder), 700, rY + 42);
-                    ctx.fillStyle = "#d97706"; ctx.fillText(String(r.backToSales), 785, rY + 42);
-                    ctx.fillStyle = "#7c3aed"; ctx.fillText(String(r.backToDs), 870, rY + 42);
-                    ctx.fillStyle = "#e11d48"; ctx.fillText(String(r.rejected), 945, rY + 42);
+                    ctx.fillText(String(r.soHariIni), 365, rY + 42);
+                    ctx.fillStyle = r.soKemarin < 5 ? "#e11d48" : "#0891b2"; ctx.fillText(String(r.soKemarin), 445, rY + 42);
+                    ctx.fillStyle = "#059669"; ctx.fillText(String(r.verified), 530, rY + 42);
+                    ctx.fillStyle = "#2563eb"; ctx.fillText(String(r.newOrder), 615, rY + 42);
+                    ctx.fillStyle = "#d97706"; ctx.fillText(String(r.backToSales), 700, rY + 42);
+                    ctx.fillStyle = "#7c3aed"; ctx.fillText(String(r.backToDs), 785, rY + 42);
+                    ctx.fillStyle = "#e11d48"; ctx.fillText(String(r.rejected), 870, rY + 42);
+                    ctx.fillStyle = r.totalLaa < 5 ? "#e11d48" : "#0f172a"; ctx.font = "800 22px 'JetBrains Mono', monospace";
+                    ctx.fillText(String(r.totalLaa), 945, rY + 42);
                     ctx.fillStyle = "#0284c7"; ctx.font = "800 19px 'JetBrains Mono', monospace";
                     ctx.fillText(`${rate}%`, 1020, rY + 42);
                 });
@@ -2437,14 +2437,14 @@
             ctx.fillText("GRAND TOTAL", 150, footY + 40);
             ctx.textAlign = "center";
             ctx.font = "800 20px 'JetBrains Mono', monospace";
-            ctx.fillStyle = sumTot < 5 ? "#e11d48" : "#312e81"; ctx.fillText(String(sumTot), 365, footY + 40);
-            ctx.fillStyle = sumSoHariIni < 5 ? "#e11d48" : "#0284c7"; ctx.fillText(String(sumSoHariIni), 445, footY + 40);
-            ctx.fillStyle = sumSoKemarin < 5 ? "#e11d48" : "#0891b2"; ctx.fillText(String(sumSoKemarin), 530, footY + 40);
-            ctx.fillStyle = "#059669"; ctx.fillText(String(sumV), 615, footY + 40);
-            ctx.fillStyle = "#2563eb"; ctx.fillText(String(sumN), 700, footY + 40);
-            ctx.fillStyle = "#d97706"; ctx.fillText(String(sumBts), 785, footY + 40);
-            ctx.fillStyle = "#7c3aed"; ctx.fillText(String(sumBtds), 870, footY + 40);
-            ctx.fillStyle = "#e11d48"; ctx.fillText(String(sumRej), 945, footY + 40);
+            ctx.fillStyle = sumSoHariIni < 5 ? "#e11d48" : "#0284c7"; ctx.fillText(String(sumSoHariIni), 365, footY + 40);
+            ctx.fillStyle = sumSoKemarin < 5 ? "#e11d48" : "#0891b2"; ctx.fillText(String(sumSoKemarin), 445, footY + 40);
+            ctx.fillStyle = "#059669"; ctx.fillText(String(sumV), 530, footY + 40);
+            ctx.fillStyle = "#2563eb"; ctx.fillText(String(sumN), 615, footY + 40);
+            ctx.fillStyle = "#d97706"; ctx.fillText(String(sumBts), 700, footY + 40);
+            ctx.fillStyle = "#7c3aed"; ctx.fillText(String(sumBtds), 785, footY + 40);
+            ctx.fillStyle = "#e11d48"; ctx.fillText(String(sumRej), 870, footY + 40);
+            ctx.fillStyle = sumTot < 5 ? "#e11d48" : "#312e81"; ctx.fillText(String(sumTot), 945, footY + 40);
             ctx.fillStyle = "#0284c7"; ctx.fillText(`${totalRate}%`, 1020, footY + 40);
 
             ctx.textAlign = "center";
