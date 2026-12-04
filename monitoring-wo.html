@@ -3078,7 +3078,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
 
 
         // ========================================================================
-        // SUMBER DATA CSV WO + RETENSI INDEXEDDB (3 HARI KALENDER, 5 FILE/HARI)
+        // SUMBER DATA CSV WO + RETENSI INDEXEDDB (2 HARI KALENDER, 3 FILE/HARI)
         // ========================================================================
         const WO_DB_NAME = 'mora-monitoring-wo-csv';
         const WO_DB_STORE = 'uploads';
@@ -3111,14 +3111,14 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
         async function cleanupWOUploadRetention() {
             const rows=await listWOUploads(),today=jakartaDateKey();
             const cutoff=new Date(today+'T00:00:00+07:00');
-            const allowed=new Set([0,1,2].map(n=>{const d=new Date(cutoff);d.setDate(d.getDate()-n);return jakartaDateKey(d);}));
+            const allowed=new Set([0,1].map(n=>{const d=new Date(cutoff);d.setDate(d.getDate()-n);return jakartaDateKey(d);}));
             const grouped={};
             rows.forEach(x=>(grouped[x.dateKey] ||= []).push(x));
             for(const row of rows) if(!allowed.has(row.dateKey)) await deleteWOUpload(row.id);
             for(const [day,items] of Object.entries(grouped)) {
                 if(!allowed.has(day)) continue;
                 items.sort((a,b)=>a.createdAt-b.createdAt);
-                while(items.length>5){const oldest=items.shift();await deleteWOUpload(oldest.id);}
+                while(items.length>3){const oldest=items.shift();await deleteWOUpload(oldest.id);}
             }
         }
         async function getLatestWOUpload() {
@@ -3263,7 +3263,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
                 await saveWOUpload(record);
                 const latest=await getLatestWOUpload();
                 await activateWOCSVRecord(latest,false);
-                showToast('Upload berhasil: '+mapped.length.toLocaleString('id-ID')+' WO. Retensi maksimal 5 file per hari dan 3 tanggal kalender.','success');
+                showToast('Upload berhasil: '+mapped.length.toLocaleString('id-ID')+' WO. Retensi maksimal 3 file per hari dan 2 tanggal kalender.','success');
             } catch(err){console.error('Upload CSV WO gagal:',err);showToast('Upload CSV gagal: '+err.message,'error');}
             finally{if(input)input.value='';}
         }
