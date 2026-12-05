@@ -277,6 +277,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
         <div class="p-3 sm:p-4 border-t border-slate-200 flex flex-wrap justify-end gap-2">
           <button type="button" onclick="closeCaptureReportPreview()" class="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 font-semibold">Tutup Preview</button>
           <button type="button" onclick="shareCaptureReport()" class="px-4 py-2.5 rounded-xl bg-emerald-600 text-white font-bold">Kirim ke Grup WhatsApp</button>
+          <button type="button" onclick="downloadCaptureReportImage()" class="px-4 py-2.5 rounded-xl bg-indigo-600 text-white font-bold">Download Gambar</button>
         </div>
       </div>
     </div>
@@ -3017,6 +3018,19 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
             finally{if(button){button.disabled=false;button.innerHTML=old;}if(window.lucide&&window.lucide.createIcons)window.lucide.createIcons();}
         }
 
+        function downloadCaptureReportImage() {
+            if(!captureReportBlob){showToast('Buat preview laporan terlebih dahulu.','error');return;}
+            const url=URL.createObjectURL(captureReportBlob);
+            const a=document.createElement('a');
+            a.href=url;
+            a.download=captureReportFileName||'Laporan_Monitoring_WO.png';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(()=>URL.revokeObjectURL(url),2000);
+            showToast('Gambar laporan WO berhasil diunduh.','success');
+        }
+
         async function shareCaptureReport() {
             if(!captureReportBlob){showToast('Buat preview laporan terlebih dahulu.','error');return;}
             const file=new File([captureReportBlob],captureReportFileName||'Laporan_Monitoring_WO.png',{type:'image/png'});
@@ -3854,7 +3868,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
 <!-- Standardized popup report actions: WhatsApp, TXT, PNG -->
 <script>
 (function(){
-  const CONFIG={"ids":["preview-wa-modal","wo-modal","capture-report-preview","posterModalOverlay"],"preview-wa-modal":{"panel":":scope > div"},"wo-modal":{"panel":":scope > div"},"capture-report-preview":{"panel":":scope > div"},"posterModalOverlay":{"panel":"#posterModalCard"}}
+  const CONFIG={"ids":["preview-wa-modal","wo-modal","posterModalOverlay"],"preview-wa-modal":{"panel":":scope > div"},"wo-modal":{"panel":":scope > div"},"posterModalOverlay":{"panel":"#posterModalCard"}}
   const $=id=>document.getElementById(id);
   function isVisible(el){if(!el)return false;const s=getComputedStyle(el);return s.display!=='none'&&s.visibility!=='hidden'&&!el.hidden;}
   function reportText(id,panel){
