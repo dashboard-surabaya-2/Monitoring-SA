@@ -620,7 +620,12 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
             </div>
             <span id="asmMatrixPeriod" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-cyan-500/10 text-cyan-500 border border-cyan-500/20">Desember 2026 • 1–31</span>
           </div>
-          <div class="overflow-auto max-h-[560px] rounded-xl border border-slate-200 dark:border-slate-800 custom-scrollbar">
+          <div class="md:hidden mb-3 grid grid-cols-2 gap-2">
+            <button id="asmMatrixSummaryBtn" onclick="setASMatrixMobileMode('summary')" class="px-3 py-2 rounded-lg text-xs font-bold bg-cyan-600 text-white">Ringkasan MTD</button>
+            <button id="asmMatrixDetailBtn" onclick="setASMatrixMobileMode('detail')" class="px-3 py-2 rounded-lg text-xs font-bold bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Detail Harian</button>
+          </div>
+          <div id="asmMatrixMobileSummary" class="md:hidden space-y-2"></div>
+          <div id="asmMatrixTableWrap" class="hidden md:block overflow-auto max-h-[560px] rounded-xl border border-slate-200 dark:border-slate-800 custom-scrollbar">
             <table id="asmDailyMatrixTable" class="min-w-max w-full border-collapse text-xs">
               <thead id="asmDailyMatrixHead" class="sticky top-0 z-20"></thead>
               <tbody id="asmDailyMatrixBody"></tbody>
@@ -1425,10 +1430,15 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
         '<tr class="bg-slate-50 dark:bg-slate-900 text-[10px] text-slate-500">' + subHeaders +
         '<th class="sticky right-0 z-30 px-2 py-1 text-center text-cyan-600 dark:text-cyan-300 bg-slate-50 dark:bg-slate-900">Bulan ini</th><th class="sticky right-0 z-30 px-2 py-1 text-center text-indigo-600 dark:text-indigo-300 bg-slate-50 dark:bg-slate-900">Bulan lalu</th><th class="sticky right-0 z-30 px-2 py-1 text-center bg-slate-50 dark:bg-slate-900">Δ</th></tr>';
 
+      const mobileSummary = document.getElementById('asmMatrixMobileSummary');
+      const mobileRows = [];
       body.innerHTML = orderedNames.map(name => {
         const current = currentCounts.get(name) || Array(daysInMonth).fill(0);
         const previous = previousCounts.get(name) || Array(daysInMonth).fill(0);
         const currentTotal = totalCurrent(current), previousTotal = totalPrevious(previous);
+        const deltaTotal = currentTotal - previousTotal;
+        const deltaTone = deltaTotal > 0 ? 'text-emerald-500' : deltaTotal < 0 ? 'text-rose-500' : 'text-slate-400';
+        mobileRows.push('<div class="rounded-xl border border-slate-200 dark:border-slate-700 bg-white/70 dark:bg-slate-900/70 p-3"><div class="font-bold text-xs mb-2 text-slate-800 dark:text-slate-100 break-words">' + escapeText(name) + '</div><div class="grid grid-cols-3 gap-2 text-center"><div class="rounded-lg bg-cyan-500/10 p-2"><div class="text-[9px] uppercase text-cyan-600 dark:text-cyan-300 font-bold">' + MONTH_NAMES_ID[currentPeriod.month-1].slice(0,3) + '</div><div class="text-lg font-extrabold text-cyan-600 dark:text-cyan-300 tabular-nums">' + currentTotal + '</div></div><div class="rounded-lg bg-indigo-500/10 p-2"><div class="text-[9px] uppercase text-indigo-600 dark:text-indigo-300 font-bold">' + MONTH_NAMES_ID[previousPeriod.month-1].slice(0,3) + '</div><div class="text-lg font-extrabold text-indigo-600 dark:text-indigo-300 tabular-nums">' + previousTotal + '</div></div><div class="rounded-lg bg-slate-500/10 p-2"><div class="text-[9px] uppercase text-slate-500 font-bold">Selisih</div><div class="text-lg font-extrabold ' + deltaTone + ' tabular-nums">' + (deltaTotal>0?'+':'') + deltaTotal + '</div></div></div></div>');
         grandCurrent += currentTotal; grandPrevious += previousTotal;
         const cells = Array.from({length:daysInMonth}, (_,i) => {
           const currentAvailable = i < currentCutoff;
@@ -1451,6 +1461,18 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
       }).join('');
       foot.innerHTML = '<tr class="bg-slate-100 dark:bg-slate-950 font-extrabold"><th class="sticky left-0 z-10 text-left px-3 py-2 border-t border-r border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-950">TOTAL SA</th>' +
         footerCells + cell(grandCurrent,true) + cell(grandPrevious,true) + cell(grandCurrent-grandPrevious,true,true) + '</tr>';
+      if (mobileSummary) mobileSummary.innerHTML = mobileRows.join('') + '<div class="rounded-xl bg-slate-900 text-white p-3"><div class="font-extrabold text-xs mb-2">TOTAL SA</div><div class="grid grid-cols-3 gap-2 text-center"><div><div class="text-[9px] opacity-70">' + MONTH_NAMES_ID[currentPeriod.month-1].slice(0,3) + '</div><div class="text-lg font-extrabold text-cyan-300">' + grandCurrent + '</div></div><div><div class="text-[9px] opacity-70">' + MONTH_NAMES_ID[previousPeriod.month-1].slice(0,3) + '</div><div class="text-lg font-extrabold text-indigo-300">' + grandPrevious + '</div></div><div><div class="text-[9px] opacity-70">Selisih</div><div class="text-lg font-extrabold">' + (grandCurrent-grandPrevious>0?'+':'') + (grandCurrent-grandPrevious) + '</div></div></div></div>';
+    }
+    function setASMatrixMobileMode(mode) {
+      const summary=document.getElementById('asmMatrixMobileSummary'), table=document.getElementById('asmMatrixTableWrap');
+      const a=document.getElementById('asmMatrixSummaryBtn'), b=document.getElementById('asmMatrixDetailBtn');
+      if(!summary||!table)return;
+      const showSummary=mode!=='detail';
+      summary.classList.toggle('hidden',!showSummary);
+      table.classList.toggle('hidden',showSummary);
+      table.classList.toggle('block',!showSummary);
+      if(a){a.className='px-3 py-2 rounded-lg text-xs font-bold '+(showSummary?'bg-cyan-600 text-white':'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300');}
+      if(b){b.className='px-3 py-2 rounded-lg text-xs font-bold '+(!showSummary?'bg-cyan-600 text-white':'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300');}
     }
     function renderTab1Charts() {
       const isDark = document.documentElement.classList.contains('dark');
