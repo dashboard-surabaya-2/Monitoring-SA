@@ -1449,7 +1449,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
             cell(previous[i], previousAvailable, false, true) +
             cell(current[i] - previous[i], currentAvailable && previousAvailable, true);
         }).join('');
-        return '<tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40"><th class="sticky left-0 z-10 text-left px-3 py-2 border-b border-r border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 font-semibold whitespace-nowrap">' + escapeText(name) + '</th>' +
+        return '<tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40"><th class="sticky left-0 z-10 text-left px-2 md:px-3 py-2 border-b border-r border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 font-semibold align-middle w-[108px] min-w-[108px] max-w-[108px] md:w-auto md:min-w-[190px] md:max-w-none"><span class="block text-[10px] leading-tight md:text-xs md:leading-normal whitespace-normal md:whitespace-nowrap break-words" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">' + escapeText(name) + '</span></th>' +
           cells + cell(currentTotal, true) + cell(previousTotal, true) + cell(currentTotal - previousTotal, true, true) + '</tr>';
       }).join('') || '<tr><td colspan="' + (daysInMonth * 3 + 4) + '" class="px-4 py-8 text-center text-slate-400">Belum ada data ' + groupLabel + ' untuk periode ini.</td></tr>';
 
