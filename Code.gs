@@ -433,15 +433,7 @@ function writeUploadMeta_(meta) {
 }
 function getResumableUploadStatus_(id) {
   const meta=readUploadMeta_(id);
-  const folder=getUploadTempFolder_(), received=[];
-  const it=folder.getFiles();
-  const prefix=id+"_";
-  while(it.hasNext()) {
-    const f=it.next(), n=f.getName();
-    if(n.indexOf(prefix)!==0 || !/\.part$/.test(n)) continue;
-    const ix=Number(n.slice(prefix.length,-5));
-    if(Number.isInteger(ix) && ix>=0 && ix<meta.totalChunks) received.push(ix);
-  }
+  const received=Array.isArray(meta.received)?meta.received.slice():[];
   received.sort((a,b)=>a-b);
   return {ok:true,uploadId:id,state:meta.state||"uploading",totalChunks:meta.totalChunks,
     received:received,receivedCount:received.length,fileName:meta.fileName,
@@ -467,23 +459,27 @@ function handleChunkInit_(body) {
     if(meta.state==="failed") { meta.state="uploading"; meta.message="Upload dilanjutkan kembali."; writeUploadMeta_(meta); }
   } else {
     meta={uploadId:id,datasetKey:datasetKey,fileName:String(body.fileName||"upload.csv").replace(/[\\/:*?"<>|]/g,"_").slice(0,120),
-      totalChunks:totalChunks,totalBytes:totalBytes,sessionToken:String(body.sessionToken),state:"uploading",createdAt:Date.now()};
+      totalChunks:totalChunks,totalBytes:totalBytes,sessionToken:String(body.sessionToken),received:[],state:"uploading",createdAt:Date.now()};
     writeUploadMeta_(meta);
   }
   return jsonpResponse_({ok:true,uploadId:id,state:meta.state});
 }
 function handleChunkPart_(body) {
   verifyDailyAdminSession_(String(body.sessionToken||""));
-  const id=String(body.uploadId||""), meta=readUploadMeta_(id), index=Number(body.index), chunk=String(body.chunk||"");
+  const id=String(body.uploadId||""), index=Number(body.index), chunk=String(body.chunk||"");
+  const meta=readUploadMeta_(id);
   if(meta.state!=="uploading") throw new Error("Upload tidak sedang menerima bagian baru.");
   if(!Number.isInteger(index)||index<0||index>=meta.totalChunks) throw new Error("Nomor bagian upload tidak valid.");
   if(!chunk || chunk.length>UPLOAD_CHUNK_MAX_CHARS) throw new Error("Ukuran bagian upload tidak valid.");
   const folder=getUploadTempFolder_(), partName=id+"_"+index+".part";
   const lock=LockService.getScriptLock(); lock.waitLock(30000);
   try {
+    const current=readUploadMeta_(id);
+    current.received=Array.isArray(current.received)?current.received:[];
+    if(current.received.indexOf(index)>=0) return jsonpResponse_({ok:true,uploadId:id,index:index,received:true,duplicate:true});
     const existing=folder.getFilesByName(partName);
-    if(existing.hasNext()) return jsonpResponse_({ok:true,uploadId:id,index:index,received:true,duplicate:true});
-    folder.createFile(partName,chunk,MimeType.PLAIN_TEXT);
+    if(!existing.hasNext()) folder.createFile(partName,chunk,MimeType.PLAIN_TEXT);
+    current.received.push(index); current.received.sort((a,b)=>a-b); writeUploadMeta_(current);
   } finally { lock.releaseLock(); }
   return jsonpResponse_({ok:true,uploadId:id,index:index,received:true});
 }
