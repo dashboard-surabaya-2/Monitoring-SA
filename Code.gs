@@ -16,7 +16,7 @@ const WO_LAST_CLEANUP_DATE_PROP = "MORA_WO_LAST_CLEANUP_DATE";
 const WO_MAPPING_FILE_PROP = "MORA_WO_MASTER_MAPPING_FILE_ID";
 const SA_SYNC_VERSION_PROP = "MORA_SA_SYNC_VERSION";
 const SA_SHEET_SYNC_STATUS_PROP = "MORA_SA_SHEET_SYNC_STATUS";
-const SA_SHEET_SPREADSHEET_ID = "1E-FE1mzWrJGae6lmcm6G2BUUNi2ODWMNwzPiXbQswG8";
+const SA_SHEET_SPREADSHEET_ID_PROP = "MORA_SA_SHEET_SPREADSHEET_ID";
 const SA_SHEET_TAB_NAME = "Data SA";
 const SA_SHEET_START_ROW = 21853;
 const SA_SHEET_BSM_TARGET = "bennyhadiawan";
@@ -305,7 +305,9 @@ function syncCurrentSaCsvToGoogleSheet_(csv) {
   const lock=LockService.getScriptLock();
   lock.waitLock(30000);
   try {
-    const ss=SpreadsheetApp.openById(SA_SHEET_SPREADSHEET_ID);
+    const spreadsheetId=String(PROP.getProperty(SA_SHEET_SPREADSHEET_ID_PROP)||"").trim();
+    if (!spreadsheetId) throw new Error("ID spreadsheet tujuan belum dikonfigurasi pada Script Properties: "+SA_SHEET_SPREADSHEET_ID_PROP);
+    const ss=SpreadsheetApp.openById(spreadsheetId);
     const sheet=ss.getSheetByName(SA_SHEET_TAB_NAME);
     if (!sheet) throw new Error('Tab "'+SA_SHEET_TAB_NAME+'" tidak ditemukan.');
     const startRow=SA_SHEET_START_ROW;
@@ -323,7 +325,7 @@ function syncCurrentSaCsvToGoogleSheet_(csv) {
       sheet.getRange(startRow+matched.length,1,oldCount-matched.length,width).clearContent();
     }
     const status={ok:true,timestamp:Date.now(),rowCount:matched.length,startRow:startRow,
-      endRow:requiredLastRow,spreadsheetId:SA_SHEET_SPREADSHEET_ID,tabName:SA_SHEET_TAB_NAME,
+      endRow:requiredLastRow,spreadsheetId:spreadsheetId,tabName:SA_SHEET_TAB_NAME,
       message:"Google Sheets berhasil diperbarui untuk BSM Benny Hadiawan."};
     saveSASheetSyncStatus_(status);
     return status;
