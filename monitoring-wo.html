@@ -3336,8 +3336,8 @@ async function moraResumableUpload(file,datasetKey,sessionToken,apiUrl,onProgres
   const waitFor=async(predicate,timeoutMs=15000)=>{
     const until=Date.now()+timeoutMs;let last;
     while(Date.now()<until){
-      try{last=await getStatus();if(last&&last.ok&&predicate(last))return last;if(last&&last.state==="failed")throw new Error(last.message||"Pemrosesan upload gagal.");}
-      catch(e){if(e.message&&e.message.indexOf("Pemrosesan upload gagal")>=0)throw e;}
+      try{last=await getStatus();if(last&&last.ok&&predicate(last))return last;if(last&&(last.state==="failed"||last.state==="error"||last.ok===false))throw new Error("Status upload ditolak: "+(last.message||"Periksa sesi admin dan status backend."));}
+      catch(e){if(e.message&&e.message.indexOf("Status upload ditolak:")===0)throw e;}
       await new Promise(r=>setTimeout(r,900));
     }
     return last;
