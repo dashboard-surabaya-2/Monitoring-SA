@@ -491,11 +491,20 @@ function handleChunkFinalize_(body) {
   if(status.receivedCount!==meta.totalChunks) throw new Error("Masih ada bagian CSV yang belum diterima. Upload dapat dilanjutkan.");
   meta.state="finalizing"; meta.message="Menggabungkan dan memvalidasi CSV."; writeUploadMeta_(meta);
   try {
-  const folder=getUploadTempFolder_(), pieces=[];
+  const folder=getUploadTempFolder_(), pieces=[], partFiles={};
+  // Enumerasi folder staging satu kali, bukan melakukan pencarian Drive terpisah untuk setiap potongan.
+  const fileIterator=folder.getFiles(), prefix=id+"_";
+  while(fileIterator.hasNext()) {
+    const partFile=fileIterator.next(), partName=partFile.getName();
+    if(partName.indexOf(prefix)===0 && /\\.part$/.test(partName)) {
+      const partIndex=Number(partName.slice(prefix.length,-5));
+      if(Number.isInteger(partIndex) && partIndex>=0 && partIndex<meta.totalChunks) partFiles[partIndex]=partFile;
+    }
+  }
   for(let i=0;i<meta.totalChunks;i++) {
-    const it=folder.getFilesByName(id+"_"+i+".part");
-    if(!it.hasNext()) throw new Error("Bagian ke-"+(i+1)+" tidak ditemukan. Upload dapat dilanjutkan.");
-    pieces.push(it.next().getBlob().getDataAsString("UTF-8"));
+    const partFile=partFiles[i];
+    if(!partFile) throw new Error("Bagian ke-"+(i+1)+" tidak ditemukan. Upload dapat dilanjutkan.");
+    pieces.push(partFile.getBlob().getDataAsString("UTF-8"));
   }
   const csv=pieces.join("");
   if(Utilities.newBlob(csv,"text/csv").getBytes().length!==meta.totalBytes) {
@@ -510,8 +519,9 @@ function handleChunkFinalize_(body) {
     meta.state="failed"; meta.message=String(payload.message||"Penyimpanan dataset gagal."); writeUploadMeta_(meta);
     throw new Error(meta.message);
   }
-  meta.state="complete"; meta.message="CSV berhasil disimpan dan diproses."; meta.completedAt=Date.now(); writeUploadMeta_(meta);
-  cleanupUploadParts_(id);
+  meta.state="complete"; meta.message="CSV berhasil disimpan dan diverifikasi."; meta.completedAt=Date.now(); writeUploadMeta_(meta);
+  // File staging dibersihkan oleh cleanupExpiredResumableUploads_ setelah berumur >24 jam,
+  // agar proses upload tidak menunggu operasi trash untuk setiap potongan.
   return jsonpResponse_({ok:true,uploadId:id,state:"complete",fileName:meta.fileName});
   } catch(err) {
     try {
