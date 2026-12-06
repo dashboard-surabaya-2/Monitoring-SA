@@ -494,6 +494,7 @@ function handleChunkFinalize_(body) {
   const status=getResumableUploadStatus_(id);
   if(status.receivedCount!==meta.totalChunks) throw new Error("Masih ada bagian CSV yang belum diterima. Upload dapat dilanjutkan.");
   meta.state="finalizing"; meta.message="Menggabungkan dan memvalidasi CSV."; writeUploadMeta_(meta);
+  try {
   const folder=getUploadTempFolder_(), pieces=[];
   for(let i=0;i<meta.totalChunks;i++) {
     const it=folder.getFilesByName(id+"_"+i+".part");
@@ -516,6 +517,13 @@ function handleChunkFinalize_(body) {
   meta.state="complete"; meta.message="CSV berhasil disimpan dan diproses."; meta.completedAt=Date.now(); writeUploadMeta_(meta);
   cleanupUploadParts_(id);
   return jsonpResponse_({ok:true,uploadId:id,state:"complete",fileName:meta.fileName});
+  } catch(err) {
+    try {
+      const latest=readUploadMeta_(id);
+      if(latest.state==="finalizing") { latest.state="uploading"; latest.message=String(err.message||err).slice(0,240); writeUploadMeta_(latest); }
+    } catch(ignore) {}
+    throw err;
+  }
 }
 function handleChunkAbort_(body) {
   verifyDailyAdminSession_(String(body.sessionToken||""));
