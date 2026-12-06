@@ -2901,6 +2901,12 @@ async function moraResumableUpload(file,datasetKey,sessionToken,apiUrl,onProgres
   await post({action:"chunk_init",uploadId,datasetKey,fileName:file.name,totalChunks,totalBytes,sessionToken});
   let status=await waitFor(p=>p.uploadId===uploadId,20000);
   if(!status||!status.ok) throw new Error("Backend belum mengonfirmasi sesi upload. Coba ulangi.");
+  if(status.state==="complete") return {ok:true,uploadId,fileName:file.name};
+  if(status.state==="finalizing"){
+    const completed=await waitFor(p=>p.state==="complete",180000);
+    if(completed&&completed.state==="complete") return {ok:true,uploadId,fileName:file.name};
+    throw new Error("Finalisasi upload belum selesai. Pilih kembali file yang sama untuk memeriksa status.");
+  }
   const received=new Set(status.received||[]);
   for(let i=0;i<totalChunks;i++){
     if(received.has(i)) continue;
