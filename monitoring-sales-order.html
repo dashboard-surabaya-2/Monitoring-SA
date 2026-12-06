@@ -1153,7 +1153,61 @@
 
 
 /* Reliable shared CSV upload: automatic chunks, server acknowledgements and resume on reselect. */
+
+/* Hybrid uploader: direct for small files on a proven stable connection; resumable chunks otherwise. */
 async function moraResumableUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
+  const startedAt=Date.now();
+  const network=navigator.connection||navigator.mozConnection||navigator.webkitConnection||{};
+  const effective=String(network.effectiveType||"").toLowerCase();
+  const connectionLooksGood=(!effective||!/2g|slow-2g/.test(effective)) &&
+    (Number(network.downlink||0)>=1.5 || Number(network.rtt||0)===0 || Number(network.rtt||0)<500);
+  const dataset=(datasetKey==="sa_previous"||datasetKey==="sa_current")?"sa":datasetKey;
+  const probe=()=>new Promise((resolve,reject)=>{
+    const cb="__moraHybridProbe_"+Date.now()+"_"+Math.random().toString(36).slice(2);
+    const script=document.createElement("script");let settled=false;
+    const finish=(err,value)=>{if(settled)return;settled=true;clearTimeout(timer);script.remove();try{delete window[cb];}catch(e){window[cb]=undefined;}err?reject(err):resolve(value);};
+    const timer=setTimeout(()=>finish(new Error("Probe backend timeout")),7000);
+    window[cb]=payload=>finish(null,payload);
+    script.onerror=()=>finish(new Error("Probe backend gagal"));
+    script.src=apiUrl+"?dataset="+encodeURIComponent(dataset)+"&meta=1&callback="+encodeURIComponent(cb)+"&_="+Date.now();
+    document.head.appendChild(script);
+  });
+  let probeStarted=Date.now(),probeResult=null;
+  try{probeResult=await probe();}catch(e){}
+  const probeMs=Date.now()-probeStarted;
+  const directEligible=Boolean(file.size<=2*1024*1024 && connectionLooksGood && probeResult&&probeResult.ok && probeMs<900);
+  if(directEligible){
+    if(onProgress)onProgress(0,1,"direct");
+    const csv=await file.text();
+    if(!csv.trim())throw new Error("File CSV kosong.");
+    const postBody={action:"upload",datasetKey,fileName:file.name,sessionToken,csv};
+    try{
+      await fetch(apiUrl,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(postBody)});
+    }catch(networkError){
+      if(onProgress)onProgress(0,0,"fallback");
+      return moraChunkUpload(file,datasetKey,sessionToken,apiUrl,onProgress);
+    }
+    const until=Date.now()+30000;
+    while(Date.now()<until){
+      try{
+        const meta=await probe();
+        const status=meta&&meta.lastUploadStatus;
+        if(status&&Number(status.timestamp||0)>=startedAt&&status.fileName===file.name){
+          if(status.ok===false)throw new Error(status.message||"Backend menolak direct upload.");
+          if(status.ok===true){if(onProgress)onProgress(1,1,"complete");return {ok:true,method:"direct",fileName:file.name};}
+        }
+      }catch(e){if(/Backend menolak direct upload/.test(e.message))throw e;}
+      await new Promise(r=>setTimeout(r,900));
+    }
+    throw new Error("Direct upload belum memperoleh konfirmasi backend. Tidak dialihkan otomatis agar tidak terjadi upload ganda; periksa status cloud sebelum mengulang.");
+  }
+  if(onProgress)onProgress(0,0,"chunk");
+  const result=await moraChunkUpload(file,datasetKey,sessionToken,apiUrl,onProgress);
+  result.method="chunk";
+  return result;
+}
+
+async function moraChunkUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
   const csv=await file.text();
   if(!csv.trim()) throw new Error("File CSV kosong.");
   if(file.size>40*1024*1024) throw new Error("Ukuran CSV melebihi batas 40 MB.");
