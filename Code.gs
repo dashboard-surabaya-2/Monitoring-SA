@@ -15,6 +15,11 @@ const WO_LAST_UPLOAD_STATUS_PROP = "MORA_WO_LAST_UPLOAD_STATUS";
 const WO_LAST_CLEANUP_DATE_PROP = "MORA_WO_LAST_CLEANUP_DATE";
 const WO_MAPPING_FILE_PROP = "MORA_WO_MASTER_MAPPING_FILE_ID";
 const SA_SYNC_VERSION_PROP = "MORA_SA_SYNC_VERSION";
+const SA_SHEET_SYNC_STATUS_PROP = "MORA_SA_SHEET_SYNC_STATUS";
+const SA_SHEET_SPREADSHEET_ID = "1E-FE1mzWrJGae6lmcm6G2BUUNi2ODWMNwzPiXbQswG8";
+const SA_SHEET_TAB_NAME = "Data SA";
+const SA_SHEET_START_ROW = 21853;
+const SA_SHEET_BSM_TARGET = "bennyhadiawan";
 const SO_SYNC_VERSION_PROP = "MORA_SO_SYNC_VERSION";
 const WO_SYNC_VERSION_PROP = "MORA_WO_SYNC_VERSION";
 const WO_LATEST_FILE_NAME_PROP = "MORA_WO_LATEST_FILE_NAME";
@@ -71,12 +76,12 @@ function doGet(e) {
     try {
       if (String(e.parameter.meta || "") === "1") {
         const savedVersion=PROP.getProperty(SA_SYNC_VERSION_PROP);
-        if (savedVersion) return jsonp_(callback,{ok:true,dataset:"sa",version:savedVersion,updatedAt:savedVersion,lastUploadStatus:getLastUploadStatus_()});
+        if (savedVersion) return jsonp_(callback,{ok:true,dataset:"sa",version:savedVersion,updatedAt:savedVersion,lastUploadStatus:getLastUploadStatus_(),sheetSyncStatus:getSASheetSyncStatus_()});
       }
       const previousId=PROP.getProperty(SA_PREVIOUS_FILE_PROP), currentId=PROP.getProperty(SA_CURRENT_FILE_PROP);
       const previousFile=previousId?DriveApp.getFileById(previousId):null, currentFile=currentId?DriveApp.getFileById(currentId):null;
       const version=getSaSyncVersion_(previousFile,currentFile);
-      if (String(e.parameter.meta || "") === "1") return jsonp_(callback,{ok:true,dataset:"sa",version:version,updatedAt:version,lastUploadStatus:getLastUploadStatus_()});
+      if (String(e.parameter.meta || "") === "1") return jsonp_(callback,{ok:true,dataset:"sa",version:version,updatedAt:version,lastUploadStatus:getLastUploadStatus_(),sheetSyncStatus:getSASheetSyncStatus_()});
       return jsonp_(callback,{ok:true,dataset:"sa",version:version,
         previousCsv:previousFile?previousFile.getBlob().getDataAsString("UTF-8"):"",
         currentCsv:currentFile?currentFile.getBlob().getDataAsString("UTF-8"):"",
@@ -175,8 +180,18 @@ function doPost(e) {
         const oldId=PROP.getProperty(prop); PROP.setProperty(prop,newFile.getId()); PROP.setProperty(SA_SYNC_VERSION_PROP,makeSyncVersion_());
         if (oldId && oldId!==newFile.getId()) { try { DriveApp.getFileById(oldId).setTrashed(true); } catch(cleanupError) { Logger.log(cleanupError.message); } }
       } finally { lock.releaseLock(); }
-      saveLastUploadStatus_({ok:true,datasetKey:datasetKey,fileName:newFile.getName(),timestamp:Date.now(),message:"Dataset SA berhasil diperbarui."});
-      return ContentService.createTextOutput(JSON.stringify({ok:true,datasetKey:datasetKey,fileName:newFile.getName(),updatedAt:newFile.getLastUpdated().toISOString()})).setMimeType(ContentService.MimeType.JSON);
+      let sheetSyncStatus=null;
+      if (datasetKey==="sa_current") {
+        try {
+          sheetSyncStatus=syncCurrentSaCsvToGoogleSheet_(csv);
+        } catch(sheetError) {
+          sheetSyncStatus={ok:false,timestamp:Date.now(),message:String(sheetError&&sheetError.message||sheetError).slice(0,240)};
+          saveSASheetSyncStatus_(sheetSyncStatus);
+          Logger.log("Sinkronisasi Google Sheets SA gagal; Cloud SA tetap berhasil: "+sheetSyncStatus.message);
+        }
+      }
+      saveLastUploadStatus_({ok:true,datasetKey:datasetKey,fileName:newFile.getName(),timestamp:Date.now(),message:"Dataset SA berhasil diperbarui.",sheetSyncStatus:sheetSyncStatus});
+      return ContentService.createTextOutput(JSON.stringify({ok:true,datasetKey:datasetKey,fileName:newFile.getName(),updatedAt:newFile.getLastUpdated().toISOString(),sheetSyncStatus:sheetSyncStatus})).setMimeType(ContentService.MimeType.JSON);
     }
 
     if (datasetKey==="wo_mapping") {
@@ -260,6 +275,70 @@ function doPost(e) {
     return ContentService.createTextOutput(JSON.stringify({ok:false,message:err.message})).setMimeType(ContentService.MimeType.JSON);
   }
 }
+
+/**
+ * Sinkronkan hanya CSV SA bulan berjalan ke tab Data SA.
+ * Data Dashboard SA sudah disimpan terlebih dahulu; kegagalan di sini tidak membatalkan upload dashboard.
+ */
+function syncCurrentSaCsvToGoogleSheet_(csv) {
+  const parsed=Utilities.parseCsv(String(csv||""));
+  if (!parsed || parsed.length<2) throw new Error("CSV bulan berjalan tidak memiliki baris data.");
+  const headers=parsed[0].map((v,i)=>String(v||"").replace(/^\\uFEFF/,"").trim());
+  const normalizedHeaders=headers.map(v=>v.toLowerCase().replace(/[^a-z0-9]/g,""));
+  const bsmIndex=normalizedHeaders.indexOf("bsmname");
+  if (bsmIndex<0) throw new Error("Kolom bsm_name tidak ditemukan pada CSV bulan berjalan.");
+  if (!headers.length) throw new Error("Header CSV tidak valid.");
+
+  const matched=[];
+  for (let i=1;i<parsed.length;i++) {
+    const row=parsed[i]||[];
+    if (row.every(v=>String(v==null?"":v).trim()==="")) continue;
+    if (row.length>headers.length) throw new Error("Jumlah kolom tidak konsisten pada baris CSV "+(i+1)+".");
+    const bsm=String(row[bsmIndex]||"").toLowerCase().replace(/[^a-z0-9]/g,"");
+    if (bsm!==SA_SHEET_BSM_TARGET) continue;
+    const normalizedRow=row.slice();
+    while(normalizedRow.length<headers.length) normalizedRow.push("");
+    matched.push(normalizedRow);
+  }
+  if (!matched.length) throw new Error("Tidak ditemukan baris BSM Benny Hadiawan. Data Google Sheets lama dipertahankan.");
+
+  const lock=LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const ss=SpreadsheetApp.openById(SA_SHEET_SPREADSHEET_ID);
+    const sheet=ss.getSheetByName(SA_SHEET_TAB_NAME);
+    if (!sheet) throw new Error('Tab "'+SA_SHEET_TAB_NAME+'" tidak ditemukan.');
+    const startRow=SA_SHEET_START_ROW;
+    const width=Math.max(headers.length,sheet.getLastColumn());
+    const oldLastRow=sheet.getLastRow();
+    const oldCount=Math.max(0,oldLastRow-startRow+1);
+    const requiredLastRow=startRow+matched.length-1;
+    if (requiredLastRow>sheet.getMaxRows()) {
+      sheet.insertRowsAfter(sheet.getMaxRows(),requiredLastRow-sheet.getMaxRows());
+    }
+    // Tulis dataset baru terlebih dahulu; data lama baru dibersihkan setelah penulisan sukses.
+    sheet.getRange(startRow,1,matched.length,headers.length).setValues(matched);
+    // Hapus sisa baris dari dataset sebelumnya bila jumlah data baru lebih sedikit.
+    if (oldCount>matched.length) {
+      sheet.getRange(startRow+matched.length,1,oldCount-matched.length,width).clearContent();
+    }
+    const status={ok:true,timestamp:Date.now(),rowCount:matched.length,startRow:startRow,
+      endRow:requiredLastRow,spreadsheetId:SA_SHEET_SPREADSHEET_ID,tabName:SA_SHEET_TAB_NAME,
+      message:"Google Sheets berhasil diperbarui untuk BSM Benny Hadiawan."};
+    saveSASheetSyncStatus_(status);
+    return status;
+  } finally {
+    lock.releaseLock();
+  }
+}
+function saveSASheetSyncStatus_(status) {
+  PROP.setProperty(SA_SHEET_SYNC_STATUS_PROP,JSON.stringify(status));
+}
+function getSASheetSyncStatus_() {
+  try { return JSON.parse(PROP.getProperty(SA_SHEET_SYNC_STATUS_PROP)||"null"); }
+  catch(err) { return null; }
+}
+
 function cleanupOldCsvFiles_(folder,maxFiles) {
   const files=[],it=folder.getFiles(); while(it.hasNext()){const file=it.next();files.push({file:file,created:file.getDateCreated().getTime()});}
   files.sort((a,b)=>b.created-a.created);
