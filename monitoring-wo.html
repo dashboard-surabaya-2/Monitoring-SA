@@ -3314,7 +3314,7 @@ async function moraResumableUpload(file,datasetKey,sessionToken,apiUrl,onProgres
     let hash=2166136261;for(let i=0;i<seed.length;i++){hash^=seed.charCodeAt(i);hash=Math.imul(hash,16777619);}
     uploadId=(Math.abs(hash)>>>0).toString(16).padStart(8,"0").repeat(4);
   }
-  const chunkChars=500000,chunks=[];
+  const chunkChars=250000,chunks=[];
   for(let start=0;start<csv.length;){
     let end=Math.min(csv.length,start+chunkChars);
     if(end<csv.length){const code=csv.charCodeAt(end-1);if(code>=0xD800&&code<=0xDBFF)end--;}
