@@ -496,7 +496,7 @@ function handleChunkFinalize_(body) {
   const fileIterator=folder.getFiles(), prefix=id+"_";
   while(fileIterator.hasNext()) {
     const partFile=fileIterator.next(), partName=partFile.getName();
-    if(partName.indexOf(prefix)===0 && /\\.part$/.test(partName)) {
+    if(partName.indexOf(prefix)===0 && /\.part$/.test(partName)) {
       const partIndex=Number(partName.slice(prefix.length,-5));
       if(Number.isInteger(partIndex) && partIndex>=0 && partIndex<meta.totalChunks) partFiles[partIndex]=partFile;
     }
