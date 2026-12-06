@@ -337,6 +337,18 @@ function syncCurrentSaCsvToGoogleSheet_(csv) {
     lock.releaseLock();
   }
 }
+/**
+ * Jalankan manual satu kali dari editor Apps Script untuk meminta otorisasi
+ * SpreadsheetApp dan memastikan spreadsheet/tab tujuan dapat diakses.
+ */
+function authorizeSASheetSync() {
+  const spreadsheetId=String(PROP.getProperty(SA_SHEET_SPREADSHEET_ID_PROP)||"").trim();
+  if (!spreadsheetId) throw new Error("Script Property "+SA_SHEET_SPREADSHEET_ID_PROP+" belum diisi.");
+  const ss=SpreadsheetApp.openById(spreadsheetId);
+  const sheet=ss.getSheetByName(SA_SHEET_TAB_NAME);
+  if (!sheet) throw new Error('Tab "'+SA_SHEET_TAB_NAME+'" tidak ditemukan.');
+  return "Akses Google Sheets berhasil: "+ss.getName()+" / "+sheet.getName();
+}
 function saveSASheetSyncStatus_(status) {
   PROP.setProperty(SA_SHEET_SYNC_STATUS_PROP,JSON.stringify(status));
 }
