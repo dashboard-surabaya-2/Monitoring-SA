@@ -338,6 +338,17 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
                     <button type="button" id="wo-upload-button" onclick="document.getElementById('wo-csv-file').click()" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold rounded-xl shadow-sm transition">
                         <i data-lucide="file-up" class="w-4 h-4"></i><span>Upload CSV WO</span>
                     </button>
+                    <div id="wo-upload-progress" class="hidden w-full lg:max-w-sm rounded-xl border border-blue-200 bg-blue-50 px-3 py-2.5 text-slate-700" role="status" aria-live="polite">
+                        <div class="flex items-center justify-between gap-2 text-xs">
+                            <span id="wo-upload-progress-title" class="font-bold text-blue-900">Proses upload CSV WO</span>
+                            <span id="wo-upload-progress-percent" class="font-extrabold tabular-nums text-blue-800">0%</span>
+                        </div>
+                        <div class="mt-1 text-[11px] text-slate-600 break-all" id="wo-upload-progress-file"></div>
+                        <div class="mt-2 h-2 overflow-hidden rounded-full bg-blue-100">
+                            <div id="wo-upload-progress-bar" class="h-full w-0 rounded-full bg-blue-600 transition-all duration-200" style="width:0%"></div>
+                        </div>
+                        <div id="wo-upload-progress-detail" class="mt-1.5 text-[11px] font-semibold text-blue-900">Menunggu upload...</div>
+                    </div>
 
 
                 <div class="flex flex-wrap items-center gap-2.5"><button type="button" id="sharedThemeBtn" onclick="toggleSharedTheme()" class="inline-flex items-center gap-1.5 px-3 py-2.5 bg-white border border-slate-300 text-slate-700 text-xs sm:text-sm font-semibold rounded-xl transition" aria-label="Ubah tema"><span id="sharedThemeIcon">🌙</span><span id="sharedThemeLabel">Dark Mode</span></button>
@@ -3273,6 +3284,22 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
             }
         }
 
+function updateWOUploadProgress(file,done,total,stage,message){
+  const panel=document.getElementById('wo-upload-progress');
+  if(!panel)return;
+  panel.classList.remove('hidden');
+  const pct=total>0?Math.min(100,Math.round(done/total*100)):0;
+  const title=document.getElementById('wo-upload-progress-title');
+  const percent=document.getElementById('wo-upload-progress-percent');
+  const bar=document.getElementById('wo-upload-progress-bar');
+  const detail=document.getElementById('wo-upload-progress-detail');
+  const fileLabel=document.getElementById('wo-upload-progress-file');
+  if(fileLabel&&file)fileLabel.textContent=file.name+' • '+(file.size/1024/1024).toFixed(2)+' MB';
+  if(percent)percent.textContent=pct+'%';
+  if(bar){bar.style.width=pct+'%';bar.className='h-full rounded-full transition-all duration-200 '+(stage==='error'?'bg-red-600':stage==='complete'?'bg-emerald-600':'bg-blue-600');}
+  if(title){title.textContent=stage==='error'?'Upload gagal':stage==='complete'?'Upload berhasil':'Upload CSV WO';title.className='font-bold '+(stage==='error'?'text-red-800':stage==='complete'?'text-emerald-800':'text-blue-900');}
+  if(detail){detail.textContent=message||(stage==='sending'?'Bagian '+done.toLocaleString('id-ID')+' dari '+total.toLocaleString('id-ID')+' diterima server.':stage==='finalizing'?'Seluruh bagian diterima. Memverifikasi dan menyimpan data...':stage==='complete'?'Selesai. Data WO berhasil disimpan.':'Menyiapkan upload...');detail.className='mt-1.5 text-[11px] font-semibold '+(stage==='error'?'text-red-700':stage==='complete'?'text-emerald-700':'text-blue-900');}
+}
 /* Reliable shared CSV upload: automatic chunks, server acknowledgements and resume on reselect. */
 async function moraResumableUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
   const csv=await file.text();
@@ -3318,10 +3345,11 @@ async function moraResumableUpload(file,datasetKey,sessionToken,apiUrl,onProgres
   await post({action:"chunk_init",uploadId,datasetKey,fileName:file.name,totalChunks,totalBytes,sessionToken});
   let status=await waitFor(p=>p.uploadId===uploadId,20000);
   if(!status||!status.ok) throw new Error("Backend belum mengonfirmasi sesi upload. Coba ulangi.");
-  if(status.state==="complete") return {ok:true,uploadId,fileName:file.name};
+  if(status.state==="complete"){if(onProgress)onProgress(totalChunks,totalChunks,"complete");return {ok:true,uploadId,fileName:file.name};}
+  if(onProgress)onProgress((status.received||[]).length,totalChunks,"sending");
   if(status.state==="finalizing"){
     const completed=await waitFor(p=>p.state==="complete",180000);
-    if(completed&&completed.state==="complete") return {ok:true,uploadId,fileName:file.name};
+    if(completed&&completed.state==="complete"){if(onProgress)onProgress(totalChunks,totalChunks,"complete");return {ok:true,uploadId,fileName:file.name};}
     throw new Error("Finalisasi upload belum selesai. Pilih kembali file yang sama untuk memeriksa status.");
   }
   const received=new Set(status.received||[]);
@@ -3338,14 +3366,15 @@ async function moraResumableUpload(file,datasetKey,sessionToken,apiUrl,onProgres
       if(!accepted) await new Promise(r=>setTimeout(r,Math.min(1000*attempt,5000)));
     }
     if(!accepted) throw new Error("Koneksi terputus pada bagian "+(i+1)+"/"+totalChunks+". Pilih kembali file yang sama untuk melanjutkan upload. "+(lastError?lastError.message:""));
-    if(onProgress) onProgress(i+1,totalChunks);
+    if(onProgress) onProgress(i+1,totalChunks,"sending");
   }
+  if(onProgress)onProgress(totalChunks,totalChunks,"finalizing");
   await post({action:"chunk_finalize",uploadId,sessionToken});
   const finishUntil=Date.now()+180000;
   while(Date.now()<finishUntil){
     try{
       status=await getStatus();
-      if(status&&status.state==="complete") return {ok:true,uploadId,fileName:file.name};
+      if(status&&status.state==="complete"){if(onProgress)onProgress(totalChunks,totalChunks,"complete");return {ok:true,uploadId,fileName:file.name};}
       if(status&&status.state==="failed") throw new Error(status.message||"Penyimpanan CSV gagal.");
       if(status&&status.state==="uploading"&&status.receivedCount===totalChunks) await post({action:"chunk_finalize",uploadId,sessionToken});
     }catch(e){if(e.message&&/Penyimpanan CSV gagal/.test(e.message))throw e;}
@@ -3369,9 +3398,10 @@ async function moraResumableUpload(file,datasetKey,sessionToken,apiUrl,onProgres
                 if(!Object.keys(WO_MASTER_AREA_MAP).length) await loadWOMasterAreaMap();
                 const mapped=mapVendorWOCSV(matrix);
                 if(!mapped.length) throw new Error('CSV tidak menghasilkan data WO yang dapat diproses.');
+                updateWOUploadProgress(file,0,0,'preparing','CSV valid. Menyiapkan upload bertahap...');
                 showToast('Mengirim CSV WO dengan upload otomatis bertahap...', 'info');
-                const metaResult=await moraResumableUpload(file,"wo",session.sessionToken,WO_CLOUD_API_URL,(done,total)=>{
-                    showToast('Upload WO: '+done.toLocaleString('id-ID')+'/'+total.toLocaleString('id-ID')+' bagian diterima server.', 'info');
+                const metaResult=await moraResumableUpload(file,"wo",session.sessionToken,WO_CLOUD_API_URL,(done,total,stage)=>{
+                    updateWOUploadProgress(file,done,total,stage);
                 });
                 const meta=await requestWOCloudJSONP('?dataset=wo&meta=1');
                 if(!meta || !meta.ok || meta.fileName!==file.name || !meta.updatedAt) throw new Error('Upload belum dapat diverifikasi di cloud.');
@@ -3383,9 +3413,11 @@ async function moraResumableUpload(file,datasetKey,sessionToken,apiUrl,onProgres
                 if(badge) badge.innerHTML='<span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span> CSV • '+mapped.length.toLocaleString('id-ID')+' WO • '+meta.fileName;
                 try { await writeWOCloudCache({csv:textData,fileName:meta.fileName,updatedAt:meta.updatedAt}); }
                 catch(cacheError) { console.warn('Gagal menyimpan cache WO:',cacheError); }
+                updateWOUploadProgress(file,1,1,'complete','Upload terverifikasi. '+mapped.length.toLocaleString('id-ID')+' WO siap ditampilkan.');
                 showToast('Upload WO terverifikasi. '+mapped.length.toLocaleString('id-ID')+' WO siap ditampilkan.', 'success');
             } catch(err) {
                 console.error('Upload CSV WO gagal:',err);
+                updateWOUploadProgress(file,0,1,'error',err.message+' Pilih kembali file yang sama untuk melanjutkan upload.');
                 showToast('Upload CSV gagal: '+err.message,'error');
             } finally { if(input) input.value=''; }
         }
