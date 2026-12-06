@@ -87,7 +87,7 @@ function doGet(e) {
         currentCsv:currentFile?currentFile.getBlob().getDataAsString("UTF-8"):"",
         previousFileName:previousFile?previousFile.getName():"",currentFileName:currentFile?currentFile.getName():"",
         previousUpdatedAt:previousFile?previousFile.getLastUpdated().toISOString():"",
-        currentUpdatedAt:currentFile?currentFile.getLastUpdated().toISOString():"",lastUploadStatus:getLastUploadStatus_()});
+        currentUpdatedAt:currentFile?currentFile.getLastUpdated().toISOString():"",lastUploadStatus:getLastUploadStatus_(),sheetSyncStatus:getSASheetSyncStatus_()});
     } catch(err) { return jsonp_(callback,{ok:false,dataset:"sa",message:"Gagal membaca dataset SA: "+err.message}); }
   }
   if (dataset === "wo_mapping") {
@@ -283,7 +283,7 @@ function doPost(e) {
 function syncCurrentSaCsvToGoogleSheet_(csv) {
   const parsed=Utilities.parseCsv(String(csv||""));
   if (!parsed || parsed.length<2) throw new Error("CSV bulan berjalan tidak memiliki baris data.");
-  const headers=parsed[0].map((v,i)=>String(v||"").replace(/^\\uFEFF/,"").trim());
+  const headers=parsed[0].map((v,i)=>String(v||"").replace(/^\uFEFF/,"").trim());
   const normalizedHeaders=headers.map(v=>v.toLowerCase().replace(/[^a-z0-9]/g,""));
   const bsmIndex=normalizedHeaders.indexOf("bsmname");
   if (bsmIndex<0) throw new Error("Kolom bsm_name tidak ditemukan pada CSV bulan berjalan.");
