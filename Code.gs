@@ -34,6 +34,7 @@ const UPLOAD_TEMP_FOLDER_PROP = "MORA_UPLOAD_TEMP_FOLDER_ID";
 const UPLOAD_META_PREFIX = "MORA_RESUMABLE_UPLOAD_";
 const UPLOAD_MAX_CHUNKS = 500;
 const UPLOAD_CHUNK_MAX_CHARS = 300000;
+const UPLOAD_CLEANUP_DATE_PROP = "MORA_UPLOAD_CLEANUP_DATE";
 
 function setupBackend() {
   let folderId = PROP.getProperty(FOLDER_PROP);
@@ -448,6 +449,7 @@ function getResumableUploadStatus_(id) {
 }
 function handleChunkInit_(body) {
   verifyDailyAdminSession_(String(body.sessionToken||""));
+  cleanupExpiredResumableUploads_();
   const id=String(body.uploadId||""), key=uploadMetaKey_(id);
   const datasetKey=String(body.datasetKey||"").toLowerCase();
   const allowed=["sa_previous","sa_current","so","wo"];
@@ -528,4 +530,26 @@ function cleanupUploadParts_(id) {
 }
 function jsonpResponse_(payload) {
   return ContentService.createTextOutput(JSON.stringify(payload)).setMimeType(ContentService.MimeType.JSON);
+}
+
+/** Remove abandoned staging parts once per Jakarta calendar day; active datasets are never touched. */
+function cleanupExpiredResumableUploads_() {
+  const today=Utilities.formatDate(new Date(),ADMIN_TIME_ZONE,"yyyy-MM-dd");
+  if(PROP.getProperty(UPLOAD_CLEANUP_DATE_PROP)===today) return;
+  const cutoff=Date.now()-24*60*60*1000, folder=getUploadTempFolder_(), it=folder.getFiles();
+  while(it.hasNext()) {
+    const file=it.next();
+    if(file.getDateCreated().getTime()<cutoff) {
+      try { file.setTrashed(true); } catch(err) { Logger.log("Gagal membersihkan bagian upload lama: "+err.message); }
+    }
+  }
+  const all=PROP.getProperties();
+  Object.keys(all).forEach(key=>{
+    if(key.indexOf(UPLOAD_META_PREFIX)!==0) return;
+    try {
+      const meta=JSON.parse(all[key]);
+      if(Number(meta.createdAt||0)<cutoff) PROP.deleteProperty(key);
+    } catch(err) { PROP.deleteProperty(key); }
+  });
+  PROP.setProperty(UPLOAD_CLEANUP_DATE_PROP,today);
 }
