@@ -320,6 +320,10 @@ function syncCurrentSaCsvToGoogleSheet_(csv) {
     }
     // Tulis dataset baru terlebih dahulu; data lama baru dibersihkan setelah penulisan sukses.
     sheet.getRange(startRow,1,matched.length,headers.length).setValues(matched);
+    // Bersihkan kolom ekstra pada baris baru bila CSV sekarang lebih sempit dari dataset sebelumnya.
+    if (width>headers.length) {
+      sheet.getRange(startRow,headers.length+1,matched.length,width-headers.length).clearContent();
+    }
     // Hapus sisa baris dari dataset sebelumnya bila jumlah data baru lebih sedikit.
     if (oldCount>matched.length) {
       sheet.getRange(startRow+matched.length,1,oldCount-matched.length,width).clearContent();
