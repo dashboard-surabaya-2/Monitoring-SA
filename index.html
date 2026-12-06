@@ -2870,7 +2870,7 @@ async function moraResumableUpload(file,datasetKey,sessionToken,apiUrl,onProgres
     let hash=2166136261;for(let i=0;i<seed.length;i++){hash^=seed.charCodeAt(i);hash=Math.imul(hash,16777619);}
     uploadId=(Math.abs(hash)>>>0).toString(16).padStart(8,"0").repeat(4);
   }
-  const chunkChars=220000,chunks=[];
+  const chunkChars=500000,chunks=[];
   for(let start=0;start<csv.length;){
     let end=Math.min(csv.length,start+chunkChars);
     if(end<csv.length){const code=csv.charCodeAt(end-1);if(code>=0xD800&&code<=0xDBFF)end--;}
@@ -2908,21 +2908,26 @@ async function moraResumableUpload(file,datasetKey,sessionToken,apiUrl,onProgres
     throw new Error("Finalisasi upload belum selesai. Pilih kembali file yang sama untuk memeriksa status.");
   }
   const received=new Set(status.received||[]);
-  for(let i=0;i<totalChunks;i++){
-    if(received.has(i)) continue;
-    const chunk=chunks[i];
-    let accepted=false,lastError=null;
-    for(let attempt=1;attempt<=5&&!accepted;attempt++){
-      try{
-        await post({action:"chunk_part",uploadId,index:i,chunk,sessionToken});
-        status=await waitFor(p=>(p.received||[]).includes(i),18000);
-        accepted=!!(status&&(status.received||[]).includes(i));
-      }catch(e){lastError=e;}
-      if(!accepted) await new Promise(r=>setTimeout(r,Math.min(1000*attempt,5000)));
-    }
-    if(!accepted) throw new Error("Koneksi terputus pada bagian "+(i+1)+"/"+totalChunks+". Pilih kembali file yang sama untuk melanjutkan upload. "+(lastError?lastError.message:""));
-    if(onProgress) onProgress(i+1,totalChunks);
+  // Kirim semua chunk dahulu, lalu verifikasi seluruh penerimaan sekaligus.
+  let pending=Array.from({length:totalChunks},(_,i)=>i).filter(i=>!received.has(i));
+  let lastError=null;
+  for(let attempt=1;attempt<=5&&pending.length;attempt++){
+    try{
+      for(let n=0;n<pending.length;n++){
+        const i=pending[n];
+        await post({action:"chunk_part",uploadId,index:i,chunk:chunks[i],sessionToken});
+        if(onProgress) onProgress(received.size+n+1,totalChunks);
+      }
+    }catch(e){lastError=e;}
+    try{
+      status=await waitFor(p=>(p.received||[]).length>=totalChunks,30000);
+      const confirmed=new Set(status&&status.received||[]);
+      for(const i of confirmed) received.add(i);
+    }catch(e){lastError=e;}
+    pending=pending.filter(i=>!received.has(i));
+    if(pending.length&&attempt<5) await new Promise(r=>setTimeout(r,Math.min(1000*attempt,5000)));
   }
+  if(pending.length) throw new Error("Verifikasi akhir menemukan bagian yang belum diterima: "+pending.map(i=>i+1).join(", ")+". Pilih kembali file yang sama untuk melanjutkan upload. "+(lastError?lastError.message:""));
   await post({action:"chunk_finalize",uploadId,sessionToken});
   const finishUntil=Date.now()+180000;
   while(Date.now()<finishUntil){
