@@ -3287,7 +3287,13 @@ async function moraResumableUpload(file,datasetKey,sessionToken,apiUrl,onProgres
     let hash=2166136261;for(let i=0;i<seed.length;i++){hash^=seed.charCodeAt(i);hash=Math.imul(hash,16777619);}
     uploadId=(Math.abs(hash)>>>0).toString(16).padStart(8,"0").repeat(4);
   }
-  const chunkChars=220000,totalChunks=Math.ceil(csv.length/chunkChars);
+  const chunkChars=220000,chunks=[];
+  for(let start=0;start<csv.length;){
+    let end=Math.min(csv.length,start+chunkChars);
+    if(end<csv.length){const code=csv.charCodeAt(end-1);if(code>=0xD800&&code<=0xDBFF)end--;}
+    chunks.push(csv.slice(start,end));start=end;
+  }
+  const totalChunks=chunks.length,totalBytes=new Blob([csv]).size;
   if(totalChunks>500) throw new Error("Jumlah bagian CSV melebihi batas sistem.");
   const post=body=>fetch(apiUrl,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(body)});
   const getStatus=()=>new Promise((resolve,reject)=>{
@@ -3309,13 +3315,13 @@ async function moraResumableUpload(file,datasetKey,sessionToken,apiUrl,onProgres
     }
     return last;
   };
-  await post({action:"chunk_init",uploadId,datasetKey,fileName:file.name,totalChunks,totalBytes:file.size,sessionToken});
+  await post({action:"chunk_init",uploadId,datasetKey,fileName:file.name,totalChunks,totalBytes,sessionToken});
   let status=await waitFor(p=>p.uploadId===uploadId,20000);
   if(!status||!status.ok) throw new Error("Backend belum mengonfirmasi sesi upload. Coba ulangi.");
   const received=new Set(status.received||[]);
   for(let i=0;i<totalChunks;i++){
     if(received.has(i)) continue;
-    const chunk=csv.slice(i*chunkChars,Math.min(csv.length,(i+1)*chunkChars));
+    const chunk=chunks[i];
     let accepted=false,lastError=null;
     for(let attempt=1;attempt<=5&&!accepted;attempt++){
       try{
