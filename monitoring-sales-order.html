@@ -1151,36 +1151,106 @@
             document.head.appendChild(script);
         }
 
+
+/* Reliable shared CSV upload: automatic chunks, server acknowledgements and resume on reselect. */
+async function moraResumableUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
+  const csv=await file.text();
+  if(!csv.trim()) throw new Error("File CSV kosong.");
+  if(file.size>40*1024*1024) throw new Error("Ukuran CSV melebihi batas 40 MB.");
+  const seed=[datasetKey,file.name,file.size,file.lastModified,csv.slice(0,4096),csv.slice(-4096)].join("|");
+  let uploadId;
+  if(window.crypto&&crypto.subtle){
+    const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(seed));
+    uploadId=Array.from(new Uint8Array(digest)).map(v=>v.toString(16).padStart(2,"0")).join("");
+  }else{
+    let hash=2166136261;for(let i=0;i<seed.length;i++){hash^=seed.charCodeAt(i);hash=Math.imul(hash,16777619);}
+    uploadId=(Math.abs(hash)>>>0).toString(16).padStart(8,"0").repeat(4);
+  }
+  const chunkChars=220000,chunks=[];
+  for(let start=0;start<csv.length;){
+    let end=Math.min(csv.length,start+chunkChars);
+    if(end<csv.length){const code=csv.charCodeAt(end-1);if(code>=0xD800&&code<=0xDBFF)end--;}
+    chunks.push(csv.slice(start,end));start=end;
+  }
+  const totalChunks=chunks.length,totalBytes=new Blob([csv]).size;
+  if(totalChunks>500) throw new Error("Jumlah bagian CSV melebihi batas sistem.");
+  const post=body=>fetch(apiUrl,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(body)});
+  const getStatus=()=>new Promise((resolve,reject)=>{
+    const cb="__moraUploadStatus_"+Date.now()+"_"+Math.random().toString(36).slice(2);
+    const script=document.createElement("script");let finished=false;
+    const done=(err,value)=>{if(finished)return;finished=true;clearTimeout(timer);script.remove();try{delete window[cb];}catch(e){window[cb]=undefined;}err?reject(err):resolve(value);};
+    const timer=setTimeout(()=>done(new Error("Koneksi pemeriksaan upload terputus.")),12000);
+    window[cb]=payload=>done(null,payload);
+    script.onerror=()=>done(new Error("Tidak dapat memeriksa status upload."));
+    script.src=apiUrl+"?action=upload_status&uploadId="+encodeURIComponent(uploadId)+"&sessionToken="+encodeURIComponent(sessionToken)+"&callback="+encodeURIComponent(cb)+"&_="+Date.now();
+    document.head.appendChild(script);
+  });
+  const waitFor=async(predicate,timeoutMs=15000)=>{
+    const until=Date.now()+timeoutMs;let last;
+    while(Date.now()<until){
+      try{last=await getStatus();if(last&&last.ok&&predicate(last))return last;if(last&&last.state==="failed")throw new Error(last.message||"Pemrosesan upload gagal.");}
+      catch(e){if(e.message&&e.message.indexOf("Pemrosesan upload gagal")>=0)throw e;}
+      await new Promise(r=>setTimeout(r,900));
+    }
+    return last;
+  };
+  await post({action:"chunk_init",uploadId,datasetKey,fileName:file.name,totalChunks,totalBytes,sessionToken});
+  let status=await waitFor(p=>p.uploadId===uploadId,20000);
+  if(!status||!status.ok) throw new Error("Backend belum mengonfirmasi sesi upload. Coba ulangi.");
+  if(status.state==="complete") return {ok:true,uploadId,fileName:file.name};
+  if(status.state==="finalizing"){
+    const completed=await waitFor(p=>p.state==="complete",180000);
+    if(completed&&completed.state==="complete") return {ok:true,uploadId,fileName:file.name};
+    throw new Error("Finalisasi upload belum selesai. Pilih kembali file yang sama untuk memeriksa status.");
+  }
+  const received=new Set(status.received||[]);
+  for(let i=0;i<totalChunks;i++){
+    if(received.has(i)) continue;
+    const chunk=chunks[i];
+    let accepted=false,lastError=null;
+    for(let attempt=1;attempt<=5&&!accepted;attempt++){
+      try{
+        await post({action:"chunk_part",uploadId,index:i,chunk,sessionToken});
+        status=await waitFor(p=>(p.received||[]).includes(i),18000);
+        accepted=!!(status&&(status.received||[]).includes(i));
+      }catch(e){lastError=e;}
+      if(!accepted) await new Promise(r=>setTimeout(r,Math.min(1000*attempt,5000)));
+    }
+    if(!accepted) throw new Error("Koneksi terputus pada bagian "+(i+1)+"/"+totalChunks+". Pilih kembali file yang sama untuk melanjutkan upload. "+(lastError?lastError.message:""));
+    if(onProgress) onProgress(i+1,totalChunks);
+  }
+  await post({action:"chunk_finalize",uploadId,sessionToken});
+  const finishUntil=Date.now()+180000;
+  while(Date.now()<finishUntil){
+    try{
+      status=await getStatus();
+      if(status&&status.state==="complete") return {ok:true,uploadId,fileName:file.name};
+      if(status&&status.state==="failed") throw new Error(status.message||"Penyimpanan CSV gagal.");
+      if(status&&status.state==="uploading"&&status.receivedCount===totalChunks) await post({action:"chunk_finalize",uploadId,sessionToken});
+    }catch(e){if(e.message&&/Penyimpanan CSV gagal/.test(e.message))throw e;}
+    await new Promise(r=>setTimeout(r,1200));
+  }
+  throw new Error("Upload sudah terkirim tetapi konfirmasi penyimpanan belum diterima. Pilih kembali file yang sama untuk melanjutkan pemeriksaan.");
+}
+
         function uploadCsvToCloud(file) {
-            if (!isCloudConfigured()) {
-                showToast("Backend cloud belum dipasang. Upload bersama belum aktif.", "error");
-                return;
-            }
-            if (!adminGoogleCredential || !applyAdminSession(adminGoogleCredential, false)) {
-                showToast("Silakan login menggunakan akun Google admin terlebih dahulu.", "error");
-                return;
-            }
+            if (!isCloudConfigured()) { showToast("Backend cloud belum dipasang. Upload bersama belum aktif.", "error"); return; }
+            if (!adminGoogleCredential || !applyAdminSession(adminGoogleCredential, false)) { showToast("Silakan login menggunakan akun Google admin terlebih dahulu.", "error"); return; }
             const reader = new FileReader();
             reader.onload = async function(event) {
                 const csvText = String(event.target.result || "");
-                if (!csvText.trim()) {
-                    showToast("File CSV kosong.", "error");
-                    return;
-                }
-                setCloudStatus("Mengirim CSV ke penyimpanan cloud...", "loading");
+                if (!csvText.trim()) { showToast("File CSV kosong.", "error"); return; }
+                setCloudStatus("Menyiapkan upload otomatis ke cloud...", "loading");
                 lastUploadStartedAt = Date.now();
                 try {
-                    await fetch(CLOUD_API_URL, {
-                        method: "POST",
-                        mode: "no-cors",
-                        headers: { "Content-Type": "text/plain;charset=utf-8" },
-                        body: JSON.stringify({ action: "upload", sessionToken: adminGoogleCredential, fileName: file.name, csv: csvText })
+                    await moraResumableUpload(file,"so",adminGoogleCredential,CLOUD_API_URL,(done,total)=>{
+                        setCloudStatus("Upload SO: "+done.toLocaleString("id-ID")+"/"+total.toLocaleString("id-ID")+" bagian diterima server...", "loading");
                     });
-                    showToast("Permintaan upload dikirim. Memeriksa hasil penyimpanan cloud...", "info");
-                    setTimeout(loadCloudDataset, 3500);
+                    showToast("CSV berhasil disimpan ke cloud: "+file.name, "success");
+                    setTimeout(loadCloudDataset, 1000);
                 } catch (error) {
-                    setCloudStatus("Upload gagal dikirim. Periksa koneksi internet.", "error");
-                    showToast("Gagal mengirim CSV ke cloud.", "error");
+                    setCloudStatus("Upload belum selesai. "+(error.message || error), "error");
+                    showToast("Gagal mengirim CSV ke cloud: "+(error.message || error), "error");
                 }
             };
             reader.onerror = function() { showToast("Tidak dapat membaca file CSV.", "error"); };

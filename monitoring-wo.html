@@ -3272,6 +3272,88 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
                 woCloudLoading = false;
             }
         }
+
+/* Reliable shared CSV upload: automatic chunks, server acknowledgements and resume on reselect. */
+async function moraResumableUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
+  const csv=await file.text();
+  if(!csv.trim()) throw new Error("File CSV kosong.");
+  if(file.size>40*1024*1024) throw new Error("Ukuran CSV melebihi batas 40 MB.");
+  const seed=[datasetKey,file.name,file.size,file.lastModified,csv.slice(0,4096),csv.slice(-4096)].join("|");
+  let uploadId;
+  if(window.crypto&&crypto.subtle){
+    const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(seed));
+    uploadId=Array.from(new Uint8Array(digest)).map(v=>v.toString(16).padStart(2,"0")).join("");
+  }else{
+    let hash=2166136261;for(let i=0;i<seed.length;i++){hash^=seed.charCodeAt(i);hash=Math.imul(hash,16777619);}
+    uploadId=(Math.abs(hash)>>>0).toString(16).padStart(8,"0").repeat(4);
+  }
+  const chunkChars=220000,chunks=[];
+  for(let start=0;start<csv.length;){
+    let end=Math.min(csv.length,start+chunkChars);
+    if(end<csv.length){const code=csv.charCodeAt(end-1);if(code>=0xD800&&code<=0xDBFF)end--;}
+    chunks.push(csv.slice(start,end));start=end;
+  }
+  const totalChunks=chunks.length,totalBytes=new Blob([csv]).size;
+  if(totalChunks>500) throw new Error("Jumlah bagian CSV melebihi batas sistem.");
+  const post=body=>fetch(apiUrl,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(body)});
+  const getStatus=()=>new Promise((resolve,reject)=>{
+    const cb="__moraUploadStatus_"+Date.now()+"_"+Math.random().toString(36).slice(2);
+    const script=document.createElement("script");let finished=false;
+    const done=(err,value)=>{if(finished)return;finished=true;clearTimeout(timer);script.remove();try{delete window[cb];}catch(e){window[cb]=undefined;}err?reject(err):resolve(value);};
+    const timer=setTimeout(()=>done(new Error("Koneksi pemeriksaan upload terputus.")),12000);
+    window[cb]=payload=>done(null,payload);
+    script.onerror=()=>done(new Error("Tidak dapat memeriksa status upload."));
+    script.src=apiUrl+"?action=upload_status&uploadId="+encodeURIComponent(uploadId)+"&sessionToken="+encodeURIComponent(sessionToken)+"&callback="+encodeURIComponent(cb)+"&_="+Date.now();
+    document.head.appendChild(script);
+  });
+  const waitFor=async(predicate,timeoutMs=15000)=>{
+    const until=Date.now()+timeoutMs;let last;
+    while(Date.now()<until){
+      try{last=await getStatus();if(last&&last.ok&&predicate(last))return last;if(last&&last.state==="failed")throw new Error(last.message||"Pemrosesan upload gagal.");}
+      catch(e){if(e.message&&e.message.indexOf("Pemrosesan upload gagal")>=0)throw e;}
+      await new Promise(r=>setTimeout(r,900));
+    }
+    return last;
+  };
+  await post({action:"chunk_init",uploadId,datasetKey,fileName:file.name,totalChunks,totalBytes,sessionToken});
+  let status=await waitFor(p=>p.uploadId===uploadId,20000);
+  if(!status||!status.ok) throw new Error("Backend belum mengonfirmasi sesi upload. Coba ulangi.");
+  if(status.state==="complete") return {ok:true,uploadId,fileName:file.name};
+  if(status.state==="finalizing"){
+    const completed=await waitFor(p=>p.state==="complete",180000);
+    if(completed&&completed.state==="complete") return {ok:true,uploadId,fileName:file.name};
+    throw new Error("Finalisasi upload belum selesai. Pilih kembali file yang sama untuk memeriksa status.");
+  }
+  const received=new Set(status.received||[]);
+  for(let i=0;i<totalChunks;i++){
+    if(received.has(i)) continue;
+    const chunk=chunks[i];
+    let accepted=false,lastError=null;
+    for(let attempt=1;attempt<=5&&!accepted;attempt++){
+      try{
+        await post({action:"chunk_part",uploadId,index:i,chunk,sessionToken});
+        status=await waitFor(p=>(p.received||[]).includes(i),18000);
+        accepted=!!(status&&(status.received||[]).includes(i));
+      }catch(e){lastError=e;}
+      if(!accepted) await new Promise(r=>setTimeout(r,Math.min(1000*attempt,5000)));
+    }
+    if(!accepted) throw new Error("Koneksi terputus pada bagian "+(i+1)+"/"+totalChunks+". Pilih kembali file yang sama untuk melanjutkan upload. "+(lastError?lastError.message:""));
+    if(onProgress) onProgress(i+1,totalChunks);
+  }
+  await post({action:"chunk_finalize",uploadId,sessionToken});
+  const finishUntil=Date.now()+180000;
+  while(Date.now()<finishUntil){
+    try{
+      status=await getStatus();
+      if(status&&status.state==="complete") return {ok:true,uploadId,fileName:file.name};
+      if(status&&status.state==="failed") throw new Error(status.message||"Penyimpanan CSV gagal.");
+      if(status&&status.state==="uploading"&&status.receivedCount===totalChunks) await post({action:"chunk_finalize",uploadId,sessionToken});
+    }catch(e){if(e.message&&/Penyimpanan CSV gagal/.test(e.message))throw e;}
+    await new Promise(r=>setTimeout(r,1200));
+  }
+  throw new Error("Upload sudah terkirim tetapi konfirmasi penyimpanan belum diterima. Pilih kembali file yang sama untuk melanjutkan pemeriksaan.");
+}
+
         async function handleWOCSVUpload(event) {
             const input=event?.target,file=input?.files?.[0];if(!file)return;
             try {
@@ -3279,30 +3361,20 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
                 if(!session) throw new Error('Login admin harian diperlukan. Login melalui Monitoring SA terlebih dahulu.');
                 if(!/\.csv$/i.test(file.name)) throw new Error('Pilih file berformat .CSV.');
                 if(file.size>40*1024*1024) throw new Error('Ukuran CSV melebihi batas 40 MB.');
-                showToast('Memvalidasi dan memproses CSV WO...', 'info');
+                showToast('Memvalidasi CSV WO...', 'info');
                 const textData=await file.text();
                 if(/^\s*<(!doctype|html)/i.test(textData.slice(0,300))) throw new Error('File bukan CSV yang valid.');
-                // Validasi struktur dilakukan sebelum memuat mapping dan mengirim file ke cloud.
                 const matrix=window.parseCSVText(textData);
                 validateWOUploadMatrix(matrix);
                 if(!Object.keys(WO_MASTER_AREA_MAP).length) await loadWOMasterAreaMap();
                 const mapped=mapVendorWOCSV(matrix);
                 if(!mapped.length) throw new Error('CSV tidak menghasilkan data WO yang dapat diproses.');
-                showToast('Mengirim CSV WO ke penyimpanan bersama...', 'info');
-                await fetch(WO_CLOUD_API_URL, {
-                    method:'POST',
-                    mode:'no-cors',
-                    headers:{'Content-Type':'text/plain;charset=utf-8'},
-                    body:JSON.stringify({action:'upload',datasetKey:'wo',sessionToken:session.sessionToken,fileName:file.name,csv:textData})
+                showToast('Mengirim CSV WO dengan upload otomatis bertahap...', 'info');
+                const metaResult=await moraResumableUpload(file,"wo",session.sessionToken,WO_CLOUD_API_URL,(done,total)=>{
+                    showToast('Upload WO: '+done.toLocaleString('id-ID')+'/'+total.toLocaleString('id-ID')+' bagian diterima server.', 'info');
                 });
-
-                // Cukup verifikasi metadata. Hindari mengunduh ulang CSV besar dari cloud.
-                await new Promise(resolve=>setTimeout(resolve,700));
                 const meta=await requestWOCloudJSONP('?dataset=wo&meta=1');
-                if(!meta || !meta.ok || meta.fileName!==file.name || !meta.updatedAt) {
-                    throw new Error(meta && meta.message || 'Upload belum dapat diverifikasi di cloud. Muat ulang data cloud untuk memastikan status terbaru.');
-                }
-
+                if(!meta || !meta.ok || meta.fileName!==file.name || !meta.updatedAt) throw new Error('Upload belum dapat diverifikasi di cloud.');
                 rawWorkOrders=mapped;
                 woCloudLastUpdatedAt=String(meta.updatedAt);
                 resetAllFilters(false);
