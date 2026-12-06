@@ -30,6 +30,10 @@ const MAX_CSV_BYTES = 40 * 1024 * 1024;
 const LAST_UPLOAD_STATUS_PROP = "MORA_SO_LAST_UPLOAD_STATUS";
 const DAILY_SESSION_PREFIX = "MORA_ADMIN_DAILY_SESSION_";
 const ADMIN_TIME_ZONE = "Asia/Jakarta";
+const UPLOAD_TEMP_FOLDER_PROP = "MORA_UPLOAD_TEMP_FOLDER_ID";
+const UPLOAD_META_PREFIX = "MORA_RESUMABLE_UPLOAD_";
+const UPLOAD_MAX_CHUNKS = 500;
+const UPLOAD_CHUNK_MAX_CHARS = 300000;
 
 function setupBackend() {
   let folderId = PROP.getProperty(FOLDER_PROP);
@@ -47,6 +51,12 @@ function setupBackend() {
     const folder = DriveApp.createFolder("MoraRepublic Monitoring WO Cloud Data");
     woFolderId = folder.getId(); PROP.setProperty(WO_FOLDER_PROP, woFolderId);
   }
+  let uploadTempFolderId = PROP.getProperty(UPLOAD_TEMP_FOLDER_PROP);
+  if (!uploadTempFolderId) {
+    uploadTempFolderId = DriveApp.createFolder("MoraRepublic Temporary Upload Parts").getId();
+    PROP.setProperty(UPLOAD_TEMP_FOLDER_PROP, uploadTempFolderId);
+  }
+  Logger.log("Temporary upload folder Drive ID=" + uploadTempFolderId);
   Logger.log("Folder SO Drive ID=" + folderId);
   Logger.log("Folder SA Drive ID=" + saFolderId);
   Logger.log("Folder WO Drive ID=" + woFolderId);
@@ -59,6 +69,12 @@ function doGet(e) {
     return ContentService.createTextOutput("Callback JSONP tidak valid.").setMimeType(ContentService.MimeType.TEXT);
   }
   const action = String((e && e.parameter && e.parameter.action) || "").toLowerCase();
+  if (action === "upload_status") {
+    try {
+      verifyDailyAdminSession_(String(e.parameter.sessionToken || ""));
+      return jsonp_(callback, getResumableUploadStatus_(String(e.parameter.uploadId || "")));
+    } catch (statusError) { return jsonp_(callback,{ok:false,state:"error",message:String(statusError.message||statusError)}); }
+  }
   if (action === "create_admin_session") {
     try {
       const email = verifyAdminGoogleCredential_(String(e.parameter.credential || ""));
@@ -160,6 +176,10 @@ function doPost(e) {
   let datasetKey="so";
   try {
     const body=JSON.parse((e&&e.postData&&e.postData.contents)||"{}");
+    if (body.action==="chunk_init") return handleChunkInit_(body);
+    if (body.action==="chunk_part") return handleChunkPart_(body);
+    if (body.action==="chunk_finalize") return handleChunkFinalize_(body);
+    if (body.action==="chunk_abort") return handleChunkAbort_(body);
     if (body.action!=="upload") throw new Error("Aksi tidak dikenal.");
     verifyDailyAdminSession_(body.sessionToken);
     const csv=String(body.csv||"");
@@ -389,3 +409,122 @@ function saveWOLastUploadStatus_(status){PROP.setProperty(WO_LAST_UPLOAD_STATUS_
 function getWOLastUploadStatus_(){try{return JSON.parse(PROP.getProperty(WO_LAST_UPLOAD_STATUS_PROP)||"null");}catch(err){return null;}}
 function jsonp_(callback,payload){const json=JSON.stringify(payload).replace(/</g,"\\u003c");return ContentService.createTextOutput(callback+"("+json+");").setMimeType(ContentService.MimeType.JAVASCRIPT);}
 function authorizeExternalRequest(){const response=UrlFetchApp.fetch("https://www.googleapis.com/",{muteHttpExceptions:true});Logger.log("External request authorization check: HTTP "+response.getResponseCode());}
+
+
+/** Resumable upload staging. Active dashboard datasets are untouched until finalize succeeds. */
+function uploadMetaKey_(id) {
+  if (!/^[a-f0-9]{24,64}$/i.test(String(id||""))) throw new Error("ID upload tidak valid.");
+  return UPLOAD_META_PREFIX + id;
+}
+function getUploadTempFolder_() {
+  const id=PROP.getProperty(UPLOAD_TEMP_FOLDER_PROP);
+  if(!id) throw new Error("Folder sementara upload belum dibuat. Jalankan setupBackend().");
+  return DriveApp.getFolderById(id);
+}
+function readUploadMeta_(id) {
+  const raw=PROP.getProperty(uploadMetaKey_(id));
+  if(!raw) throw new Error("Sesi upload tidak ditemukan atau sudah kedaluwarsa. Silakan mulai upload kembali.");
+  return JSON.parse(raw);
+}
+function writeUploadMeta_(meta) {
+  meta.updatedAt=Date.now();
+  PROP.setProperty(uploadMetaKey_(meta.uploadId),JSON.stringify(meta));
+}
+function getResumableUploadStatus_(id) {
+  const meta=readUploadMeta_(id);
+  const folder=getUploadTempFolder_(), received=[];
+  const it=folder.getFiles();
+  const prefix=id+"_";
+  while(it.hasNext()) {
+    const f=it.next(), n=f.getName();
+    if(n.indexOf(prefix)!==0 || !/\.part$/.test(n)) continue;
+    const ix=Number(n.slice(prefix.length,-5));
+    if(Number.isInteger(ix) && ix>=0 && ix<meta.totalChunks) received.push(ix);
+  }
+  received.sort((a,b)=>a-b);
+  return {ok:true,uploadId:id,state:meta.state||"uploading",totalChunks:meta.totalChunks,
+    received:received,receivedCount:received.length,fileName:meta.fileName,
+    message:meta.message||""};
+}
+function handleChunkInit_(body) {
+  verifyDailyAdminSession_(String(body.sessionToken||""));
+  const id=String(body.uploadId||""), key=uploadMetaKey_(id);
+  const datasetKey=String(body.datasetKey||"").toLowerCase();
+  const allowed=["sa_previous","sa_current","so","wo"];
+  if(allowed.indexOf(datasetKey)<0) throw new Error("Jenis dataset tidak mendukung upload bertahap.");
+  const totalChunks=Number(body.totalChunks), totalBytes=Number(body.totalBytes);
+  if(!Number.isInteger(totalChunks)||totalChunks<1||totalChunks>UPLOAD_MAX_CHUNKS) throw new Error("Jumlah bagian upload tidak valid.");
+  if(!Number.isFinite(totalBytes)||totalBytes<1||totalBytes>MAX_CSV_BYTES) throw new Error("Ukuran CSV melebihi batas 40 MB.");
+  let meta;
+  const existing=PROP.getProperty(key);
+  if(existing) {
+    meta=JSON.parse(existing);
+    if(meta.datasetKey!==datasetKey || meta.totalChunks!==totalChunks || meta.totalBytes!==totalBytes || meta.fileName!==String(body.fileName||"")) throw new Error("Sesi upload lama tidak cocok dengan file yang dipilih.");
+    if(meta.state==="complete") return jsonpResponse_({ok:true,uploadId:id,state:"complete"});
+    if(meta.state==="finalizing") return jsonpResponse_({ok:true,uploadId:id,state:"finalizing"});
+  } else {
+    meta={uploadId:id,datasetKey:datasetKey,fileName:String(body.fileName||"upload.csv").replace(/[\\/:*?"<>|]/g,"_").slice(0,120),
+      totalChunks:totalChunks,totalBytes:totalBytes,sessionToken:String(body.sessionToken),state:"uploading",createdAt:Date.now()};
+    writeUploadMeta_(meta);
+  }
+  return jsonpResponse_({ok:true,uploadId:id,state:meta.state});
+}
+function handleChunkPart_(body) {
+  verifyDailyAdminSession_(String(body.sessionToken||""));
+  const id=String(body.uploadId||""), meta=readUploadMeta_(id), index=Number(body.index), chunk=String(body.chunk||"");
+  if(meta.state!=="uploading") throw new Error("Upload tidak sedang menerima bagian baru.");
+  if(!Number.isInteger(index)||index<0||index>=meta.totalChunks) throw new Error("Nomor bagian upload tidak valid.");
+  if(!chunk || chunk.length>UPLOAD_CHUNK_MAX_CHARS) throw new Error("Ukuran bagian upload tidak valid.");
+  const folder=getUploadTempFolder_(), partName=id+"_"+index+".part";
+  const lock=LockService.getScriptLock(); lock.waitLock(30000);
+  try {
+    const existing=folder.getFilesByName(partName);
+    if(existing.hasNext()) return jsonpResponse_({ok:true,uploadId:id,index:index,received:true,duplicate:true});
+    folder.createFile(partName,chunk,MimeType.PLAIN_TEXT);
+  } finally { lock.releaseLock(); }
+  return jsonpResponse_({ok:true,uploadId:id,index:index,received:true});
+}
+function handleChunkFinalize_(body) {
+  verifyDailyAdminSession_(String(body.sessionToken||""));
+  const id=String(body.uploadId||""), meta=readUploadMeta_(id);
+  if(meta.state==="complete") return jsonpResponse_({ok:true,uploadId:id,state:"complete"});
+  const status=getResumableUploadStatus_(id);
+  if(status.receivedCount!==meta.totalChunks) throw new Error("Masih ada bagian CSV yang belum diterima. Upload dapat dilanjutkan.");
+  meta.state="finalizing"; meta.message="Menggabungkan dan memvalidasi CSV."; writeUploadMeta_(meta);
+  const folder=getUploadTempFolder_(), pieces=[];
+  for(let i=0;i<meta.totalChunks;i++) {
+    const it=folder.getFilesByName(id+"_"+i+".part");
+    if(!it.hasNext()) throw new Error("Bagian ke-"+(i+1)+" tidak ditemukan. Upload dapat dilanjutkan.");
+    pieces.push(it.next().getBlob().getDataAsString("UTF-8"));
+  }
+  const csv=pieces.join("");
+  if(Utilities.newBlob(csv,"text/csv").getBytes().length!==meta.totalBytes) {
+    meta.state="uploading"; meta.message="Ukuran hasil penggabungan tidak cocok."; writeUploadMeta_(meta);
+    throw new Error("Pemeriksaan ukuran CSV gagal. Bagian upload tetap tersimpan dan dapat dicoba kembali.");
+  }
+  const result=doPost({postData:{contents:JSON.stringify({action:"upload",datasetKey:meta.datasetKey,
+    sessionToken:meta.sessionToken,fileName:meta.fileName,csv:csv})}});
+  let payload={};
+  try { payload=JSON.parse(result.getContent()); } catch(ignore) {}
+  if(!payload.ok) {
+    meta.state="failed"; meta.message=String(payload.message||"Penyimpanan dataset gagal."); writeUploadMeta_(meta);
+    throw new Error(meta.message);
+  }
+  meta.state="complete"; meta.message="CSV berhasil disimpan dan diproses."; meta.completedAt=Date.now(); writeUploadMeta_(meta);
+  cleanupUploadParts_(id);
+  return jsonpResponse_({ok:true,uploadId:id,state:"complete",fileName:meta.fileName});
+}
+function handleChunkAbort_(body) {
+  verifyDailyAdminSession_(String(body.sessionToken||""));
+  const id=String(body.uploadId||""), meta=readUploadMeta_(id);
+  if(meta.state==="complete") throw new Error("Upload yang sudah selesai tidak dapat dibatalkan.");
+  cleanupUploadParts_(id); PROP.deleteProperty(uploadMetaKey_(id));
+  return jsonpResponse_({ok:true,uploadId:id,state:"aborted"});
+}
+function cleanupUploadParts_(id) {
+  const folder=getUploadTempFolder_(), it=folder.getFiles(), prefix=id+"_";
+  while(it.hasNext()) { const f=it.next(); if(f.getName().indexOf(prefix)===0 && /\.part$/.test(f.getName())) f.setTrashed(true); }
+}
+function jsonpResponse_(payload) {
+  return ContentService.createTextOutput(JSON.stringify(payload)).setMimeType(ContentService.MimeType.JSON);
+}
