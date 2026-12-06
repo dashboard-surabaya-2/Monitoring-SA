@@ -462,6 +462,7 @@ function handleChunkInit_(body) {
     if(meta.datasetKey!==datasetKey || meta.totalChunks!==totalChunks || meta.totalBytes!==totalBytes || meta.fileName!==String(body.fileName||"")) throw new Error("Sesi upload lama tidak cocok dengan file yang dipilih.");
     if(meta.state==="complete") return jsonpResponse_({ok:true,uploadId:id,state:"complete"});
     if(meta.state==="finalizing") return jsonpResponse_({ok:true,uploadId:id,state:"finalizing"});
+    if(meta.state==="failed") { meta.state="uploading"; meta.message="Upload dilanjutkan kembali."; writeUploadMeta_(meta); }
   } else {
     meta={uploadId:id,datasetKey:datasetKey,fileName:String(body.fileName||"upload.csv").replace(/[\\/:*?"<>|]/g,"_").slice(0,120),
       totalChunks:totalChunks,totalBytes:totalBytes,sessionToken:String(body.sessionToken),state:"uploading",createdAt:Date.now()};
