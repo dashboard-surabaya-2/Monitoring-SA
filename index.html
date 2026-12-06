@@ -2809,7 +2809,9 @@ function loadSaCloudData(manual){
       populateFilterDropdowns();
       setDefaultSaBsmFilter();
       applyFilters();
-      setSaCloudStatus("Cloud SA • Lalu: "+(payload.previousFileName||"belum di-upload")+" • Berjalan: "+(payload.currentFileName||"belum di-upload"),false);
+      const sheetStatus=payload.sheetSyncStatus;
+      const sheetLabel=sheetStatus?(sheetStatus.ok?" • Google Sheets: sukses ("+Number(sheetStatus.rowCount||0).toLocaleString("id-ID")+" baris)":" • Google Sheets: gagal — "+(sheetStatus.message||"periksa Apps Script")):"";
+      setSaCloudStatus("Cloud SA • Lalu: "+(payload.previousFileName||"belum di-upload")+" • Berjalan: "+(payload.currentFileName||"belum di-upload")+sheetLabel,false);
       if(manual)showToast("Data cloud SA berhasil diperbarui.","success");
     }catch(error){
       setSaCloudStatus("Gagal memproses CSV SA: "+(error.message||error),true);
