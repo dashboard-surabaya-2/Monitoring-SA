@@ -2870,14 +2870,14 @@ async function moraResumableUpload(file,datasetKey,sessionToken,apiUrl,onProgres
     let hash=2166136261;for(let i=0;i<seed.length;i++){hash^=seed.charCodeAt(i);hash=Math.imul(hash,16777619);}
     uploadId=(Math.abs(hash)>>>0).toString(16).padStart(8,"0").repeat(4);
   }
-  const chunkChars=500000,chunks=[];
+  const chunkChars=180000,chunks=[];
   for(let start=0;start<csv.length;){
     let end=Math.min(csv.length,start+chunkChars);
-    if(end<csv.length){const code=csv.charCodeAt(end-1);if(code>=0xD800&&code<=0xDBFF)end--;}
+    if(end<csv.length&&csv.charCodeAt(end-1)>=0xD800&&csv.charCodeAt(end-1)<=0xDBFF)end--;
     chunks.push(csv.slice(start,end));start=end;
   }
   const totalChunks=chunks.length,totalBytes=new Blob([csv]).size;
-  if(totalChunks>500) throw new Error("Jumlah bagian CSV melebihi batas sistem.");
+  if(totalChunks>500) throw new Error("Jumlah bagian upload melebihi batas sistem.");
   const post=body=>fetch(apiUrl,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(body)});
   const getStatus=()=>new Promise((resolve,reject)=>{
     const cb="__moraUploadStatus_"+Date.now()+"_"+Math.random().toString(36).slice(2);
@@ -2889,59 +2889,69 @@ async function moraResumableUpload(file,datasetKey,sessionToken,apiUrl,onProgres
     script.src=apiUrl+"?action=upload_status&uploadId="+encodeURIComponent(uploadId)+"&sessionToken="+encodeURIComponent(sessionToken)+"&callback="+encodeURIComponent(cb)+"&_="+Date.now();
     document.head.appendChild(script);
   });
-  const waitFor=async(predicate,timeoutMs=15000)=>{
-    const until=Date.now()+timeoutMs;let last;
+  const waitFor=async(predicate,timeoutMs=30000)=>{
+    const until=Date.now()+timeoutMs;let lastError=null;
     while(Date.now()<until){
-      try{last=await getStatus();if(last&&last.ok&&predicate(last))return last;if(last&&last.state==="failed")throw new Error(last.message||"Pemrosesan upload gagal.");}
-      catch(e){if(e.message&&e.message.indexOf("Pemrosesan upload gagal")>=0)throw e;}
-      await new Promise(r=>setTimeout(r,900));
+      try{
+        const status=await getStatus();
+        if(status&&status.ok&&predicate(status))return status;
+        if(status&&status.state==="failed")throw new Error(status.message||"Pemrosesan upload gagal.");
+      }catch(e){
+        if(e.message&&e.message.indexOf("Pemrosesan upload gagal")>=0)throw e;
+        lastError=e;
+      }
+      await new Promise(r=>setTimeout(r,700));
     }
-    return last;
+    throw new Error("Server belum mengonfirmasi tahap upload dalam batas waktu."+(lastError?" "+lastError.message:""));
   };
   await post({action:"chunk_init",uploadId,datasetKey,fileName:file.name,totalChunks,totalBytes,sessionToken});
-  let status=await waitFor(p=>p.uploadId===uploadId,20000);
-  if(!status||!status.ok) throw new Error("Backend belum mengonfirmasi sesi upload. Coba ulangi.");
-  if(status.state==="complete") return {ok:true,uploadId,fileName:file.name};
+  let status=await waitFor(p=>p.uploadId===uploadId,30000);
+  if(status.state==="complete"){if(onProgress)onProgress(totalChunks,totalChunks,"complete");return {ok:true,uploadId,fileName:file.name};}
   if(status.state==="finalizing"){
-    const completed=await waitFor(p=>p.state==="complete",180000);
-    if(completed&&completed.state==="complete") return {ok:true,uploadId,fileName:file.name};
-    throw new Error("Finalisasi upload belum selesai. Pilih kembali file yang sama untuk memeriksa status.");
+    await waitFor(p=>p.state==="complete",180000);
+    if(onProgress)onProgress(totalChunks,totalChunks,"complete");
+    return {ok:true,uploadId,fileName:file.name};
   }
   const received=new Set(status.received||[]);
-  // Kirim semua chunk dahulu, lalu verifikasi seluruh penerimaan sekaligus.
-  let pending=Array.from({length:totalChunks},(_,i)=>i).filter(i=>!received.has(i));
-  let lastError=null;
-  for(let attempt=1;attempt<=5&&pending.length;attempt++){
-    try{
-      for(let n=0;n<pending.length;n++){
-        const i=pending[n];
-        await post({action:"chunk_part",uploadId,index:i,chunk:chunks[i],sessionToken});
-        if(onProgress) onProgress(received.size+n+1,totalChunks);
-      }
-    }catch(e){lastError=e;}
-    try{
-      status=await waitFor(p=>(p.received||[]).length>=totalChunks,30000);
-      const confirmed=new Set(status&&status.received||[]);
-      for(const i of confirmed) received.add(i);
-    }catch(e){lastError=e;}
-    pending=pending.filter(i=>!received.has(i));
-    if(pending.length&&attempt<5) await new Promise(r=>setTimeout(r,Math.min(1000*attempt,5000)));
+  if(onProgress)onProgress(received.size,totalChunks,"sending");
+  for(let i=0;i<totalChunks;i++){
+    if(received.has(i))continue;
+    let acknowledged=false,lastError=null;
+    for(let attempt=1;attempt<=4&&!acknowledged;attempt++){
+      try{await post({action:"chunk_part",uploadId,index:i,chunk:chunks[i],sessionToken});}
+      catch(e){lastError=e;}
+      try{
+        status=await waitFor(p=>(p.received||[]).indexOf(i)>=0,30000);
+        acknowledged=(status.received||[]).indexOf(i)>=0;
+      }catch(e){lastError=e;}
+      if(!acknowledged&&attempt<4)await new Promise(r=>setTimeout(r,Math.min(1000*attempt,4000)));
+    }
+    if(!acknowledged)throw new Error("Bagian ke-"+(i+1)+" belum mendapat konfirmasi server. Upload dihentikan agar tidak mengulang seluruh file. "+(lastError?lastError.message:""));
+    received.add(i);
+    if(onProgress)onProgress(received.size,totalChunks,"sending");
   }
-  if(pending.length) throw new Error("Verifikasi akhir menemukan bagian yang belum diterima: "+pending.map(i=>i+1).join(", ")+". Pilih kembali file yang sama untuk melanjutkan upload. "+(lastError?lastError.message:""));
-  await post({action:"chunk_finalize",uploadId,sessionToken});
-  const finishUntil=Date.now()+180000;
+  status=await waitFor(p=>p.receivedCount===totalChunks,30000);
+  if(onProgress)onProgress(totalChunks,totalChunks,"finalizing");
+  let finalizeSent=false;
+  const finishUntil=Date.now()+240000;
   while(Date.now()<finishUntil){
+    if(!finalizeSent||status.state==="uploading"){
+      await post({action:"chunk_finalize",uploadId,sessionToken});
+      finalizeSent=true;
+    }
     try{
       status=await getStatus();
-      if(status&&status.state==="complete") return {ok:true,uploadId,fileName:file.name};
-      if(status&&status.state==="failed") throw new Error(status.message||"Penyimpanan CSV gagal.");
-      if(status&&status.state==="uploading"&&status.receivedCount===totalChunks) await post({action:"chunk_finalize",uploadId,sessionToken});
+      if(status&&status.state==="complete"){
+        if(onProgress)onProgress(totalChunks,totalChunks,"complete");
+        return {ok:true,uploadId,fileName:file.name};
+      }
+      if(status&&status.state==="failed")throw new Error(status.message||"Penyimpanan CSV gagal.");
+      if(status&&status.state==="uploading"&&status.receivedCount===totalChunks)finalizeSent=false;
     }catch(e){if(e.message&&/Penyimpanan CSV gagal/.test(e.message))throw e;}
-    await new Promise(r=>setTimeout(r,1200));
+    await new Promise(r=>setTimeout(r,1500));
   }
-  throw new Error("Upload sudah terkirim tetapi konfirmasi penyimpanan belum diterima. Pilih kembali file yang sama untuk melanjutkan pemeriksaan.");
+  throw new Error("Seluruh bagian sudah diterima server, tetapi konfirmasi finalisasi belum selesai. Pilih file yang sama untuk melanjutkan pemeriksaan tanpa mengulang bagian yang sudah diterima.");
 }
-
 function uploadSaCsvToCloud(file,key){
   if(!file)return;
   if(!saAdminCredential||!applySaAdminSession(saAdminCredential,false)){
