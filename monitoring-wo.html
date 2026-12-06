@@ -2375,7 +2375,10 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
                         const ae = wo.salesName || '-';
                         const ikr = wo.contractorName || '-';
                         const cluster = wo.clusterName || '-';
-                        lines.push(`${itemNumber}. *AE: ${ae}*\n   CID: *${customerId}*\n   IKR: ${ikr}\n   Cluster: ${cluster}`);
+                        lines.push(`${itemNumber}. *AE: ${ae}*
+   CID: *${customerId}*
+   IKR: ${ikr}
+   Cluster: ${cluster}`);
                     });
                     lines.push('');
                 }
@@ -2385,11 +2388,15 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
                 }
             }
 
-            const reportText = lines.join('\n');
+            const reportText = lines.join('
+');
             const maxChars = 8000;
             if (reportText.length > maxChars) {
-                const note = '\n\n…Laporan dipersingkat. Gunakan filter kategori/area agar rincian WO lainnya dapat dikirim terpisah.';
-                ta.value = reportText.slice(0, maxChars - note.length).replace(/\n+$/, '') + note;
+                const note = '
+
+…Laporan dipersingkat. Gunakan filter kategori/area agar rincian WO lainnya dapat dikirim terpisah.';
+                ta.value = reportText.slice(0, maxChars - note.length).replace(/
++$/, '') + note;
             } else {
                 ta.value = reportText;
             }
@@ -3079,7 +3086,8 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
                 csvLines.push(rowVals.join(','));
             });
 
-            const blob = new Blob([csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+            const blob = new Blob([csvLines.join('
+')], { type: 'text/csv;charset=utf-8;' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
@@ -3368,7 +3376,8 @@ async function moraResumableUpload(file,datasetKey,sessionToken,apiUrl,onProgres
     if(!accepted) throw new Error("Koneksi terputus pada bagian "+(i+1)+"/"+totalChunks+". Pilih kembali file yang sama untuk melanjutkan upload. "+(lastError?lastError.message:""));
     if(onProgress) onProgress(i+1,totalChunks,"sending");
   }
-  if(onProgress)onProgress(totalChunks,totalChunks,"finalizing");\n  await post({action:"chunk_finalize",uploadId,sessionToken});
+  if(onProgress)onProgress(totalChunks,totalChunks,"finalizing");
+  await post({action:"chunk_finalize",uploadId,sessionToken});
   const finishUntil=Date.now()+180000;
   while(Date.now()<finishUntil){
     try{
@@ -3412,10 +3421,12 @@ async function moraResumableUpload(file,datasetKey,sessionToken,apiUrl,onProgres
                 if(badge) badge.innerHTML='<span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span> CSV • '+mapped.length.toLocaleString('id-ID')+' WO • '+meta.fileName;
                 try { await writeWOCloudCache({csv:textData,fileName:meta.fileName,updatedAt:meta.updatedAt}); }
                 catch(cacheError) { console.warn('Gagal menyimpan cache WO:',cacheError); }
-                updateWOUploadProgress(file,1,1,'complete','Upload terverifikasi. '+mapped.length.toLocaleString('id-ID')+' WO siap ditampilkan.');\n                showToast('Upload WO terverifikasi. '+mapped.length.toLocaleString('id-ID')+' WO siap ditampilkan.', 'success');
+                updateWOUploadProgress(file,1,1,'complete','Upload terverifikasi. '+mapped.length.toLocaleString('id-ID')+' WO siap ditampilkan.');
+                showToast('Upload WO terverifikasi. '+mapped.length.toLocaleString('id-ID')+' WO siap ditampilkan.', 'success');
             } catch(err) {
                 console.error('Upload CSV WO gagal:',err);
-                updateWOUploadProgress(file,0,1,'error',err.message+' Pilih kembali file yang sama untuk melanjutkan upload.');\n                showToast('Upload CSV gagal: '+err.message,'error');
+                updateWOUploadProgress(file,0,1,'error',err.message+' Pilih kembali file yang sama untuk melanjutkan upload.');
+                showToast('Upload CSV gagal: '+err.message,'error');
             } finally { if(input) input.value=''; }
         }
 
@@ -3486,7 +3497,8 @@ async function moraResumableUpload(file,datasetKey,sessionToken,apiUrl,onProgres
                     if (ch === '"' && atFieldStart) { quoted = !quoted; atFieldStart = false; }
                     else if (ch === '"' && quoted && source[i + 1] === '"') i++;
                     else if (!quoted && ch === candidate) { count++; atFieldStart = true; }
-                    else if (!quoted && (ch === '\n' || ch === '\r')) break;
+                    else if (!quoted && (ch === '
+' || ch === '\r')) break;
                     else atFieldStart = false;
                 }
                 if (count > bestCount) { bestCount = count; delimiter = candidate; }
@@ -3501,7 +3513,8 @@ async function moraResumableUpload(file,datasetKey,sessionToken,apiUrl,onProgres
                     if (source[i + 1] === '"') { field += '"'; i++; }
                     else {
                         const next = source[i + 1];
-                        if (next === delimiter || next === '\n' || next === '\r' || next === undefined) {
+                        if (next === delimiter || next === '
+' || next === '\r' || next === undefined) {
                             quoted = false;
                         } else {
                             field += '"';
@@ -3509,11 +3522,13 @@ async function moraResumableUpload(file,datasetKey,sessionToken,apiUrl,onProgres
                     }
                 } else if (!quoted && ch === delimiter) {
                     row.push(field); field = ''; atFieldStart = true;
-                } else if (!quoted && (ch === '\n' || ch === '\r')) {
+                } else if (!quoted && (ch === '
+' || ch === '\r')) {
                     row.push(field); field = '';
                     if (row.some(value => String(value).trim() !== '')) rows.push(row);
                     row = []; atFieldStart = true;
-                    if (ch === '\r' && source[i + 1] === '\n') i++;
+                    if (ch === '\r' && source[i + 1] === '
+') i++;
                 } else {
                     field += ch; atFieldStart = false;
                 }
@@ -3988,7 +4003,8 @@ async function moraResumableUpload(file,datasetKey,sessionToken,apiUrl,onProgres
         rows.slice(0,30).forEach((wo,i)=>lines.push((i+1)+'. '+(wo.workOrderNumber||'-')+' | '+(wo.appointmentStatus||wo.statusWO||'-')+' | ASM: '+(wo.asmName||'-')+' | AE: '+(wo.salesName||'-')+' | '+(getEffectiveArea(wo)||'-')+' | '+(normalizeSlotTime(wo.slotTime)||'-')));
         if(rows.length>30)lines.push('… dan '+(rows.length-30)+' WO lainnya.');
         lines.push('','Report mengikuti filter aktif Monitoring WO • MoraRepublic Surabaya 2');
-        return lines.join('\n');
+        return lines.join('
+');
       }catch(e){}
     }
     if(id==='preview-wa-modal'){
@@ -4001,11 +4017,18 @@ async function moraResumableUpload(file,datasetKey,sessionToken,apiUrl,onProgres
     clone.querySelectorAll('[data-export-toolbar],button,a').forEach(n=>n.remove());
     clone.querySelectorAll('input').forEach(n=>{n.replaceWith(document.createTextNode(n.value||''));});
     clone.querySelectorAll('textarea').forEach(n=>{n.replaceWith(document.createTextNode(n.value||n.textContent||''));});
-    const raw=(clone.innerText||clone.textContent||'').replace(/[\\t ]+\n/g,'\n').replace(/\n{3,}/g,'\n\n').trim();
-    return ('*MORAREPUBLIC • REPORT WO*\n' + raw).trim();
+    const raw=(clone.innerText||clone.textContent||'').replace(/[\\t ]+
+/g,'
+').replace(/
+{3,}/g,'
+
+').trim();
+    return ('*MORAREPUBLIC • REPORT WO*
+' + raw).trim();
   }
   function downloadText(text,id){
-    const blob=new Blob([text+'\n'],{type:'text/plain;charset=utf-8'});
+    const blob=new Blob([text+'
+'],{type:'text/plain;charset=utf-8'});
     const url=URL.createObjectURL(blob),a=document.createElement('a');
     a.href=url;a.download='MoraRepublic_WO_'+id+'_'+new Date().toISOString().slice(0,10)+'.txt';
     document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
