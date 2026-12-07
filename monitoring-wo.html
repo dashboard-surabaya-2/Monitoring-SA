@@ -1675,14 +1675,25 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
           });
           renderWODistributionMap();
         }
+        function setWOMapDefaultDates(){
+          const today=typeof getTodayISO==='function'?getTodayISO():new Date().getFullYear()+'-'+String(new Date().getMonth()+1).padStart(2,'0')+'-'+String(new Date().getDate()).padStart(2,'0');
+          ['wo-map-date-from','wo-map-date-to'].forEach(id=>{const input=document.getElementById(id);if(input&&!input.value)input.value=today;});
+        }
         function populateWOMapFilters(){
           initWOMapMultiDropdowns();
+          setWOMapDefaultDates();
           WO_MAP_FILTERS.forEach(([id])=>{const el=document.getElementById(id);if(el&&(!el.options.length||el.options.length===1))el.options[0].selected=true;});
           refreshWOMapCascadingFilters();
           const bsm=document.getElementById('wo-map-bsm');
           if(bsm){
-            const defaultBenny=[...bsm.options].find(o=>o.value!=='ALL'&&normalizePersonKey(o.value).includes('BENNY HADIAWAN'));
-            if(defaultBenny){[...bsm.options].forEach(o=>o.selected=false);defaultBenny.selected=true;refreshWOMapCascadingFilters('wo-map-bsm');}
+            const bennyFromData=rawWorkOrders.find(wo=>normalizePersonKey(wo.bsmName).includes('benny hadiawan'));
+            if(bennyFromData){
+              const bennyName=cleanText(bennyFromData.bsmName);
+              let option=[...bsm.options].find(o=>o.value!=='ALL'&&normalizePersonKey(o.value)===normalizePersonKey(bennyName));
+              if(!option){option=document.createElement('option');option.value=bennyName;option.textContent=bennyName;bsm.appendChild(option);}
+              [...bsm.options].forEach(o=>o.selected=false);option.selected=true;
+              refreshWOMapCascadingFilters('wo-map-bsm');
+            }
           }
         }
         function getWOMapFilteredRows(){
@@ -1756,7 +1767,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
             if(window.lucide&&window.lucide.createIcons)window.lucide.createIcons();
           }
         }
-        function resetWOMapFilters(){['wo-map-bsm','wo-map-area','wo-map-status','wo-map-ikr','wo-map-asm'].forEach(id=>{const e=document.getElementById(id);if(e)[...e.options].forEach(o=>o.selected=o.value==='ALL');renderWOMapMultiDropdown(id);});['wo-map-date-from','wo-map-date-to'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});refreshWOMapCascadingFilters();}
+        function resetWOMapFilters(){['wo-map-bsm','wo-map-area','wo-map-status','wo-map-ikr','wo-map-asm'].forEach(id=>{const e=document.getElementById(id);if(e)[...e.options].forEach(o=>o.selected=o.value==='ALL');renderWOMapMultiDropdown(id);});['wo-map-date-from','wo-map-date-to'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});populateWOMapFilters();}
 
         // Sumber data Monitoring WO menggunakan upload CSV Vendor Management.
 
