@@ -34,7 +34,7 @@
     <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
     <style>
       #wo-distribution-map{height:520px;width:100%;z-index:1;border-radius:1rem}
-      .wo-map-pin{border:2px solid #fff;border-radius:11px;box-shadow:0 2px 9px rgba(15,23,42,.35);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800;width:48px;height:42px;line-height:1.05;text-shadow:0 1px 2px rgba(0,0,0,.35)}.wo-map-pin small{font-size:9px;font-weight:700;margin-top:3px}.wo-map-ikr-tag{display:inline-block;color:#fff;border-radius:5px;padding:2px 6px;margin:1px 3px 1px 0;font-size:10px;font-weight:800}.wo-map-bsm-search{width:100%;padding:8px 9px;border:1px solid #cbd5e1;border-radius:8px;font:12px Inter,Arial,sans-serif;margin-bottom:5px;background:#fff;color:#0f172a}
+      .wo-map-pin{border:2px solid #fff;border-radius:11px;box-shadow:0 2px 9px rgba(15,23,42,.35);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800;width:48px;height:42px;line-height:1.02;text-shadow:0 1px 2px rgba(0,0,0,.35);padding:2px 1px;box-sizing:border-box}.wo-map-pin>span{font-size:11px}.wo-map-pin .wo-map-area-tag{display:block;max-width:44px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:7px;font-weight:700;line-height:1;margin-top:2px}.wo-map-pin small{font-size:8px;font-weight:700;margin-top:2px;line-height:1}.wo-map-ikr-tag{display:inline-block;color:#fff;border-radius:5px;padding:2px 6px;margin:1px 3px 1px 0;font-size:10px;font-weight:800}.wo-map-bsm-search{width:100%;padding:8px 9px;border:1px solid #cbd5e1;border-radius:8px;font:12px Inter,Arial,sans-serif;margin-bottom:5px;background:#fff;color:#0f172a}
       .wo-map-popup{min-width:190px;font:12px/1.5 Inter,Arial,sans-serif;color:#0f172a}
       .wo-map-popup h4{font-weight:800;font-size:13px;margin:0 0 5px}
       .wo-map-popup .wo-map-meta{color:#475569;margin:2px 0}
@@ -1702,6 +1702,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
           groups.forEach(g=>{const list=g.rows,counts={};list.forEach(w=>{const s=normalizeStatus(w.appointmentStatus||w.statusWO||'Unknown');counts[s]=(counts[s]||0)+1;});
             const areas={};list.forEach(w=>{const a=getEffectiveArea(w);areas[a]=(areas[a]||0)+1;});
             const areaText=Object.entries(areas).map(([a,n])=>woMapEscape(a)+' ('+n+')').join(', ');
+            const primaryArea=Object.entries(areas).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'id'))[0]?.[0]||'AREA';
             const statusText=Object.entries(counts).sort((a,b)=>b[1]-a[1]).map(([s,n])=>woMapEscape(s)+': '+n).join('<br>');
             const distinct=key=>[...new Set(list.map(w=>cleanText(w[key])).filter(Boolean))].slice(0,4).map(woMapEscape).join(', ')||'-';
             const ikrCounts=new Map();list.forEach(w=>{const name=cleanText(w.contractorName)||'IKR Tidak Diketahui';ikrCounts.set(name,(ikrCounts.get(name)||0)+1);});
@@ -1715,7 +1716,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
             };
             const ikrTags=ikrRank.map(([name,count])=>'<span class="wo-map-ikr-tag" style="background:'+ikrColor(name)+'">'+woMapEscape(ikrShort(name))+' ('+count+')</span>').join('');
             const pinColor=ikrColor(primaryIKR),pinLabel=ikrShort(primaryIKR);
-            const icon=L.divIcon({className:'',html:'<div class="wo-map-pin" style="background:'+pinColor+'"><span>'+woMapEscape(pinLabel)+'</span><small>'+list.length+' WO</small></div>',iconSize:[48,42],iconAnchor:[24,21]});
+            const icon=L.divIcon({className:'',html:'<div class="wo-map-pin" style="background:'+pinColor+'"><span>'+woMapEscape(pinLabel)+'</span><em class="wo-map-area-tag">'+woMapEscape(primaryArea)+'</em><small>'+list.length+' WO</small></div>',iconSize:[48,42],iconAnchor:[24,21]});
             const popup='<div class="wo-map-popup"><h4>'+woMapEscape(g.coord.clusterName)+'</h4><div class="wo-map-meta">Cluster ID: '+woMapEscape(g.coord.clusterId||'-')+'</div><div class="wo-map-meta">Area Asli: '+areaText+'</div><div class="wo-map-meta"><b>Total WO: '+list.length+'</b></div><hr style="margin:6px 0;border-color:#e2e8f0">'+statusText+'<hr style="margin:6px 0;border-color:#e2e8f0"><div class="wo-map-meta"><b>IKR:</b><br>'+ikrTags+'</div><div class="wo-map-meta">ASM: '+distinct('asmName')+'</div><div class="wo-map-meta">AE: '+distinct('salesName')+'</div><div style="margin-top:7px"><a target="_blank" rel="noopener" href="https://www.google.com/maps?q='+g.coord.latitude+','+g.coord.longitude+'">Buka di Google Maps</a></div></div>';
             const marker=L.marker([g.coord.latitude,g.coord.longitude],{icon}).bindPopup(popup);
             if(woMapCaptureMode){marker.addTo(woMapMarkerLayer);}else{woMapMarkerLayer.addLayer(marker);}
