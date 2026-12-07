@@ -1679,6 +1679,11 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
           initWOMapMultiDropdowns();
           WO_MAP_FILTERS.forEach(([id])=>{const el=document.getElementById(id);if(el&&(!el.options.length||el.options.length===1))el.options[0].selected=true;});
           refreshWOMapCascadingFilters();
+          const bsm=document.getElementById('wo-map-bsm');
+          if(bsm){
+            const defaultBenny=[...bsm.options].find(o=>o.value!=='ALL'&&normalizePersonKey(o.value).includes('BENNY HADIAWAN'));
+            if(defaultBenny){[...bsm.options].forEach(o=>o.selected=false);defaultBenny.selected=true;refreshWOMapCascadingFilters('wo-map-bsm');}
+          }
         }
         function getWOMapFilteredRows(){
           const from=document.getElementById('wo-map-date-from')?.value||'',to=document.getElementById('wo-map-date-to')?.value||'';
