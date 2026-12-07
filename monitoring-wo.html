@@ -528,7 +528,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
         <section class="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-4 sm:p-5">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3.5 mb-4 border-b border-slate-100">
             <div><div class="flex items-center gap-2"><i data-lucide="map" class="w-4 h-4 text-blue-600"></i><h2 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Peta Sebaran Work Order</h2></div><p class="text-xs text-slate-500 mt-1">Koordinat cluster mengikuti Dashboard CTJ. Angka pada pin menunjukkan jumlah WO per cluster.</p></div>
-            <div class="flex items-center gap-2 flex-wrap"><span id="wo-map-source-status" class="text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1">Mengambil koordinat CTJ…</span><button type="button" onclick="resetWOMapFilters()" class="text-xs font-semibold text-blue-600 hover:underline px-2 py-2">Reset Filter Peta</button></div>
+            <div class="flex items-center gap-2 flex-wrap"><span id="wo-map-source-status" class="text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1">Mengambil koordinat CTJ…</span><button type="button" id="btn-capture-wo-map" onclick="captureWOMapImage()" class="inline-flex items-center gap-1.5 px-3 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg"><i data-lucide="camera" class="w-3.5 h-3.5"></i>Capture Peta</button><button type="button" onclick="resetWOMapFilters()" class="text-xs font-semibold text-blue-600 hover:underline px-2 py-2">Reset Filter Peta</button></div>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3 mb-4">
             <div><label for="wo-map-bsm" class="block text-xs font-semibold text-slate-600 mb-1.5">BSM</label><select id="wo-map-bsm" multiple onchange="handleWOMapMultiFilter(this)" class="hidden"><option value="ALL">Semua BSM</option></select></div>
@@ -1537,7 +1537,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
           'https://docs.google.com/spreadsheets/d/1p7IheHnt4xPdBMRMgF1DPiu4_NluZLKS4MY3Ktb0OGE/gviz/tq?tqx=out:csv&sheet=data%20update',
           'https://docs.google.com/spreadsheets/d/1p7IheHnt4xPdBMRMgF1DPiu4_NluZLKS4MY3Ktb0OGE/export?format=csv&gid=0'
         ];
-        let woCTJCoordinates=[],woMapInstance=null,woMapMarkerLayer=null;
+        let woCTJCoordinates=[],woMapInstance=null,woMapMarkerLayer=null,woMapCaptureMode=false;
         function woMapKey(v){return cleanText(v).normalize('NFKC').toLocaleUpperCase('id-ID').replace(/[.,;:'"()\[\]{}]/g,' ').replace(/\s+/g,' ').trim();}
         function woMapEscape(v){return String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
         function initializeWODistributionMap(){
@@ -1547,7 +1547,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
             const street=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'});
             const satellite=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Tiles &copy; Esri'});
             street.addTo(woMapInstance);L.control.layers({'Peta Jalan':street,'Satelit':satellite},null,{collapsed:true}).addTo(woMapInstance);
-            woMapMarkerLayer=L.markerClusterGroup({showCoverageOnHover:false,spiderfyOnMaxZoom:true,chunkedLoading:true,maxClusterRadius:48});woMapInstance.addLayer(woMapMarkerLayer);
+            woMapMarkerLayer=(woMapCaptureMode?L.layerGroup():L.markerClusterGroup({showCoverageOnHover:false,spiderfyOnMaxZoom:true,chunkedLoading:true,maxClusterRadius:48}));woMapInstance.addLayer(woMapMarkerLayer);
             window.addEventListener('resize',()=>woMapInstance&&woMapInstance.invalidateSize({pan:false}),{passive:true});
           }
           setTimeout(()=>woMapInstance&&woMapInstance.invalidateSize({pan:false}),120);
@@ -1717,11 +1717,43 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
             const pinColor=ikrColor(primaryIKR),pinLabel=ikrShort(primaryIKR);
             const icon=L.divIcon({className:'',html:'<div class="wo-map-pin" style="background:'+pinColor+'"><span>'+woMapEscape(pinLabel)+'</span><small>'+list.length+' WO</small></div>',iconSize:[48,42],iconAnchor:[24,21]});
             const popup='<div class="wo-map-popup"><h4>'+woMapEscape(g.coord.clusterName)+'</h4><div class="wo-map-meta">Cluster ID: '+woMapEscape(g.coord.clusterId||'-')+'</div><div class="wo-map-meta">Area Asli: '+areaText+'</div><div class="wo-map-meta"><b>Total WO: '+list.length+'</b></div><hr style="margin:6px 0;border-color:#e2e8f0">'+statusText+'<hr style="margin:6px 0;border-color:#e2e8f0"><div class="wo-map-meta"><b>IKR:</b><br>'+ikrTags+'</div><div class="wo-map-meta">ASM: '+distinct('asmName')+'</div><div class="wo-map-meta">AE: '+distinct('salesName')+'</div><div style="margin-top:7px"><a target="_blank" rel="noopener" href="https://www.google.com/maps?q='+g.coord.latitude+','+g.coord.longitude+'">Buka di Google Maps</a></div></div>';
-            woMapMarkerLayer.addLayer(L.marker([g.coord.latitude,g.coord.longitude],{icon}).bindPopup(popup));bounds.push([g.coord.latitude,g.coord.longitude]);});
+            const marker=L.marker([g.coord.latitude,g.coord.longitude],{icon}).bindPopup(popup);
+            if(woMapCaptureMode){marker.addTo(woMapMarkerLayer);}else{woMapMarkerLayer.addLayer(marker);}
+            bounds.push([g.coord.latitude,g.coord.longitude]);});
           document.getElementById('wo-map-total').textContent=rows.length.toLocaleString('id-ID');document.getElementById('wo-map-clusters').textContent=groups.size.toLocaleString('id-ID');document.getElementById('wo-map-unmatched').textContent=unmatched.toLocaleString('id-ID');
           document.getElementById('wo-map-missing').textContent=new Set(rows.filter(w=>!coords.has(woMapKey(w.clusterName))).map(w=>woMapKey(w.clusterName))).size.toLocaleString('id-ID');
           if(bounds.length===1)woMapInstance.setView(bounds[0],14);else if(bounds.length>1)woMapInstance.fitBounds(bounds,{padding:[28,28],maxZoom:13});else woMapInstance.setView([-7.45,112.65],10);
           setTimeout(()=>woMapInstance&&woMapInstance.invalidateSize({pan:false}),80);
+        }
+        async function captureWOMapImage(){
+          const button=document.getElementById('btn-capture-wo-map'),mapEl=document.getElementById('wo-distribution-map');
+          if(!mapEl||!woMapInstance||!woCTJCoordinates.length){showToast('Peta belum siap untuk di-capture.','error');return;}
+          const oldText=button?button.innerHTML:'';
+          if(button){button.disabled=true;button.textContent='Menyiapkan peta...';}
+          const originalLayer=woMapMarkerLayer,originalCenter=woMapInstance.getCenter(),originalZoom=woMapInstance.getZoom();
+          try{
+            woMapInstance.removeLayer(originalLayer);
+            woMapCaptureMode=true;
+            woMapMarkerLayer=L.layerGroup().addTo(woMapInstance);
+            renderWODistributionMap();
+            await new Promise(resolve=>setTimeout(resolve,1300));
+            if(window.html2canvas){
+              const canvas=await html2canvas(mapEl,{scale:2,useCORS:true,allowTaint:false,backgroundColor:'#ffffff',logging:false});
+              const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+              if(!blob)throw new Error('Gagal membuat gambar peta.');
+              const url=URL.createObjectURL(blob),a=document.createElement('a');
+              a.href=url;a.download='Peta_Sebaran_WO_IKR_'+new Date().toLocaleDateString('sv-SE')+'.png';
+              document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
+              showToast('Capture peta dengan label singkatan IKR berhasil dibuat.','success');
+            }else throw new Error('Library capture gambar belum termuat.');
+          }catch(e){console.error(e);showToast('Capture peta gagal: '+(e.message||'Kesalahan tidak diketahui'),'error');}
+          finally{
+            if(woMapMarkerLayer&&woMapInstance.hasLayer(woMapMarkerLayer))woMapInstance.removeLayer(woMapMarkerLayer);
+            woMapCaptureMode=false;woMapMarkerLayer=originalLayer;woMapInstance.addLayer(originalLayer);
+            woMapInstance.setView(originalCenter,originalZoom,{animate:false});renderWODistributionMap();
+            if(button){button.disabled=false;button.innerHTML=oldText;}
+            if(window.lucide&&window.lucide.createIcons)window.lucide.createIcons();
+          }
         }
         function resetWOMapFilters(){['wo-map-bsm','wo-map-area','wo-map-status','wo-map-ikr','wo-map-asm'].forEach(id=>{const e=document.getElementById(id);if(e)[...e.options].forEach(o=>o.selected=o.value==='ALL');renderWOMapMultiDropdown(id);});['wo-map-date-from','wo-map-date-to'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});refreshWOMapCascadingFilters();}
 
