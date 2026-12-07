@@ -531,11 +531,11 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
             <div class="flex items-center gap-2 flex-wrap"><span id="wo-map-source-status" class="text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1">Mengambil koordinat CTJ…</span><button type="button" onclick="resetWOMapFilters()" class="text-xs font-semibold text-blue-600 hover:underline px-2 py-2">Reset Filter Peta</button></div>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3 mb-4">
+            <div><label for="wo-map-bsm" class="block text-xs font-semibold text-slate-600 mb-1.5">BSM</label><select id="wo-map-bsm" multiple onchange="handleWOMapMultiFilter(this)" class="hidden"><option value="ALL">Semua BSM</option></select></div>
             <div><label for="wo-map-area" class="block text-xs font-semibold text-slate-600 mb-1.5">Area Asli</label><select id="wo-map-area" multiple onchange="handleWOMapMultiFilter(this)" class="hidden"><option value="ALL">Semua Area</option></select></div>
             <div><label for="wo-map-status" class="block text-xs font-semibold text-slate-600 mb-1.5">Status WO</label><select id="wo-map-status" multiple onchange="handleWOMapMultiFilter(this)" class="hidden"><option value="ALL">Semua Status</option></select></div>
             <div><label for="wo-map-ikr" class="block text-xs font-semibold text-slate-600 mb-1.5">IKR</label><select id="wo-map-ikr" multiple onchange="handleWOMapMultiFilter(this)" class="hidden"><option value="ALL">Semua IKR</option></select></div>
             <div><label for="wo-map-asm" class="block text-xs font-semibold text-slate-600 mb-1.5">ASM</label><select id="wo-map-asm" multiple onchange="handleWOMapMultiFilter(this)" class="hidden"><option value="ALL">Semua ASM</option></select></div>
-            <div><label for="wo-map-ae" class="block text-xs font-semibold text-slate-600 mb-1.5">AE</label><select id="wo-map-ae" multiple onchange="handleWOMapMultiFilter(this)" class="hidden"><option value="ALL">Semua AE</option></select></div>
             <div><label for="wo-map-date-from" class="block text-xs font-semibold text-slate-600 mb-1.5">Tanggal WO — Dari</label><input id="wo-map-date-from" type="date" onchange="renderWODistributionMap()" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-sm"></div>
             <div><label for="wo-map-date-to" class="block text-xs font-semibold text-slate-600 mb-1.5">Tanggal WO — Sampai</label><input id="wo-map-date-to" type="date" onchange="renderWODistributionMap()" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-sm"></div>
           </div>
@@ -1572,7 +1572,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
           initializeWODistributionMap();populateWOMapFilters();renderWODistributionMap();
         }
         function initWOMapMultiDropdowns(){
-          const ids=['wo-map-area','wo-map-status','wo-map-ikr','wo-map-asm','wo-map-ae'];
+          const ids=['wo-map-bsm','wo-map-area','wo-map-status','wo-map-ikr','wo-map-asm'];
           ids.forEach(id=>{
             const select=document.getElementById(id);if(!select||select.dataset.customDropdown==='1')return;
             const host=select.parentElement;host.classList.add('wo-map-filter-host');select.dataset.customDropdown='1';select.classList.add('hidden');
@@ -1603,28 +1603,65 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
         }
         function handleWOMapMultiFilter(el){
           if(!el)return;
-          const selected=[...el.selectedOptions].map(o=>o.value);
-          const allOption=[...el.options].find(o=>o.value==='ALL');
+          const selected=[...el.selectedOptions].map(o=>o.value),allOption=[...el.options].find(o=>o.value==='ALL');
           if(selected.includes('ALL')&&selected.length>1){[...el.options].forEach(o=>o.selected=o.value==='ALL');}
           else if(selected.some(v=>v!=='ALL')&&allOption)allOption.selected=false;
           if(!selected.length&&allOption)allOption.selected=true;
-          renderWOMapMultiDropdown(el.id);renderWODistributionMap();
+          refreshWOMapCascadingFilters(el.id);
+        }
+        const WO_MAP_FILTERS=[
+          ['wo-map-bsm',d=>cleanText(d.bsmName),'Semua BSM','person'],
+          ['wo-map-area',d=>getEffectiveArea(d),'Semua Area','area'],
+          ['wo-map-status',d=>normalizeStatus(d.appointmentStatus||d.statusWO||'Unknown'),'Semua Status','text'],
+          ['wo-map-ikr',d=>cleanText(d.contractorName),'Semua IKR','text'],
+          ['wo-map-asm',d=>cleanText(d.asmName),'Semua ASM','person']
+        ];
+        function woMapRowMatchesFilter(wo,id){
+          const checks={
+            'wo-map-bsm':()=>normalizePersonKey(wo.bsmName),
+            'wo-map-area':()=>normalizeAreaKey(getEffectiveArea(wo)),
+            'wo-map-status':()=>normalizeStatus(wo.appointmentStatus||wo.statusWO||'Unknown'),
+            'wo-map-ikr':()=>cleanText(wo.contractorName),
+            'wo-map-asm':()=>normalizePersonKey(wo.asmName)
+          };
+          const selected=getWOMapSelectedValues(id);
+          if(selected.includes('ALL'))return true;
+          const value=checks[id]();
+          return selected.some(v=>id==='wo-map-area'?normalizeAreaKey(v)===value:(id==='wo-map-bsm'||id==='wo-map-asm')?normalizePersonKey(v)===value:v===value);
+        }
+        function getWOMapRowsForOptions(excludeId){
+          const from=document.getElementById('wo-map-date-from')?.value||'',to=document.getElementById('wo-map-date-to')?.value||'';
+          return rawWorkOrders.filter(wo=>{
+            const date=normalizeAppointmentDate(wo.appointmentDate);
+            if(from&&(!date||date<from))return false;if(to&&(!date||date>to))return false;
+            return WO_MAP_FILTERS.every(([id])=>id===excludeId||woMapRowMatchesFilter(wo,id));
+          });
+        }
+        function refreshWOMapCascadingFilters(changedId){
+          WO_MAP_FILTERS.forEach(([id,get,label,type])=>{
+            const el=document.getElementById(id);if(!el)return;
+            const previous=getWOMapSelectedValues(id);
+            const values=[...new Set(getWOMapRowsForOptions(id).map(get).filter(v=>v&&v!=='-'&&v!=='Tidak Diketahui'&&v.toLowerCase()!=='null'&&v.toLowerCase()!=='nan'))].sort((a,b)=>a.localeCompare(b,'id'));
+            el.innerHTML='<option value="ALL">'+label+' ('+values.length+')</option>'+values.map(v=>'<option value="'+woMapEscape(v)+'">'+woMapEscape(v)+'</option>').join('');
+            const keep=id===changedId?previous:previous.filter(v=>v==='ALL'||values.some(x=>type==='area'?normalizeAreaKey(x)===normalizeAreaKey(v):type==='person'?normalizePersonKey(x)===normalizePersonKey(v):x===v));
+            if(!keep.length||keep.includes('ALL'))el.options[0].selected=true;
+            else [...el.options].forEach(o=>o.selected=keep.some(v=>type==='area'?normalizeAreaKey(v)===normalizeAreaKey(o.value):type==='person'?normalizePersonKey(v)===normalizePersonKey(o.value):v===o.value));
+            renderWOMapMultiDropdown(id);
+          });
+          renderWODistributionMap();
         }
         function populateWOMapFilters(){
           initWOMapMultiDropdowns();
-          const dims=[['wo-map-area',d=>getEffectiveArea(d),'Semua Area'],['wo-map-status',d=>normalizeStatus(d.appointmentStatus||d.statusWO||'Unknown'),'Semua Status'],['wo-map-ikr',d=>cleanText(d.contractorName),'Semua IKR'],['wo-map-asm',d=>cleanText(d.asmName),'Semua ASM'],['wo-map-ae',d=>cleanText(d.salesName),'Semua AE']];
-          dims.forEach(([id,get,label])=>{const el=document.getElementById(id);if(!el)return;const prev=getWOMapSelectedValues(id);const vals=[...new Set(rawWorkOrders.map(get).filter(v=>v&&v!=='-'&&v!=='Tidak Diketahui'))].sort((a,b)=>a.localeCompare(b,'id'));el.innerHTML='<option value="ALL">'+label+' ('+vals.length+')</option>'+vals.map(v=>'<option value="'+woMapEscape(v)+'">'+woMapEscape(v)+'</option>').join('');const keep=prev.filter(v=>v==='ALL'||vals.includes(v));[...el.options].forEach(o=>o.selected=keep.includes(o.value));if(!keep.length)el.options[0].selected=true;renderWOMapMultiDropdown(id);});
+          WO_MAP_FILTERS.forEach(([id])=>{const el=document.getElementById(id);if(el&&(!el.options.length||el.options.length===1))el.options[0].selected=true;});
+          refreshWOMapCascadingFilters();
         }
         function getWOMapFilteredRows(){
-          const vals=id=>getWOMapSelectedValues(id),from=document.getElementById('wo-map-date-from')?.value||'',to=document.getElementById('wo-map-date-to')?.value||'';
-          return rawWorkOrders.filter(wo=>{const date=normalizeAppointmentDate(wo.appointmentDate);
-            const area=vals('wo-map-area'),status=vals('wo-map-status'),ikr=vals('wo-map-ikr'),asm=vals('wo-map-asm'),ae=vals('wo-map-ae');
-            if(!area.includes('ALL')&&!area.some(v=>normalizeAreaKey(getEffectiveArea(wo))===normalizeAreaKey(v)))return false;
-            if(!status.includes('ALL')&&!status.includes(normalizeStatus(wo.appointmentStatus||wo.statusWO||'Unknown')))return false;
-            if(!ikr.includes('ALL')&&!ikr.includes(cleanText(wo.contractorName)))return false;
-            if(!asm.includes('ALL')&&!asm.some(v=>normalizePersonKey(wo.asmName)===normalizePersonKey(v)))return false;
-            if(!ae.includes('ALL')&&!ae.some(v=>normalizePersonKey(wo.salesName)===normalizePersonKey(v)))return false;
-            if(from&&(!date||date<from))return false;if(to&&(!date||date>to))return false;return true;});
+          const from=document.getElementById('wo-map-date-from')?.value||'',to=document.getElementById('wo-map-date-to')?.value||'';
+          return rawWorkOrders.filter(wo=>{
+            const date=normalizeAppointmentDate(wo.appointmentDate);
+            if(from&&(!date||date<from))return false;if(to&&(!date||date>to))return false;
+            return WO_MAP_FILTERS.every(([id])=>woMapRowMatchesFilter(wo,id));
+          });
         }
         function renderWODistributionMap(){
           const el=document.getElementById('wo-distribution-map');if(!el)return;initializeWODistributionMap();if(!woMapInstance||!woMapMarkerLayer)return;
@@ -1645,7 +1682,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
           if(bounds.length===1)woMapInstance.setView(bounds[0],14);else if(bounds.length>1)woMapInstance.fitBounds(bounds,{padding:[28,28],maxZoom:13});else woMapInstance.setView([-7.45,112.65],10);
           setTimeout(()=>woMapInstance&&woMapInstance.invalidateSize({pan:false}),80);
         }
-        function resetWOMapFilters(){['wo-map-area','wo-map-status','wo-map-ikr','wo-map-asm','wo-map-ae'].forEach(id=>{const e=document.getElementById(id);if(e)[...e.options].forEach(o=>o.selected=o.value==='ALL');renderWOMapMultiDropdown(id);});['wo-map-date-from','wo-map-date-to'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});renderWODistributionMap();}
+        function resetWOMapFilters(){['wo-map-bsm','wo-map-area','wo-map-status','wo-map-ikr','wo-map-asm'].forEach(id=>{const e=document.getElementById(id);if(e)[...e.options].forEach(o=>o.selected=o.value==='ALL');renderWOMapMultiDropdown(id);});['wo-map-date-from','wo-map-date-to'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});refreshWOMapCascadingFilters();}
 
         // Sumber data Monitoring WO menggunakan upload CSV Vendor Management.
 
