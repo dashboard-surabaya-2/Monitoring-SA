@@ -34,7 +34,7 @@
     <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
     <style>
       #wo-distribution-map{height:520px;width:100%;z-index:1;border-radius:1rem}
-      .wo-map-pin{background:#2563eb;border:3px solid #fff;border-radius:50%;box-shadow:0 2px 9px rgba(15,23,42,.35);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;width:38px;height:38px}
+      .wo-map-pin{border:2px solid #fff;border-radius:11px;box-shadow:0 2px 9px rgba(15,23,42,.35);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800;width:48px;height:42px;line-height:1.05;text-shadow:0 1px 2px rgba(0,0,0,.35)}.wo-map-pin small{font-size:9px;font-weight:700;margin-top:3px}.wo-map-ikr-tag{display:inline-block;color:#fff;border-radius:5px;padding:2px 6px;margin:1px 3px 1px 0;font-size:10px;font-weight:800}.wo-map-bsm-search{width:100%;padding:8px 9px;border:1px solid #cbd5e1;border-radius:8px;font:12px Inter,Arial,sans-serif;margin-bottom:5px;background:#fff;color:#0f172a}
       .wo-map-popup{min-width:190px;font:12px/1.5 Inter,Arial,sans-serif;color:#0f172a}
       .wo-map-popup h4{font-weight:800;font-size:13px;margin:0 0 5px}
       .wo-map-popup .wo-map-meta{color:#475569;margin:2px 0}
@@ -1588,13 +1588,36 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
           const select=document.getElementById(id);if(!select)return;const host=select.parentElement,trigger=host.querySelector('.wo-map-filter-trigger'),panel=host.querySelector('.wo-map-filter-panel');if(!trigger||!panel)return;
           const selected=getWOMapSelectedValues(id),all=selected.includes('ALL'),caption=all?select.options[0]?.textContent:(selected.length===1?select.selectedOptions[0]?.textContent:selected.length+' pilihan dipilih');
           trigger.querySelector('.wo-map-filter-caption').textContent=caption||'Pilih pilihan';
-          panel.innerHTML=[...select.options].map(o=>'<label class="wo-map-filter-option"><input type="checkbox" data-value="'+woMapEscape(o.value)+'" '+(selected.includes(o.value)?'checked':'')+'><span>'+woMapEscape(o.textContent)+'</span></label>').join('');
-          panel.querySelectorAll('input[type="checkbox"]').forEach(box=>box.addEventListener('change',()=>{
-            const value=box.dataset.value,allOption=[...select.options].find(o=>o.value==='ALL');
-            if(value==='ALL'){[...select.options].forEach(o=>o.selected=o.value==='ALL');}
-            else{if(allOption)allOption.selected=false;const option=[...select.options].find(o=>o.value===value);if(option)option.selected=box.checked;if(![...select.selectedOptions].length&&allOption)allOption.selected=true;}
-            renderWOMapMultiDropdown(id);renderWODistributionMap();
-          }));
+          const drawOptions=(filterText='')=>{
+            let options=[...select.options];
+            if(id==='wo-map-bsm'){
+              const query=normalizePersonKey(filterText);
+              const quick=['BENNY HADIAWAN','DHARMAWAN EFENDI','KALEB FINNEY SITINJAK'];
+              const candidates=[...new Set([...quick,...availableBsmSearchValues,...selected.filter(v=>v!=='ALL')])];
+              options=[select.options[0],...candidates.filter(v=>!query||normalizePersonKey(v).includes(query)).map(v=>({value:v,textContent:v}))];
+            }
+            panel.querySelectorAll('.wo-map-bsm-search').forEach(e=>e.remove());
+            if(id==='wo-map-bsm'){
+              const search=document.createElement('input');search.type='search';search.className='wo-map-bsm-search';search.placeholder='Cari nama BSM lainnya...';search.value=filterText;
+              search.addEventListener('input',()=>drawOptions(search.value));panel.prepend(search);search.focus?.();
+            }
+            const list=panel.querySelector('.wo-map-filter-options')||document.createElement('div');list.className='wo-map-filter-options';
+            list.innerHTML=options.map(o=>'<label class="wo-map-filter-option"><input type="checkbox" data-value="'+woMapEscape(o.value)+'" '+(selected.includes(o.value)?'checked':'')+'><span>'+woMapEscape(o.textContent)+'</span></label>').join('');
+            panel.appendChild(list);
+            list.querySelectorAll('input[type="checkbox"]').forEach(box=>box.addEventListener('change',()=>{
+              const value=box.dataset.value,allOption=[...select.options].find(o=>o.value==='ALL');
+              if(value==='ALL'){[...select.options].forEach(o=>o.selected=o.value==='ALL');}
+              else{
+                if(allOption)allOption.selected=false;
+                let option=[...select.options].find(o=>normalizePersonKey(o.value)===normalizePersonKey(value));
+                if(!option){option=document.createElement('option');option.value=value;option.textContent=value;select.appendChild(option);}
+                option.selected=box.checked;
+                if(![...select.selectedOptions].length&&allOption)allOption.selected=true;
+              }
+              refreshWOMapCascadingFilters(id);
+            }));
+          };
+          drawOptions();
         }
         function getWOMapSelectedValues(id){
           const el=document.getElementById(id);if(!el)return ['ALL'];
@@ -1641,8 +1664,10 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
           WO_MAP_FILTERS.forEach(([id,get,label,type])=>{
             const el=document.getElementById(id);if(!el)return;
             const previous=getWOMapSelectedValues(id);
-            const values=[...new Set(getWOMapRowsForOptions(id).map(get).filter(v=>v&&v!=='-'&&v!=='Tidak Diketahui'&&v.toLowerCase()!=='null'&&v.toLowerCase()!=='nan'))].sort((a,b)=>a.localeCompare(b,'id'));
-            el.innerHTML='<option value="ALL">'+label+' ('+values.length+')</option>'+values.map(v=>'<option value="'+woMapEscape(v)+'">'+woMapEscape(v)+'</option>').join('');
+            const allValues=[...new Set(getWOMapRowsForOptions(id).map(get).filter(v=>v&&v!=='-'&&v!=='Tidak Diketahui'&&v.toLowerCase()!=='null'&&v.toLowerCase()!=='nan'))].sort((a,b)=>a.localeCompare(b,'id'));
+            if(id==='wo-map-bsm'){availableBsmSearchValues=allValues;const quick=['BENNY HADIAWAN','DHARMAWAN EFENDI','KALEB FINNEY SITINJAK'];const values=quick.filter(q=>allValues.some(v=>normalizePersonKey(v).includes(normalizePersonKey(q))));const selectedExtras=getWOMapSelectedValues(id).filter(v=>v!=='ALL'&&!values.some(q=>normalizePersonKey(q)===normalizePersonKey(v)));values.push(...selectedExtras);}
+            else {const values=allValues;}
+            el.innerHTML='<option value="ALL">'+label+' ('+(id==='wo-map-bsm'?allValues.length:values.length)+')</option>'+values.map(v=>'<option value="'+woMapEscape(v)+'">'+woMapEscape(v)+'</option>').join('');
             const keep=id===changedId?previous:previous.filter(v=>v==='ALL'||values.some(x=>type==='area'?normalizeAreaKey(x)===normalizeAreaKey(v):type==='person'?normalizePersonKey(x)===normalizePersonKey(v):x===v));
             if(!keep.length||keep.includes('ALL'))el.options[0].selected=true;
             else [...el.options].forEach(o=>o.selected=keep.some(v=>type==='area'?normalizeAreaKey(v)===normalizeAreaKey(o.value):type==='person'?normalizePersonKey(v)===normalizePersonKey(o.value):v===o.value));
@@ -1674,8 +1699,14 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
             const areaText=Object.entries(areas).map(([a,n])=>woMapEscape(a)+' ('+n+')').join(', ');
             const statusText=Object.entries(counts).sort((a,b)=>b[1]-a[1]).map(([s,n])=>woMapEscape(s)+': '+n).join('<br>');
             const distinct=key=>[...new Set(list.map(w=>cleanText(w[key])).filter(Boolean))].slice(0,4).map(woMapEscape).join(', ')||'-';
-            const icon=L.divIcon({className:'',html:'<div class="wo-map-pin">'+list.length+'</div>',iconSize:[38,38],iconAnchor:[19,19]});
-            const popup='<div class="wo-map-popup"><h4>'+woMapEscape(g.coord.clusterName)+'</h4><div class="wo-map-meta">Cluster ID: '+woMapEscape(g.coord.clusterId||'-')+'</div><div class="wo-map-meta">Area Asli: '+areaText+'</div><div class="wo-map-meta"><b>Total WO: '+list.length+'</b></div><hr style="margin:6px 0;border-color:#e2e8f0">'+statusText+'<hr style="margin:6px 0;border-color:#e2e8f0"><div class="wo-map-meta">IKR: '+distinct('contractorName')+'</div><div class="wo-map-meta">ASM: '+distinct('asmName')+'</div><div class="wo-map-meta">AE: '+distinct('salesName')+'</div><div style="margin-top:7px"><a target="_blank" rel="noopener" href="https://www.google.com/maps?q='+g.coord.latitude+','+g.coord.longitude+'">Buka di Google Maps</a></div></div>';
+            const ikrCounts=new Map();list.forEach(w=>{const name=cleanText(w.contractorName)||'IKR Tidak Diketahui';ikrCounts.set(name,(ikrCounts.get(name)||0)+1);});
+            const ikrRank=[...ikrCounts.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'id')),primaryIKR=ikrRank[0]?.[0]||'IKR Tidak Diketahui';
+            const ikrColor=name=>{const palette=['#2563eb','#dc2626','#059669','#7c3aed','#d97706','#0891b2','#be185d','#4d7c0f','#9333ea','#0f766e','#c2410c','#475569'];let h=0;for(const c of name)h=(h*31+c.charCodeAt(0))>>>0;return palette[h%palette.length];};
+            const ikrShort=name=>{const clean=cleanText(name).replace(/\\b(PT|CV|TBK|PERSERO)\\b/gi,' ').replace(/[^\\p{L}\\p{N} ]/gu,' ').trim();const words=clean.split(/\\s+/).filter(Boolean);return (words.length>1?words.map(w=>w[0]).join(''):clean.slice(0,3)).toUpperCase().slice(0,4)||'IKR';};
+            const ikrTags=ikrRank.map(([name,count])=>'<span class="wo-map-ikr-tag" style="background:'+ikrColor(name)+'">'+woMapEscape(ikrShort(name))+' ('+count+')</span>').join('');
+            const pinColor=ikrColor(primaryIKR),pinLabel=ikrShort(primaryIKR);
+            const icon=L.divIcon({className:'',html:'<div class="wo-map-pin" style="background:'+pinColor+'"><span>'+woMapEscape(pinLabel)+'</span><small>'+list.length+' WO</small></div>',iconSize:[48,42],iconAnchor:[24,21]});
+            const popup='<div class="wo-map-popup"><h4>'+woMapEscape(g.coord.clusterName)+'</h4><div class="wo-map-meta">Cluster ID: '+woMapEscape(g.coord.clusterId||'-')+'</div><div class="wo-map-meta">Area Asli: '+areaText+'</div><div class="wo-map-meta"><b>Total WO: '+list.length+'</b></div><hr style="margin:6px 0;border-color:#e2e8f0">'+statusText+'<hr style="margin:6px 0;border-color:#e2e8f0"><div class="wo-map-meta"><b>IKR:</b><br>'+ikrTags+'</div><div class="wo-map-meta">ASM: '+distinct('asmName')+'</div><div class="wo-map-meta">AE: '+distinct('salesName')+'</div><div style="margin-top:7px"><a target="_blank" rel="noopener" href="https://www.google.com/maps?q='+g.coord.latitude+','+g.coord.longitude+'">Buka di Google Maps</a></div></div>';
             woMapMarkerLayer.addLayer(L.marker([g.coord.latitude,g.coord.longitude],{icon}).bindPopup(popup));bounds.push([g.coord.latitude,g.coord.longitude]);});
           document.getElementById('wo-map-total').textContent=rows.length.toLocaleString('id-ID');document.getElementById('wo-map-clusters').textContent=groups.size.toLocaleString('id-ID');document.getElementById('wo-map-unmatched').textContent=unmatched.toLocaleString('id-ID');
           document.getElementById('wo-map-missing').textContent=new Set(rows.filter(w=>!coords.has(woMapKey(w.clusterName))).map(w=>woMapKey(w.clusterName))).size.toLocaleString('id-ID');
