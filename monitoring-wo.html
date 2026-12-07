@@ -1544,8 +1544,8 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
           const el=document.getElementById('wo-distribution-map');if(!el||typeof L==='undefined')return;
           if(!woMapInstance){
             woMapInstance=L.map(el,{scrollWheelZoom:true}).setView([-7.45,112.65],10);
-            const street=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'});
-            const satellite=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Tiles &copy; Esri'});
+            const street=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,crossOrigin:'anonymous',attribution:'&copy; OpenStreetMap'});
+            const satellite=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,crossOrigin:'anonymous',attribution:'Tiles &copy; Esri'});
             street.addTo(woMapInstance);L.control.layers({'Peta Jalan':street,'Satelit':satellite},null,{collapsed:true}).addTo(woMapInstance);
             woMapMarkerLayer=(woMapCaptureMode?L.layerGroup():L.markerClusterGroup({showCoverageOnHover:false,spiderfyOnMaxZoom:true,chunkedLoading:true,maxClusterRadius:48}));woMapInstance.addLayer(woMapMarkerLayer);
             window.addEventListener('resize',()=>woMapInstance&&woMapInstance.invalidateSize({pan:false}),{passive:true});
