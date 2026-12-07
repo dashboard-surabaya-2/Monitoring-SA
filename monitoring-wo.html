@@ -1665,8 +1665,8 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
             const el=document.getElementById(id);if(!el)return;
             const previous=getWOMapSelectedValues(id);
             const allValues=[...new Set(getWOMapRowsForOptions(id).map(get).filter(v=>v&&v!=='-'&&v!=='Tidak Diketahui'&&v.toLowerCase()!=='null'&&v.toLowerCase()!=='nan'))].sort((a,b)=>a.localeCompare(b,'id'));
-            if(id==='wo-map-bsm'){availableBsmSearchValues=allValues;const quick=['BENNY HADIAWAN','DHARMAWAN EFENDI','KALEB FINNEY SITINJAK'];const values=quick.filter(q=>allValues.some(v=>normalizePersonKey(v).includes(normalizePersonKey(q))));const selectedExtras=getWOMapSelectedValues(id).filter(v=>v!=='ALL'&&!values.some(q=>normalizePersonKey(q)===normalizePersonKey(v)));values.push(...selectedExtras);}
-            else {const values=allValues;}
+            let values=allValues;
+            if(id==='wo-map-bsm'){availableBsmSearchValues=allValues;const quick=['BENNY HADIAWAN','DHARMAWAN EFENDI','KALEB FINNEY SITINJAK'];values=quick.map(q=>allValues.find(v=>normalizePersonKey(v).includes(normalizePersonKey(q)))).filter(Boolean);const selectedExtras=getWOMapSelectedValues(id).filter(v=>v!=='ALL'&&!values.some(q=>normalizePersonKey(q)===normalizePersonKey(v)));values.push(...selectedExtras);}
             el.innerHTML='<option value="ALL">'+label+' ('+(id==='wo-map-bsm'?allValues.length:values.length)+')</option>'+values.map(v=>'<option value="'+woMapEscape(v)+'">'+woMapEscape(v)+'</option>').join('');
             const keep=id===changedId?previous:previous.filter(v=>v==='ALL'||values.some(x=>type==='area'?normalizeAreaKey(x)===normalizeAreaKey(v):type==='person'?normalizePersonKey(x)===normalizePersonKey(v):x===v));
             if(!keep.length||keep.includes('ALL'))el.options[0].selected=true;
