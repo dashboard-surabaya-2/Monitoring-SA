@@ -1734,34 +1734,38 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
             bounds.push([g.coord.latitude,g.coord.longitude]);});
           document.getElementById('wo-map-total').textContent=rows.length.toLocaleString('id-ID');document.getElementById('wo-map-clusters').textContent=groups.size.toLocaleString('id-ID');document.getElementById('wo-map-unmatched').textContent=unmatched.toLocaleString('id-ID');
           document.getElementById('wo-map-missing').textContent=new Set(rows.filter(w=>!coords.has(woMapKey(w.clusterName))).map(w=>woMapKey(w.clusterName))).size.toLocaleString('id-ID');
-          if(bounds.length===1)woMapInstance.setView(bounds[0],14);else if(bounds.length>1)woMapInstance.fitBounds(bounds,{padding:[28,28],maxZoom:13});else woMapInstance.setView([-7.45,112.65],10);
+          if(bounds.length===1)woMapInstance.setView(bounds[0],woMapCaptureMode?12:14);else if(bounds.length>1)woMapInstance.fitBounds(bounds,{padding:woMapCaptureMode?[110,110]:[28,28],maxZoom:woMapCaptureMode?11:13});else woMapInstance.setView([-7.45,112.65],10);
           setTimeout(()=>woMapInstance&&woMapInstance.invalidateSize({pan:false}),80);
         }
         async function captureWOMapImage(){
           const button=document.getElementById('btn-capture-wo-map'),mapEl=document.getElementById('wo-distribution-map');
           if(!mapEl||!woMapInstance||!woCTJCoordinates.length){showToast('Peta belum siap untuk di-capture.','error');return;}
           const oldText=button?button.innerHTML:'';
-          if(button){button.disabled=true;button.textContent='Menyiapkan peta...';}
+          if(button){button.disabled=true;button.textContent='Menyiapkan peta resolusi besar...';}
           const originalLayer=woMapMarkerLayer,originalCenter=woMapInstance.getCenter(),originalZoom=woMapInstance.getZoom();
+          const originalStyle={width:mapEl.style.width,height:mapEl.style.height,minHeight:mapEl.style.minHeight,maxWidth:mapEl.style.maxWidth};
           try{
             woMapInstance.removeLayer(originalLayer);
             woMapCaptureMode=true;
+            mapEl.style.width='2800px';mapEl.style.height='1800px';mapEl.style.minHeight='1800px';mapEl.style.maxWidth='none';
             woMapMarkerLayer=L.layerGroup().addTo(woMapInstance);
-            renderWODistributionMap();
-            await new Promise(resolve=>setTimeout(resolve,1300));
+            await new Promise(resolve=>setTimeout(resolve,250));
+            woMapInstance.invalidateSize({pan:false});renderWODistributionMap();
+            await new Promise(resolve=>setTimeout(resolve,2200));
+            woMapInstance.invalidateSize({pan:false});
             if(window.html2canvas){
-              const canvas=await html2canvas(mapEl,{scale:2,useCORS:true,allowTaint:false,backgroundColor:'#ffffff',logging:false});
+              const canvas=await html2canvas(mapEl,{scale:1.5,useCORS:true,allowTaint:false,backgroundColor:'#ffffff',logging:false,windowWidth:3000,windowHeight:2000});
               const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
               if(!blob)throw new Error('Gagal membuat gambar peta.');
-              const url=URL.createObjectURL(blob),a=document.createElement('a');
-              a.href=url;a.download='Peta_Sebaran_WO_IKR_'+new Date().toLocaleDateString('sv-SE')+'.png';
+              const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='Peta_Sebaran_WO_IKR_'+new Date().toLocaleDateString('sv-SE')+'.png';
               document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
-              showToast('Capture peta dengan label singkatan IKR berhasil dibuat.','success');
+              showToast('Capture peta resolusi besar berhasil dibuat dengan cakupan seluruh titik.','success');
             }else throw new Error('Library capture gambar belum termuat.');
           }catch(e){console.error(e);showToast('Capture peta gagal: '+(e.message||'Kesalahan tidak diketahui'),'error');}
           finally{
             if(woMapMarkerLayer&&woMapInstance.hasLayer(woMapMarkerLayer))woMapInstance.removeLayer(woMapMarkerLayer);
-            woMapCaptureMode=false;woMapMarkerLayer=originalLayer;woMapInstance.addLayer(originalLayer);
+            woMapCaptureMode=false;Object.assign(mapEl.style,originalStyle);
+            woMapMarkerLayer=originalLayer;woMapInstance.addLayer(originalLayer);woMapInstance.invalidateSize({pan:false});
             woMapInstance.setView(originalCenter,originalZoom,{animate:false});renderWODistributionMap();
             if(button){button.disabled=false;button.innerHTML=oldText;}
             if(window.lucide&&window.lucide.createIcons)window.lucide.createIcons();
