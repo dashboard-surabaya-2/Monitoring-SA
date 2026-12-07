@@ -1707,7 +1707,12 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
             const ikrCounts=new Map();list.forEach(w=>{const name=cleanText(w.contractorName)||'IKR Tidak Diketahui';ikrCounts.set(name,(ikrCounts.get(name)||0)+1);});
             const ikrRank=[...ikrCounts.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'id')),primaryIKR=ikrRank[0]?.[0]||'IKR Tidak Diketahui';
             const ikrColor=name=>{const palette=['#2563eb','#dc2626','#059669','#7c3aed','#d97706','#0891b2','#be185d','#4d7c0f','#9333ea','#0f766e','#c2410c','#475569'];let h=0;for(const c of name)h=(h*31+c.charCodeAt(0))>>>0;return palette[h%palette.length];};
-            const ikrShort=name=>{const clean=cleanText(name).replace(/\\b(PT|CV|TBK|PERSERO)\\b/gi,' ').replace(/[^\\p{L}\\p{N} ]/gu,' ').trim();const words=clean.split(/\\s+/).filter(Boolean);return (words.length>1?words.map(w=>w[0]).join(''):clean.slice(0,3)).toUpperCase().slice(0,4)||'IKR';};
+            const ikrShort=name=>{
+              const clean=cleanText(name).toUpperCase().replace(/\b(PT|CV|TBK|PERSERO)\b/g,' ').replace(/[^A-Z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+              const words=clean.split(' ').filter(Boolean);
+              if(!words.length)return 'N/A';
+              return (words.length>1?words.map(w=>w[0]).join(''):clean.slice(0,3)).slice(0,4);
+            };
             const ikrTags=ikrRank.map(([name,count])=>'<span class="wo-map-ikr-tag" style="background:'+ikrColor(name)+'">'+woMapEscape(ikrShort(name))+' ('+count+')</span>').join('');
             const pinColor=ikrColor(primaryIKR),pinLabel=ikrShort(primaryIKR);
             const icon=L.divIcon({className:'',html:'<div class="wo-map-pin" style="background:'+pinColor+'"><span>'+woMapEscape(pinLabel)+'</span><small>'+list.length+' WO</small></div>',iconSize:[48,42],iconAnchor:[24,21]});
