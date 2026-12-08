@@ -347,9 +347,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
         <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-4">
             <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
                 <div class="flex items-start sm:items-center gap-3.5">
-                    <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center text-white shadow-md shadow-blue-600/20 shrink-0">
-                        <i data-lucide="activity" class="w-6 h-6"></i>
-                    </div>
+                    <div class="w-[68px] h-[68px] rounded-2xl bg-white p-1 flex items-center justify-center shadow-md shrink-0"><img src="./assets/morarepublic-surabaya2.png?v=20261208" alt="Logo MoraRepublic Surabaya 2" class="w-full h-full object-contain"></div>
                     <div>
                         <div class="flex flex-wrap items-center gap-2">
                             <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">
@@ -3083,7 +3081,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
             const areaLabel = areaFilter && !/^all$|^semua/i.test(areaFilter) ? areaFilter : 'All Area';
 
             // Logo resmi MoraRepublic sebagai identitas utama dan watermark premium.
-            const logoUrl = 'https://raw.githubusercontent.com/dashboard-surabaya-2/Monitoring-SA/main/assets/morarepublic-report-logo.svg';
+            const logoUrl = './assets/morarepublic-surabaya2.png?v=20261208';
             const logoImage = new Image();
             logoImage.crossOrigin = 'anonymous';
             logoImage.src = logoUrl + '?v=1';
