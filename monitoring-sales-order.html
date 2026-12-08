@@ -132,25 +132,7 @@
                 <!-- MoraRepublic Logo & Title -->
                 <div class="flex items-center gap-3.5">
                     <div class="shrink-0 flex items-center gap-2.5 bg-gradient-to-br from-sky-50 via-white to-indigo-50 border border-indigo-100/90 rounded-2xl px-3.5 py-2 shadow-sm">
-                        <svg class="w-8 h-8 shrink-0" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Logo MoraRepublic">
-                            <defs>
-                                <linearGradient id="mrRocketBody" x1="14" y1="50" x2="52" y2="12" gradientUnits="userSpaceOnUse">
-                                    <stop offset="0%" stop-color="#ec4899"/>
-                                    <stop offset="45%" stop-color="#4338ca"/>
-                                    <stop offset="100%" stop-color="#38bdf8"/>
-                                </linearGradient>
-                                <linearGradient id="mrRocketFlame" x1="18" y1="42" x2="7" y2="57" gradientUnits="userSpaceOnUse">
-                                    <stop offset="0%" stop-color="#f97316"/>
-                                    <stop offset="100%" stop-color="#facc15"/>
-                                </linearGradient>
-                            </defs>
-                            <path d="M16 40C10 44 7 55 7 55C7 55 18 52 22 46L16 40Z" fill="url(#mrRocketFlame)"/>
-                            <path d="M22 23L9 28L18 37L26 32L22 23Z" fill="#1e1b4b"/>
-                            <path d="M41 42L36 55L27 46L32 38L41 42Z" fill="#1e1b4b"/>
-                            <path d="M53 11C38 11 23 21 17 36L28 47C43 41 53 26 53 11Z" fill="url(#mrRocketBody)"/>
-                            <circle cx="37" cy="27" r="5.5" fill="#e0f2fe" fill-opacity="0.92"/>
-                        </svg>
-                        <span class="font-extrabold text-lg sm:text-xl tracking-tight text-blue-950">Mora<span class="text-indigo-800">Republic</span></span>
+                        <img src="./assets/morarepublic-surabaya2.png?v=20261208" alt="Logo resmi MoraRepublic Surabaya 2" class="w-16 h-16 object-contain shrink-0">
                     </div>
 
                     <div class="min-w-0">
@@ -2363,9 +2345,16 @@ async function moraChunkUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
             renderWaPosterCanvas();
         }
 
-        function renderWaPosterCanvas() {
+        async function renderWaPosterCanvas() {
             const canvas = document.getElementById("waPosterCanvas");
             const ctx = canvas.getContext("2d");
+            const officialLogo = new Image();
+            officialLogo.src = "./assets/morarepublic-surabaya2.png?v=20261208";
+            await new Promise(resolve => {
+                if (officialLogo.complete && officialLogo.naturalWidth) return resolve();
+                officialLogo.onload = resolve;
+                officialLogo.onerror = resolve;
+            });
 
             const scopedRecords = getScopedRecords();
             const kpis = computeKpiBuckets(scopedRecords, appState.refDate);
@@ -2420,13 +2409,17 @@ async function moraChunkUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
             ctx.fillStyle = headerGrad;
             ctx.fillRect(0, 0, width, 165);
 
-            drawPosterRocketLogo(ctx, 48, 36);
-            ctx.fillStyle = "#ffffff";
-            ctx.font = "800 24px 'Plus Jakarta Sans', sans-serif";
-            ctx.fillText("MoraRepublic", 104, 66);
+            if (officialLogo.naturalWidth) {
+                ctx.drawImage(officialLogo, 48, 20, 104, 104);
+            } else {
+                drawPosterRocketLogo(ctx, 48, 36);
+                ctx.fillStyle = "#ffffff";
+                ctx.font = "800 24px 'Plus Jakarta Sans', sans-serif";
+                ctx.fillText("MoraRepublic", 104, 66);
+            }
             ctx.fillStyle = "#bae6fd";
             ctx.font = "700 16px 'Plus Jakarta Sans', sans-serif";
-            ctx.fillText("EXECUTIVE SALES ORDER REPORT", 104, 86);
+            ctx.fillText("EXECUTIVE SALES ORDER REPORT", 178, 72);
             ctx.fillStyle = "#ffffff";
             ctx.font = "800 28px 'Plus Jakarta Sans', sans-serif";
             ctx.fillText("Monitoring Sales Order Surabaya 2", 48, 134);
