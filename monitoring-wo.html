@@ -3084,7 +3084,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
             const logoUrl = './assets/morarepublic-surabaya2.png?v=20261208';
             const logoImage = new Image();
             logoImage.crossOrigin = 'anonymous';
-            logoImage.src = logoUrl + '?v=1';
+            logoImage.src = logoUrl;
             await new Promise((resolve,reject) => {
                 logoImage.onload = resolve;
                 logoImage.onerror = () => reject(new Error('Logo MoraRepublic gagal dimuat.'));
