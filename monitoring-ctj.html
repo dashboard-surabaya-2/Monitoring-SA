@@ -1217,8 +1217,8 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
             timeZone: 'Asia/Jakarta'
           }).format(new Date(result.lastChangedAt));
           el.innerHTML = '<i class="fa-regular fa-calendar-check mr-1.5 text-emerald-600"></i>Update data terakhir: ' + dateText;
-        } else if (result && result.ok && result.state === 'baseline') {
-          el.innerHTML = '<i class="fa-regular fa-calendar-check mr-1.5 text-amber-600"></i>Update data terakhir: Menunggu perubahan data pertama';
+        } else if (result && result.ok) {
+          el.innerHTML = '<i class="fa-regular fa-calendar-check mr-1.5 text-amber-600"></i>Update data terakhir: Belum ada perubahan sejak pemantauan dimulai';
         } else {
           el.textContent = 'Update data terakhir: Belum dapat dibaca';
         }
