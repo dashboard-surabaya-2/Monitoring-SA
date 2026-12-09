@@ -101,7 +101,10 @@ function getCTJTrackerStatus_(state) {
 /** JSONP endpoint agar dapat dibaca dari dashboard lintas-origin. */
 function doGet(e) {
   const result = refreshCTJSnapshot();
-  const callback = e && e.parameter && e.parameter.callback;
+  const requestedCallback = e && e.parameter && e.parameter.callback;
+  const callback = requestedCallback && /^[A-Za-z_$][0-9A-Za-z_$]*$/.test(requestedCallback)
+    ? requestedCallback
+    : null;
   const body = callback
     ? callback + '(' + JSON.stringify(result) + ');'
     : JSON.stringify(result);
