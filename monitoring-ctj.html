@@ -961,7 +961,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
   <footer class="bg-white border-t border-slate-200 py-4 mt-8">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
       <p>Dashboard Monitoring Cluster Tanggung Jawab (CTJ) &bull; Live Sync Google Sheets</p>
-      <p id="footer-last-sync">Status: Menunggu sinkronisasi data...</p>
+      <p id="footer-last-data-update" class="font-semibold text-slate-600"><i class="fa-regular fa-calendar-check mr-1.5 text-indigo-600"></i>Update data terakhir: Menunggu pemeriksaan...</p>
     </div>
   </footer>
 
@@ -1195,6 +1195,51 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
       `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent('data update')}`,
       `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=0`
     ];
+
+    // URL Web App Apps Script tracker. Isi setelah deploy Apps Script /exec.
+    const CTJ_TRACKER_WEB_APP_URL = 'PASTE_APPS_SCRIPT_WEB_APP_EXEC_URL_HERE';
+
+    // Menampilkan tanggal perubahan isi data (bukan waktu refresh/sinkronisasi).
+    function loadCTJLastDataUpdate() {
+      const label = document.getElementById('footer-last-data-update');
+      if (!label) return;
+      if (!CTJ_TRACKER_WEB_APP_URL || CTJ_TRACKER_WEB_APP_URL.indexOf('/exec') === -1) {
+        label.innerHTML = '<i class="fa-regular fa-calendar-check mr-1.5 text-indigo-600"></i>Update data terakhir: Tracker belum dikonfigurasi';
+        return;
+      }
+
+      window.ctjTrackerCallback = function(result) {
+        const el = document.getElementById('footer-last-data-update');
+        if (!el) return;
+        if (result && result.ok && result.lastChangedAt) {
+          const dateText = new Intl.DateTimeFormat('id-ID', {
+            weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
+            timeZone: 'Asia/Jakarta'
+          }).format(new Date(result.lastChangedAt));
+          el.innerHTML = '<i class="fa-regular fa-calendar-check mr-1.5 text-emerald-600"></i>Update data terakhir: ' + dateText;
+        } else if (result && result.ok && result.state === 'baseline') {
+          el.innerHTML = '<i class="fa-regular fa-calendar-check mr-1.5 text-amber-600"></i>Update data terakhir: Menunggu perubahan data pertama';
+        } else {
+          el.textContent = 'Update data terakhir: Belum dapat dibaca';
+        }
+        if (window.ctjTrackerScript) {
+          window.ctjTrackerScript.remove();
+          window.ctjTrackerScript = null;
+        }
+      };
+
+      if (window.ctjTrackerScript) window.ctjTrackerScript.remove();
+      const script = document.createElement('script');
+      script.src = CTJ_TRACKER_WEB_APP_URL + '?callback=ctjTrackerCallback&_=' + Date.now();
+      script.onerror = function() {
+        const el = document.getElementById('footer-last-data-update');
+        if (el) el.textContent = 'Update data terakhir: Tracker tidak dapat diakses';
+        script.remove();
+        window.ctjTrackerScript = null;
+      };
+      window.ctjTrackerScript = script;
+      document.head.appendChild(script);
+    }
 
     // State Aplikasi
     let rawClusterData = [];
@@ -1996,8 +2041,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
             badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
             badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>Live Google Sheets (${normalized.length} Cluster)`;
 
-            const nowStr = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-            document.getElementById('footer-last-sync').textContent = `Terakhir disinkronkan: Hari ini pukul ${nowStr} WIB (${normalized.length} baris data)`;
+            loadCTJLastDataUpdate();
             if (isManualRefresh) showToast(`Berhasil memuat ${normalized.length} cluster dari Google Sheets!`);
             break;
           }
@@ -2013,7 +2057,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
         loadFallbackSampleData();
         badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sky-500/20 text-sky-300 border border-sky-500/30';
         badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-sky-400"></span>Mode Pratinjau (Data Sampel)';
-        document.getElementById('footer-last-sync').textContent = 'Mode Pratinjau Aktif (Klik "Sumber / CSV" untuk unggah file CSV lokal jika akses Google Sheets terblokir CORS)';
+        document.getElementById('footer-last-data-update').textContent = 'Update data terakhir: Tidak tersedia pada mode pratinjau';
         if (isManualRefresh) {
           showToast('Koneksi langsung diblokir browser/CORS, menampilkan data pratinjau.', true);
         }
