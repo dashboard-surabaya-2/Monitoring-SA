@@ -1,16 +1,23 @@
 /**
  * MoraRepublic - Monitoring CTJ data-change tracker
- * Deploy as Web App; execute as owner; access: anyone with link.
+ * Shared timestamp for every dashboard visitor.
  *
- * Run setupCTJTracker() once from the Apps Script editor.
- * It creates a 5-minute time-driven trigger and records the first baseline.
+ * Setup:
+ * 1. Create an Apps Script project and paste this file.
+ * 2. Run setupCTJTracker() once and authorize.
+ * 3. Deploy as Web App: Execute as Me; access Anyone.
+ * 4. Put the deployed /exec URL in CTJ_TRACKER_WEB_APP_URL in monitoring-ctj.html.
+ *
+ * The tracker compares the complete displayed data range in the source sheet.
+ * A change in any cluster row/cell updates the shared last-change timestamp.
  */
 const CTJ_TRACKER_CONFIG = {
   SPREADSHEET_ID: '1p7IheHnt4xPdBMRMgF1DPiu4_NluZLKS4MY3Ktb0OGE',
   SHEET_NAME: 'data update',
-  PROPERTY_HASH: 'CTJ_LAST_DATA_HASH_V1',
-  PROPERTY_CHANGED_AT: 'CTJ_LAST_CHANGED_AT_V1',
-  PROPERTY_ROWS: 'CTJ_LAST_ROW_COUNT_V1',
+  PROPERTY_HASH: 'CTJ_LAST_DATA_HASH_V2',
+  PROPERTY_CHANGED_AT: 'CTJ_LAST_CHANGED_AT_V2',
+  PROPERTY_ROWS: 'CTJ_LAST_ROW_COUNT_V2',
+  PROPERTY_FIRST_CHECK: 'CTJ_TRACKER_FIRST_CHECK_AT_V2',
   TIME_ZONE: 'Asia/Jakarta'
 };
 
@@ -19,15 +26,15 @@ function setupCTJTracker() {
   const sheet = ss.getSheetByName(CTJ_TRACKER_CONFIG.SHEET_NAME);
   if (!sheet) throw new Error('Sheet "' + CTJ_TRACKER_CONFIG.SHEET_NAME + '" tidak ditemukan.');
 
-  // Establish baseline without claiming this is the actual source-edit time.
-  refreshCTJSnapshot_();
+  // Baseline pertama hanya menjadi pembanding; bukan klaim waktu edit terakhir.
+  refreshCTJSnapshot();
 
-  // Avoid duplicate triggers when setup is run again.
+  // Hindari trigger ganda saat setup dijalankan ulang.
   ScriptApp.getProjectTriggers()
-    .filter(t => t.getHandlerFunction() === 'refreshCTJSnapshot_')
+    .filter(t => t.getHandlerFunction() === 'refreshCTJSnapshot')
     .forEach(t => ScriptApp.deleteTrigger(t));
 
-  ScriptApp.newTrigger('refreshCTJSnapshot_')
+  ScriptApp.newTrigger('refreshCTJSnapshot')
     .timeBased()
     .everyMinutes(5)
     .create();
@@ -35,7 +42,8 @@ function setupCTJTracker() {
   return 'CTJ tracker siap. Pemeriksaan otomatis setiap 5 menit.';
 }
 
-function refreshCTJSnapshot_() {
+/** Dipanggil trigger terjadwal dan endpoint dashboard. */
+function refreshCTJSnapshot() {
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
@@ -43,7 +51,7 @@ function refreshCTJSnapshot_() {
     const sheet = ss.getSheetByName(CTJ_TRACKER_CONFIG.SHEET_NAME);
     if (!sheet) throw new Error('Sheet "' + CTJ_TRACKER_CONFIG.SHEET_NAME + '" tidak ditemukan.');
 
-    // Display values capture the evaluated values of formulas as seen in the sheet.
+    // Memeriksa seluruh isi data termasuk perubahan Visit MTD dan data cluster lain.
     const values = sheet.getDataRange().getDisplayValues();
     const normalized = values.map(row => row.map(v => String(v == null ? '' : v).trim()));
     const payload = JSON.stringify(normalized);
@@ -58,54 +66,41 @@ function refreshCTJSnapshot_() {
     const oldHash = props.getProperty(CTJ_TRACKER_CONFIG.PROPERTY_HASH);
     const now = new Date();
 
-    // First run only establishes a baseline. It is not represented as a verified edit time.
     if (!oldHash) {
       props.setProperty(CTJ_TRACKER_CONFIG.PROPERTY_HASH, hash);
-      props.setProperty(CTJ_TRACKER_CONFIG.PROPERTY_CHANGED_AT, '');
       props.setProperty(CTJ_TRACKER_CONFIG.PROPERTY_ROWS, String(Math.max(0, values.length - 1)));
-      props.setProperty('CTJ_TRACKER_FIRST_CHECK_AT_V1', now.toISOString());
+      props.setProperty(CTJ_TRACKER_CONFIG.PROPERTY_FIRST_CHECK, now.toISOString());
       return getCTJTrackerStatus_('baseline');
     }
 
     if (oldHash !== hash) {
-      props.setProperty(CTJ_TRACKER_PROPERTY_HASH_SAFE_(), hash);
+      props.setProperty(CTJ_TRACKER_CONFIG.PROPERTY_HASH, hash);
       props.setProperty(CTJ_TRACKER_CONFIG.PROPERTY_CHANGED_AT, now.toISOString());
       props.setProperty(CTJ_TRACKER_CONFIG.PROPERTY_ROWS, String(Math.max(0, values.length - 1)));
-      props.setProperty('CTJ_TRACKER_CHANGE_TYPE_V1', 'Data Google Sheets berubah');
+      return getCTJTrackerStatus_('changed');
     }
 
-    return getCTJTrackerStatus_(oldHash === hash ? 'unchanged' : 'changed');
+    return getCTJTrackerStatus_('unchanged');
   } finally {
     lock.releaseLock();
   }
 }
 
-function CTJ_TRACKER_PROPERTY_HASH_SAFE_() {
-  return CTJ_TRACKER_CONFIG.PROPERTY_HASH;
-}
-
 function getCTJTrackerStatus_(state) {
   const props = PropertiesService.getScriptProperties();
-  const changedAt = props.getProperty(CTJ_TRACKER_CONFIG.PROPERTY_CHANGED_AT);
   return {
     ok: true,
     state: state,
-    lastChangedAt: changedAt || null,
-    firstCheckedAt: props.getProperty('CTJ_TRACKER_FIRST_CHECK_AT_V1') || null,
+    lastChangedAt: props.getProperty(CTJ_TRACKER_CONFIG.PROPERTY_CHANGED_AT) || null,
+    firstCheckedAt: props.getProperty(CTJ_TRACKER_CONFIG.PROPERTY_FIRST_CHECK) || null,
     rowCount: Number(props.getProperty(CTJ_TRACKER_CONFIG.PROPERTY_ROWS) || 0),
-    timeZone: CTJ_TRACKER_CONFIG.TIME_ZONE,
-    message: changedAt
-      ? 'Waktu perubahan terakhir terdeteksi oleh pemeriksaan otomatis.'
-      : 'Baseline awal sudah dibuat; menunggu perubahan data berikutnya.'
+    timeZone: CTJ_TRACKER_CONFIG.TIME_ZONE
   };
 }
 
-/**
- * JSONP endpoint for browser dashboards (Apps Script ContentService cross-origin).
- * Example: /exec?callback=ctjTrackerCallback
- */
+/** JSONP endpoint agar dapat dibaca dari dashboard lintas-origin. */
 function doGet(e) {
-  const result = refreshCTJSnapshot_();
+  const result = refreshCTJSnapshot();
   const callback = e && e.parameter && e.parameter.callback;
   const body = callback
     ? callback + '(' + JSON.stringify(result) + ');'
