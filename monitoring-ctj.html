@@ -3651,6 +3651,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
 <script>
 (function(){
   const ENDPOINT_KEY = 'mora_ctj_gsheet_webapp_url';
+  const DEFAULT_ENDPOINT = 'https://script.google.com/macros/s/AKfycbz7zg5EilJrRkKJuj6UwNxpLmsHptAlBxYTAsW32tjBsjXGb4caghBv8GYyE74rXgLsTg/exec';
   const modal = () => document.getElementById('ctj-gsheet-upload-modal');
   const endpoint = () => document.getElementById('ctj-gsheet-endpoint');
   const fileInput = () => document.getElementById('ctj-gsheet-file');
@@ -3679,7 +3680,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
   window.openCTJSheetsUploadModal = function(){
     updateCTJAdminUploadUI();
     if(!ctjAdminSession){return;}
-    endpoint().value = localStorage.getItem(ENDPOINT_KEY) || '';
+    endpoint().value = localStorage.getItem(ENDPOINT_KEY) || DEFAULT_ENDPOINT;
     fileInput().value = '';
     document.getElementById('ctj-gsheet-file-info').classList.add('hidden');
     status().className = 'hidden rounded-lg px-3 py-2 text-xs';
