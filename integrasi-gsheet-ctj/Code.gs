@@ -1,5 +1,8 @@
 const SPREADSHEET_ID = '1j6Qk9xxWeEBZeNWh_E665z-1JMCv8WB4PYVGEHE1Qj4';
-const SHEET_NAME = 'UPLOAD CTJ';
+const SHEET_NAME = 'data copas';
+const START_ROW = 1;
+const START_COLUMN = 3;
+const TARGET_COLUMNS = 35; // C sampai AK
 const MAX_ROWS = 50000;
 const MAX_CELLS = 500000;
 
@@ -41,13 +44,15 @@ function doPost(e) {
     if (!Array.isArray(rows) || !rows.length) throw new Error('Data CSV kosong.');
     if (rows.length > MAX_ROWS) throw new Error('Jumlah baris melebihi batas ' + MAX_ROWS + '.');
 
-    const columnCount = rows.reduce((max, row) => Math.max(max, Array.isArray(row) ? row.length : 0), 0);
+    const maxColumnCount = rows.reduce((max, row) => Math.max(max, Array.isArray(row) ? row.length : 0), 0);
     const cellCount = rows.reduce((sum, row) => sum + (Array.isArray(row) ? row.length : 0), 0);
-    if (!columnCount || cellCount > MAX_CELLS) throw new Error('Jumlah sel melebihi batas yang diizinkan.');
+    if (!maxColumnCount || maxColumnCount > TARGET_COLUMNS || cellCount > MAX_CELLS) {
+      throw new Error('CSV maksimal 35 kolom agar sesuai dengan kolom C sampai AK.');
+    }
 
     const values = rows.map(row => {
       if (!Array.isArray(row)) throw new Error('Format baris CSV tidak valid.');
-      return Array.from({ length: columnCount }, (_, index) => {
+      return Array.from({ length: TARGET_COLUMNS }, (_, index) => {
         let value = row[index] == null ? '' : String(row[index]);
         // Cegah isi CSV diperlakukan sebagai formula spreadsheet.
         if (/^[=+@]/.test(value)) value = "'" + value;
@@ -59,20 +64,17 @@ function doPost(e) {
     lock.waitLock(30000);
     try {
       const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
-      let sheet = ss.getSheetByName(SHEET_NAME);
-      if (!sheet) sheet = ss.insertSheet(SHEET_NAME);
-      sheet.clearContents();
-      sheet.getRange(1, 1, values.length, columnCount).setNumberFormat('@');
-      sheet.getRange(1, 1, values.length, columnCount).setValues(values);
-      sheet.setFrozenRows(1);
-      sheet.getRange(1, 1, 1, columnCount)
-        .setFontWeight('bold')
-        .setBackground('#d1fae5')
-        .setFontColor('#065f46');
+      const sheet = ss.getSheetByName(SHEET_NAME);
+      if (!sheet) throw new Error('Tab "' + SHEET_NAME + '" tidak ditemukan. Pastikan nama tab tepat.');
+      const clearRows = Math.max(sheet.getMaxRows(), START_ROW + values.length - 1);
+      // Hapus hanya isi kolom C:AK; kolom A:B dan seluruh area lain tetap utuh.
+      sheet.getRange(START_ROW, START_COLUMN, clearRows - START_ROW + 1, TARGET_COLUMNS).clearContent();
+      sheet.getRange(START_ROW, START_COLUMN, values.length, TARGET_COLUMNS).setNumberFormat('@');
+      sheet.getRange(START_ROW, START_COLUMN, values.length, TARGET_COLUMNS).setValues(values);
       result = {
         ok: true,
         message: 'Upload berhasil. ' + values.length.toLocaleString('id-ID') +
-          ' baris telah menggantikan isi tab ' + SHEET_NAME + '.',
+          ' baris menggantikan data lama pada tab ' + SHEET_NAME + ' kolom C:AK. Kolom A:B tetap aman.',
         rows: values.length,
         filename: String(payload.filename || '')
       };
