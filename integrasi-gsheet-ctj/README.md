@@ -1,39 +1,46 @@
 # Integrasi CSV CTJ ke Google Sheets
 
-Integrasi ini berdiri sendiri dari data Monitoring CTJ.
+Fitur ini hanya fasilitas tambahan pada halaman Monitoring CTJ. CSV yang dipilih hanya dikirim ke Google Sheets tujuan; CSV **bukan sumber data CTJ** dan tidak mengubah KPI, filter, peta, tabel, atau penyimpanan utama dashboard.
 
 ## Tujuan
 - Spreadsheet: `1j6Qk9xxWeEBZeNWh_E665z-1JMCv8WB4PYVGEHE1Qj4`
 - Tab tujuan yang sudah ada: `data copas`
-- Setiap upload menggantikan isi kolom C:AK pada tab `data copas` saja.
-- Tab lain dalam spreadsheet tidak disentuh.
-- CSV yang dipilih dikirim langsung; data CTJ, KPI, filter, dan penyimpanan dashboard tidak dibaca atau diubah.
+- Setiap upload menggantikan isi kolom C:AK mulai sel C1.
+- Kolom A:B, kolom di luar C:AK, dan tab lain tidak disentuh.
 
-## Pemasangan sekali saja
-1. Buka spreadsheet tujuan.
+## Akses Admin bersama
+- Tombol **Upload ke GSheet** hanya tampil saat sesi Admin MoraRepublic aktif.
+- Login memakai Google Admin yang sudah ditetapkan: `bennyhad1205@gmail.com`.
+- Sesi sama dengan Monitoring SA/SO/WO dan berakhir pukul 00.00 WIB.
+- Backend CTJ memvalidasi token kembali ke backend utama. Kode akses terpisah tidak digunakan.
+
+## Pemasangan / pembaruan
+
+### 1. Perbarui backend utama MoraRepublic
+1. Buka Apps Script backend utama yang digunakan Monitoring SA/SO/WO.
+2. Perbarui file `Code.gs` dengan versi terbaru dari root repository ini.
+3. Simpan, lalu pilih **Deploy > Manage deployments**.
+4. Edit deployment Web App yang sedang digunakan, pilih **New version**, lalu deploy. Pertahankan URL `/exec` yang sama.
+5. Pembaruan ini menambahkan endpoint validasi sesi Admin bersama.
+
+### 2. Pasang Apps Script pada spreadsheet tujuan
+1. Buka spreadsheet tujuan dan pastikan tab `data copas` sudah ada.
 2. Pilih **Extensions > Apps Script**.
-3. Ganti isi editor dengan file `Code.gs` dari folder ini, lalu simpan.
-4. Jalankan fungsi `setUploadKey` dari editor. Berikan izin Google, lalu masukkan kode rahasia minimal 20 karakter. Simpan kode tersebut.
-5. Pilih **Deploy > New deployment > Web app**.
-6. Set **Execute as: Me** dan **Who has access: Anyone**. Kode akses tetap wajib untuk menerima upload.
-7. Deploy, salin URL Web App yang berakhiran `/exec`.
-8. Buka dashboard CTJ, tekan **Upload ke GSheet**, masukkan URL Web App, kode akses, dan pilih CSV.
+3. Ganti isi editor dengan file `integrasi-gsheet-ctj/Code.gs` dari repository ini, lalu simpan.
+4. Pilih **Deploy > New deployment > Web app**.
+5. Set **Execute as: Me** dan **Who has access: Anyone**.
+6. Deploy dan salin URL Web App yang berakhiran `/exec`.
 
-URL Web App disimpan di browser perangkat yang digunakan. Kode akses tidak disimpan oleh dashboard.
+### 3. Gunakan dari Monitoring CTJ
+1. Login Admin melalui tombol Google yang sudah tersedia di dashboard utama MoraRepublic.
+2. Buka Monitoring CTJ. Tombol **Upload ke GSheet** hanya muncul selama sesi Admin aktif.
+3. Tekan tombol, masukkan URL Web App CTJ satu kali, pilih CSV, lalu upload.
+4. URL Web App disimpan di browser perangkat tersebut.
 
-## Perilaku
-- Tab `data copas` harus sudah tersedia; integrasi tidak membuat atau mengganti tab tersebut.
-- Isi kolom C:AK diganti setiap upload baru agar tidak menumpuk duplikat; kolom A:B dan kolom di luar C:AK tetap aman.
-- Tab lain tidak diubah.
-- Baris pertama CSV dianggap sebagai header.
-- Batas satu upload: 50.000 baris dan 500.000 sel.
+## Perilaku upload
+- Data ditulis mulai C1 pada tab `data copas`.
+- Isi kolom C:AK dibersihkan lalu diganti dengan data upload terbaru.
+- Kolom A:B, kolom di luar C:AK, dan tab lain tetap aman.
+- CSV maksimal 35 kolom, 50.000 baris, dan 500.000 sel.
+- Baris lebih pendek dilengkapi sel kosong sampai 35 kolom.
 - Nilai CSV ditulis sebagai teks untuk mencegah formula dari file CSV dieksekusi.
-
-
-## Lokasi dan aturan penempatan data
-
-- CSV ditempel mulai dari sel **C1** pada tab **data copas**.
-- Area yang diganti setiap upload hanya **kolom C sampai AK** (35 kolom).
-- Data lama pada C:AK dibersihkan sebelum data terbaru ditulis.
-- Kolom A:B dan kolom di luar C:AK tidak disentuh.
-- CSV tidak boleh memiliki lebih dari 35 kolom; baris yang lebih pendek akan dilengkapi sel kosong sampai 35 kolom.
