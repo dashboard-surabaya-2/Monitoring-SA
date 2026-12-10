@@ -36,8 +36,8 @@ function doPost(e) {
     const inputRows = payload.rows;
     if (!Array.isArray(inputRows) || !inputRows.length) throw new Error('Data CSV kosong.');
     if (inputRows.length > MAX_ROWS) throw new Error('Jumlah baris melebihi batas ' + MAX_ROWS + '.');
-    const normalizeHeader = value => String(value == null ? '' : value).replace(/^\\uFEFF/, '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
-    const normalizeValue = value => String(value == null ? '' : value).trim().toLowerCase().replace(/\\s+/g, ' ');
+    const normalizeHeader = value => String(value == null ? '' : value).replace(/^\uFEFF/, '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+    const normalizeValue = value => String(value == null ? '' : value).trim().toLowerCase().replace(/\s+/g, ' ');
     const headerIndex = inputRows.findIndex(row => Array.isArray(row) && row.map(normalizeHeader).includes('areaname') &&
       (row.map(normalizeHeader).includes('project') || row.map(normalizeHeader).includes('projectname')));
     if (headerIndex < 0) throw new Error('Header Area Name dan Project tidak ditemukan. Google Sheets tidak diubah.');
