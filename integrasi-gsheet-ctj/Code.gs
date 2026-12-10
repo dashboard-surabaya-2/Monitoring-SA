@@ -84,7 +84,7 @@ function doPost(e) {
     result = {ok:false,message:error&&error.message?error.message:String(error)};
   }
   return HtmlService.createHtmlOutput(
-    '<!doctype html><html><head><meta charset="utf-8"></head><body><script>window.parent.postMessage(' +
+    '<!doctype html><html><head><meta charset="utf-8"></head><body><script>window.top.postMessage(' +
     JSON.stringify({type:'CTJ_GSHEET_UPLOAD_RESULT',uploadId:(e&&e.parameter&&e.parameter.payload?safeUploadId_(e.parameter.payload):''),ok:!!(result&&result.ok),message:result&&result.message?result.message:'Tidak ada respons dari server.'}) +
     ', "*");</script><p>' + escapeHtml_(result&&result.message?result.message:'Selesai.') + '</p></body></html>'
   ).setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
