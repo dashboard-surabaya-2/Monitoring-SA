@@ -94,3 +94,59 @@ function escapeHtml_(value) {
 }
 
 function safeUploadId_(raw) { try { return String(JSON.parse(raw).uploadId || ''); } catch (error) { return ''; } }
+
+/**
+ * Jalankan fungsi ini SATU KALI secara manual untuk memasang snapshot harian.
+ * Zona waktu spreadsheet/script diset ke Asia/Jakarta.
+ */
+function setupDailyCTJSnapshotTrigger() {
+  const handler = 'snapshotCTJDataCopasDaily';
+  ScriptApp.getProjectTriggers().forEach(trigger => {
+    if (trigger.getHandlerFunction() === handler) ScriptApp.deleteTrigger(trigger);
+  });
+  ScriptApp.newTrigger(handler)
+    .timeBased()
+    .atHour(23)
+    .nearMinute(55)
+    .everyDays(1)
+    .inTimezone('Asia/Jakarta')
+    .create();
+  return 'Trigger snapshot harian terpasang: sekitar 23.55 WIB.';
+}
+
+/**
+ * Menyalin snapshot nilai dari data copas ke data copas kemarin,
+ * mencakup A:AT. Isi snapshot lama pada A:AT diganti.
+ */
+function snapshotCTJDataCopasDaily() {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+    const source = ss.getSheetByName('data copas');
+    if (!source) throw new Error('Tab sumber "data copas" tidak ditemukan.');
+    let target = ss.getSheetByName('data copas kemarin');
+    if (!target) target = ss.insertSheet('data copas kemarin');
+
+    const lastRow = source.getLastRow();
+    const width = 46; // A:AT
+    const targetRowsToClear = Math.max(target.getMaxRows(), target.getLastRow(), 1);
+    target.getRange(1, 1, targetRowsToClear, width).clearContent();
+
+    if (lastRow < 1) {
+      return 'Snapshot selesai: sumber kosong; area A:AT pada tab tujuan dikosongkan.';
+    }
+
+    const values = source.getRange(1, 1, lastRow, width).getValues();
+    const requiredRows = Math.max(lastRow, 1);
+    if (target.getMaxRows() < requiredRows) {
+      target.insertRowsAfter(target.getMaxRows(), requiredRows - target.getMaxRows());
+    }
+    target.getRange(1, 1, lastRow, width).setValues(values);
+    SpreadsheetApp.flush();
+    return 'Snapshot harian berhasil: ' + lastRow + ' baris, kolom A:AT, pada ' +
+      Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM-dd HH:mm:ss') + ' WIB.';
+  } finally {
+    lock.releaseLock();
+  }
+}
