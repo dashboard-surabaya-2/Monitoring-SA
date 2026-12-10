@@ -3634,6 +3634,9 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
         <input id="ctj-gsheet-endpoint" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full rounded-xl border border-slate-300 px-3 py-3 text-sm text-slate-800">
         <small class="mt-1 block text-[11px] text-slate-500">URL ini diisi satu kali setelah integrasi Google Apps Script dipasang.</small>
       </label>
+      <label class="block"><span class="mb-1.5 block text-xs font-bold text-slate-700">Kode akses upload</span>
+        <input id="ctj-gsheet-access-key" type="password" autocomplete="off" placeholder="Masukkan kode akses yang dibuat di Apps Script" class="w-full rounded-xl border border-slate-300 px-3 py-3 text-sm text-slate-800">
+      </label>
       <label class="block"><span class="mb-1.5 block text-xs font-bold text-slate-700">Pilih file CSV</span>
         <input id="ctj-gsheet-file" type="file" accept=".csv,text/csv" class="w-full rounded-xl border border-slate-300 px-3 py-3 text-sm text-slate-700">
       </label>
@@ -3698,7 +3701,9 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
           finish(false,'File terlalu besar untuk satu kali proses (maksimal 50.000 baris / 500.000 sel).');return;
         }
         localStorage.setItem(ENDPOINT_KEY,url);
-        const payload = {type:'CTJ_EXTERNAL_CSV_UPLOAD',filename:file.name,uploadedAt:new Date().toISOString(),rows:rows};
+        const accessKey = document.getElementById('ctj-gsheet-access-key').value;
+        if(!accessKey.trim()){finish(false,'Masukkan kode akses upload.');return;}
+        const payload = {type:'CTJ_EXTERNAL_CSV_UPLOAD',accessKey:accessKey,filename:file.name,uploadedAt:new Date().toISOString(),rows:rows};
         const frame = document.getElementById('ctj-gsheet-upload-frame');
         const form = document.createElement('form');
         form.method = 'POST'; form.action = url; form.target = frame.name; form.style.display = 'none';
