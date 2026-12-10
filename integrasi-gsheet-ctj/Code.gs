@@ -33,9 +33,26 @@ function doPost(e) {
     if (payload.type !== 'CTJ_EXTERNAL_CSV_UPLOAD') throw new Error('Jenis permintaan tidak dikenali.');
     verifySharedAdminSession_(String(payload.sessionToken || ''));
 
-    const rows = payload.rows;
-    if (!Array.isArray(rows) || !rows.length) throw new Error('Data CSV kosong.');
-    if (rows.length > MAX_ROWS) throw new Error('Jumlah baris melebihi batas ' + MAX_ROWS + '.');
+    const inputRows = payload.rows;
+    if (!Array.isArray(inputRows) || !inputRows.length) throw new Error('Data CSV kosong.');
+    if (inputRows.length > MAX_ROWS) throw new Error('Jumlah baris melebihi batas ' + MAX_ROWS + '.');
+    const normalizeHeader = value => String(value == null ? '' : value).replace(/^\\uFEFF/, '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+    const normalizeValue = value => String(value == null ? '' : value).trim().toLowerCase().replace(/\\s+/g, ' ');
+    const headerIndex = inputRows.findIndex(row => Array.isArray(row) && row.map(normalizeHeader).includes('areaname') &&
+      (row.map(normalizeHeader).includes('project') || row.map(normalizeHeader).includes('projectname')));
+    if (headerIndex < 0) throw new Error('Header Area Name dan Project tidak ditemukan. Google Sheets tidak diubah.');
+    const header = inputRows[headerIndex];
+    const headerKeys = header.map(normalizeHeader);
+    const areaIndex = headerKeys.indexOf('areaname');
+    const projectIndex = headerKeys.indexOf('project') >= 0 ? headerKeys.indexOf('project') : headerKeys.indexOf('projectname');
+    const sourceRows = inputRows.slice(headerIndex + 1).filter(row => Array.isArray(row) && row.some(cell => String(cell == null ? '' : cell).trim() !== ''));
+    const filteredRows = sourceRows.filter(row => {
+      const area = normalizeValue(row[areaIndex]);
+      const project = normalizeValue(row[projectIndex]);
+      return (area === 'surabaya' || area === 'sidoarjo') && project === 'ownnet';
+    });
+    if (!filteredRows.length) throw new Error('Tidak ada baris yang memenuhi Area Name Surabaya/Sidoarjo dan Project Ownnet. Google Sheets tidak diubah.');
+    const rows = [header, ...filteredRows];
     const maxColumnCount = rows.reduce((max, row) => Math.max(max, Array.isArray(row) ? row.length : 0), 0);
     const cellCount = rows.reduce((sum, row) => sum + (Array.isArray(row) ? row.length : 0), 0);
     if (!maxColumnCount || maxColumnCount > TARGET_COLUMNS || cellCount > MAX_CELLS) {
@@ -61,7 +78,7 @@ function doPost(e) {
       sheet.getRange(START_ROW, START_COLUMN, clearRows - START_ROW + 1, TARGET_COLUMNS).clearContent();
       sheet.getRange(START_ROW, START_COLUMN, values.length, TARGET_COLUMNS).setNumberFormat('@');
       sheet.getRange(START_ROW, START_COLUMN, values.length, TARGET_COLUMNS).setValues(values);
-      result = {ok:true,message:'Upload berhasil. '+values.length.toLocaleString('id-ID')+' baris menggantikan data lama pada tab '+SHEET_NAME+' kolom C:AK. Kolom A:B tetap aman.',rows:values.length,filename:String(payload.filename||'')};
+      result = {ok:true,message:'Upload berhasil. '+filteredRows.length.toLocaleString('id-ID')+' baris lolos filter Surabaya/Sidoarjo + Ownnet (dari '+sourceRows.length+' baris sumber; '+(sourceRows.length-filteredRows.length)+' dibuang) dan menggantikan data lama pada tab '+SHEET_NAME+' kolom C:AK. Kolom A:B tetap aman.',rows:values.length,sourceRows:sourceRows.length,filteredOut:sourceRows.length-filteredRows.length,filename:String(payload.filename||'')};
     } finally { lock.releaseLock(); }
   } catch (error) {
     result = {ok:false,message:error&&error.message?error.message:String(error)};
