@@ -66,7 +66,11 @@ function doPost(e) {
       const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
       const sheet = ss.getSheetByName(SHEET_NAME);
       if (!sheet) throw new Error('Tab "' + SHEET_NAME + '" tidak ditemukan. Pastikan nama tab tepat.');
-      const clearRows = Math.max(sheet.getMaxRows(), START_ROW + values.length - 1);
+      const requiredLastRow = START_ROW + values.length - 1;
+      if (sheet.getMaxRows() < requiredLastRow) {
+        sheet.insertRowsAfter(sheet.getMaxRows(), requiredLastRow - sheet.getMaxRows());
+      }
+      const clearRows = sheet.getMaxRows();
       // Hapus hanya isi kolom C:AK; kolom A:B dan seluruh area lain tetap utuh.
       sheet.getRange(START_ROW, START_COLUMN, clearRows - START_ROW + 1, TARGET_COLUMNS).clearContent();
       sheet.getRange(START_ROW, START_COLUMN, values.length, TARGET_COLUMNS).setNumberFormat('@');
