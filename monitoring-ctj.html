@@ -3717,25 +3717,54 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
     Papa.parse(file, {
       header:false, skipEmptyLines:'greedy',
       complete:function(result){
-        const rows = (result.data || []).filter(row => Array.isArray(row) && row.some(cell => String(cell ?? '').trim() !== ''));
-        if(!rows.length){finish(false,'File CSV kosong atau tidak terbaca.');return;}
-        if(rows.length > 50000 || rows.reduce((n,row)=>n+row.length,0) > 500000){
+        const allRows = (result.data || []).filter(row => Array.isArray(row) && row.some(cell => String(cell ?? '').trim() !== ''));
+        if(!allRows.length){finish(false,'File CSV kosong atau tidak terbaca.');return;}
+        if(allRows.length > 50000 || allRows.reduce((n,row)=>n+row.length,0) > 500000){
           finish(false,'File terlalu besar untuk satu kali proses (maksimal 50.000 baris / 500.000 sel).');return;
         }
-        if(rows.some(row => row.length > 35)){
+        if(allRows.some(row => row.length > 35)){
           finish(false,'CSV memiliki lebih dari 35 kolom. Data harus sesuai dengan kolom C sampai AK (35 kolom).');return;
         }
+        const normHeader = value => String(value ?? '').replace(/^\\uFEFF/, '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+        const normValue = value => String(value ?? '').trim().toLowerCase().replace(/\\s+/g, ' ');
+        const headerIndex = allRows.findIndex(row => {
+          const headers = row.map(normHeader);
+          return headers.includes('areaname') && (headers.includes('project') || headers.includes('projectname'));
+        });
+        if(headerIndex < 0){
+          finish(false,'Header CSV tidak ditemukan. Pastikan ada kolom Area Name dan Project (atau Project Name). Tidak ada data yang dikirim.');
+          return;
+        }
+        const header = allRows[headerIndex];
+        const headerKeys = header.map(normHeader);
+        const areaIndex = headerKeys.indexOf('areaname');
+        const projectIndex = headerKeys.indexOf('project') >= 0 ? headerKeys.indexOf('project') : headerKeys.indexOf('projectname');
+        const dataRows = allRows.slice(headerIndex + 1);
+        const filteredRows = dataRows.filter(row => {
+          const area = normValue(row[areaIndex]);
+          const project = normValue(row[projectIndex]);
+          return (area === 'surabaya' || area === 'sidoarjo') && project === 'ownnet';
+        });
+        if(!filteredRows.length){
+          finish(false,'Tidak ada baris yang memenuhi filter Area Name Surabaya/Sidoarjo dan Project Ownnet. Google Sheets tidak diubah.');
+          return;
+        }
+        const rows = [header, ...filteredRows];
+        if(rows.length > 50000 || rows.reduce((n,row)=>n+row.length,0) > 500000){
+          finish(false,'Hasil filter terlalu besar untuk satu kali proses (maksimal 50.000 baris / 500.000 sel).');return;
+        }
+        const removedCount = dataRows.length - filteredRows.length;
         localStorage.setItem(ENDPOINT_KEY,url);
         const activeSession=readCTJAdminSession();
         if(!activeSession){finish(false,'Sesi Admin telah berakhir. Silakan login kembali.');return;}
-        const payload = {type:'CTJ_EXTERNAL_CSV_UPLOAD',sessionToken:activeSession.sessionToken,filename:file.name,uploadedAt:new Date().toISOString(),rows:rows};
+        const payload = {type:'CTJ_EXTERNAL_CSV_UPLOAD',sessionToken:activeSession.sessionToken,filename:file.name,uploadedAt:new Date().toISOString(),filter:{areaName:['Surabaya','Sidoarjo'],project:'Ownnet'},sourceRows:dataRows.length,filteredOut:removedCount,rows:rows};
         const frame = document.getElementById('ctj-gsheet-upload-frame');
         const form = document.createElement('form');
         form.method = 'POST'; form.action = url; form.target = frame.name; form.style.display = 'none';
         const field = document.createElement('textarea');
         field.name = 'payload'; field.value = JSON.stringify(payload);
         form.appendChild(field); document.body.appendChild(form);
-        showStatus('Mengirim ' + rows.length.toLocaleString('id-ID') + ' baris ke data copas kolom C:AK...', true);
+        showStatus('Filter selesai: ' + filteredRows.length.toLocaleString('id-ID') + ' baris lolos, ' + removedCount.toLocaleString('id-ID') + ' baris dibuang. Mengirim hasil filter ke data copas kolom C:AK...', true);
         try{form.submit();}catch(e){finish(false,'Pengiriman gagal dimulai: '+e.message);}
         setTimeout(()=>form.remove(),2000);
         clearTimeout(uploadTimer);
