@@ -3628,7 +3628,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
     </div>
     <div class="p-5 space-y-4">
       <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs leading-relaxed text-emerald-900">
-        Fitur ini berdiri sendiri. File yang dipilih hanya dikirim ke tab <b>UPLOAD CTJ</b> pada spreadsheet tujuan. Data, KPI, filter, dan penyimpanan dashboard CTJ tidak disentuh.
+        Fitur ini berdiri sendiri. File yang dipilih hanya dikirim ke tab <b>data copas</b> mulai kolom <b>C sampai AK</b>. Setiap upload menggantikan data lama di C:AK; kolom A:B tidak diubah. Data, KPI, filter, dan penyimpanan dashboard CTJ tidak disentuh.
       </div>
       <label class="block"><span class="mb-1.5 block text-xs font-bold text-slate-700">URL Web App Google Apps Script</span>
         <input id="ctj-gsheet-endpoint" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full rounded-xl border border-slate-300 px-3 py-3 text-sm text-slate-800">
@@ -3700,6 +3700,9 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
         if(rows.length > 50000 || rows.reduce((n,row)=>n+row.length,0) > 500000){
           finish(false,'File terlalu besar untuk satu kali proses (maksimal 50.000 baris / 500.000 sel).');return;
         }
+        if(rows.some(row => row.length > 35)){
+          finish(false,'CSV memiliki lebih dari 35 kolom. Data harus sesuai dengan kolom C sampai AK (35 kolom).');return;
+        }
         localStorage.setItem(ENDPOINT_KEY,url);
         const accessKey = document.getElementById('ctj-gsheet-access-key').value;
         if(!accessKey.trim()){finish(false,'Masukkan kode akses upload.');return;}
@@ -3710,7 +3713,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
         const field = document.createElement('textarea');
         field.name = 'payload'; field.value = JSON.stringify(payload);
         form.appendChild(field); document.body.appendChild(form);
-        showStatus('Mengirim ' + rows.length.toLocaleString('id-ID') + ' baris ke tab UPLOAD CTJ...', true);
+        showStatus('Mengirim ' + rows.length.toLocaleString('id-ID') + ' baris ke data copas kolom C:AK...', true);
         try{form.submit();}catch(e){finish(false,'Pengiriman gagal dimulai: '+e.message);}
         setTimeout(()=>form.remove(),2000);
         clearTimeout(uploadTimer);
