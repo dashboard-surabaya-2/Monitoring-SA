@@ -3658,6 +3658,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
   const status = () => document.getElementById('ctj-gsheet-upload-status');
   const submit = () => document.getElementById('ctj-gsheet-submit');
   let uploadTimer = null;
+  let currentUploadId = null;
   let ctjAdminSession = null;
   const ADMIN_SESSION_KEY = 'moraAdminDailySession';
   function jakartaDateKey(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}
@@ -3757,7 +3758,8 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
         localStorage.setItem(ENDPOINT_KEY,url);
         const activeSession=readCTJAdminSession();
         if(!activeSession){finish(false,'Sesi Admin telah berakhir. Silakan login kembali.');return;}
-        const payload = {type:'CTJ_EXTERNAL_CSV_UPLOAD',sessionToken:activeSession.sessionToken,filename:file.name,uploadedAt:new Date().toISOString(),filter:{areaName:['Surabaya','Sidoarjo'],project:'Ownnet'},sourceRows:dataRows.length,filteredOut:removedCount,rows:rows};
+        currentUploadId = 'ctj-' + Date.now() + '-' + Math.random().toString(36).slice(2);
+        const payload = {type:'CTJ_EXTERNAL_CSV_UPLOAD',uploadId:currentUploadId,sessionToken:activeSession.sessionToken,filename:file.name,uploadedAt:new Date().toISOString(),filter:{areaName:['Surabaya','Sidoarjo'],project:'Ownnet'},sourceRows:dataRows.length,filteredOut:removedCount,rows:rows};
         const frame = document.getElementById('ctj-gsheet-upload-frame');
         const form = document.createElement('form');
         form.method = 'POST'; form.action = url; form.target = frame.name; form.style.display = 'none';
@@ -3781,9 +3783,8 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
     if(ok && typeof showToast === 'function') showToast('CSV berhasil dikirim ke Google Sheets.');
   }
   window.addEventListener('message',function(event){
-    if(event.source !== document.getElementById('ctj-gsheet-upload-frame').contentWindow) return;
     const data = event.data || {};
-    if(data.type !== 'CTJ_GSHEET_UPLOAD_RESULT') return;
+    if(data.type !== 'CTJ_GSHEET_UPLOAD_RESULT' || !currentUploadId || data.uploadId !== currentUploadId) return;
     finish(!!data.ok, data.message || (data.ok ? 'Upload berhasil.' : 'Upload gagal.'));
   });
   updateCTJAdminUploadUI();
