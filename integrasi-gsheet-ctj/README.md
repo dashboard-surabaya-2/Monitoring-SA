@@ -4,8 +4,8 @@ Integrasi ini berdiri sendiri dari data Monitoring CTJ.
 
 ## Tujuan
 - Spreadsheet: `1j6Qk9xxWeEBZeNWh_E665z-1JMCv8WB4PYVGEHE1Qj4`
-- Tab khusus: `data copas`
-- Setiap upload menggantikan isi tab `data copas` saja.
+- Tab tujuan yang sudah ada: `data copas`
+- Setiap upload menggantikan isi kolom C:AK pada tab `data copas` saja.
 - Tab lain dalam spreadsheet tidak disentuh.
 - CSV yang dipilih dikirim langsung; data CTJ, KPI, filter, dan penyimpanan dashboard tidak dibaca atau diubah.
 
@@ -22,8 +22,8 @@ Integrasi ini berdiri sendiri dari data Monitoring CTJ.
 URL Web App disimpan di browser perangkat yang digunakan. Kode akses tidak disimpan oleh dashboard.
 
 ## Perilaku
-- Tab `data copas` dibuat otomatis jika belum ada.
-- Isi tab `data copas` diganti setiap upload baru agar tidak menumpuk duplikat.
+- Tab `data copas` harus sudah tersedia; integrasi tidak membuat atau mengganti tab tersebut.
+- Isi kolom C:AK diganti setiap upload baru agar tidak menumpuk duplikat; kolom A:B dan kolom di luar C:AK tetap aman.
 - Tab lain tidak diubah.
 - Baris pertama CSV dianggap sebagai header.
 - Batas satu upload: 50.000 baris dan 500.000 sel.
