@@ -3725,8 +3725,8 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
         if(allRows.some(row => row.length > 35)){
           finish(false,'CSV memiliki lebih dari 35 kolom. Data harus sesuai dengan kolom C sampai AK (35 kolom).');return;
         }
-        const normHeader = value => String(value ?? '').replace(/^\\uFEFF/, '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
-        const normValue = value => String(value ?? '').trim().toLowerCase().replace(/\\s+/g, ' ');
+        const normHeader = value => String(value ?? '').replace(/^\uFEFF/, '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+        const normValue = value => String(value ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
         const headerIndex = allRows.findIndex(row => {
           const headers = row.map(normHeader);
           return headers.includes('areaname') && (headers.includes('project') || headers.includes('projectname'));
