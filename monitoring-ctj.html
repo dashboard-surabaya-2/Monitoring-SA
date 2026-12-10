@@ -329,6 +329,11 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
             <span class="hidden sm:inline">Sumber / CSV</span>
           </button>
 
+          <button type="button" onclick="openCTJSheetsUploadModal()" title="Upload CSV terpisah ke Google Sheets eksternal" class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold border border-emerald-500/40 transition cursor-pointer">
+            <i class="fa-solid fa-cloud-arrow-up"></i>
+            <span class="hidden sm:inline">Upload ke GSheet</span>
+          </button>
+
           <!-- Tombol Report WA: Hanya Logo WA Hijau Gambar Telepon -->
           <button
             onclick="openWhatsAppModal()"
@@ -3613,5 +3618,117 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
  document.addEventListener('keydown',function(e){if(e.key==='Escape')window.closeCTJMapKPIDetail();});
 })();
 </script>
+
+<!-- Integrasi CSV ke Google Sheets eksternal: terpisah dari data CTJ -->
+<div id="ctj-gsheet-upload-modal" class="fixed inset-0 z-[20000] hidden items-center justify-center bg-slate-950/70 backdrop-blur-sm p-3">
+  <section class="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl border border-slate-200">
+    <div class="flex items-center justify-between gap-3 px-5 py-4 bg-gradient-to-r from-emerald-700 to-teal-600 text-white">
+      <div><div class="text-[10px] font-black tracking-widest">MORAREPUBLIC • INTEGRASI EKSTERNAL</div><h2 class="text-lg font-extrabold mt-1">Upload CSV ke Google Sheets</h2></div>
+      <button type="button" onclick="closeCTJSheetsUploadModal()" class="w-9 h-9 rounded-xl bg-white/15 text-2xl" aria-label="Tutup">×</button>
+    </div>
+    <div class="p-5 space-y-4">
+      <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs leading-relaxed text-emerald-900">
+        Fitur ini berdiri sendiri. File yang dipilih hanya dikirim ke tab <b>UPLOAD CTJ</b> pada spreadsheet tujuan. Data, KPI, filter, dan penyimpanan dashboard CTJ tidak disentuh.
+      </div>
+      <label class="block"><span class="mb-1.5 block text-xs font-bold text-slate-700">URL Web App Google Apps Script</span>
+        <input id="ctj-gsheet-endpoint" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full rounded-xl border border-slate-300 px-3 py-3 text-sm text-slate-800">
+        <small class="mt-1 block text-[11px] text-slate-500">URL ini diisi satu kali setelah integrasi Google Apps Script dipasang.</small>
+      </label>
+      <label class="block"><span class="mb-1.5 block text-xs font-bold text-slate-700">Pilih file CSV</span>
+        <input id="ctj-gsheet-file" type="file" accept=".csv,text/csv" class="w-full rounded-xl border border-slate-300 px-3 py-3 text-sm text-slate-700">
+      </label>
+      <div id="ctj-gsheet-file-info" class="hidden rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 text-xs text-slate-600"></div>
+      <div id="ctj-gsheet-upload-status" role="status" aria-live="polite" class="hidden rounded-lg px-3 py-2 text-xs"></div>
+      <div class="flex flex-col-reverse sm:flex-row gap-2 sm:justify-end">
+        <button type="button" onclick="closeCTJSheetsUploadModal()" class="rounded-xl border border-slate-300 px-4 py-3 text-xs font-bold text-slate-600">Batal</button>
+        <button id="ctj-gsheet-submit" type="button" onclick="submitCTJCSVToSheets()" class="rounded-xl bg-emerald-700 hover:bg-emerald-600 px-4 py-3 text-xs font-extrabold text-white"><i class="fa-solid fa-cloud-arrow-up mr-2"></i>UPLOAD KE GSHEET</button>
+      </div>
+    </div>
+  </section>
+</div>
+<iframe id="ctj-gsheet-upload-frame" name="ctjGSheetUploadFrame" title="Status upload Google Sheets" class="hidden"></iframe>
+<script>
+(function(){
+  const ENDPOINT_KEY = 'mora_ctj_gsheet_webapp_url';
+  const modal = () => document.getElementById('ctj-gsheet-upload-modal');
+  const endpoint = () => document.getElementById('ctj-gsheet-endpoint');
+  const fileInput = () => document.getElementById('ctj-gsheet-file');
+  const status = () => document.getElementById('ctj-gsheet-upload-status');
+  const submit = () => document.getElementById('ctj-gsheet-submit');
+  let uploadTimer = null;
+  window.openCTJSheetsUploadModal = function(){
+    endpoint().value = localStorage.getItem(ENDPOINT_KEY) || '';
+    fileInput().value = '';
+    document.getElementById('ctj-gsheet-file-info').classList.add('hidden');
+    status().className = 'hidden rounded-lg px-3 py-2 text-xs';
+    status().textContent = '';
+    modal().classList.remove('hidden'); modal().classList.add('flex');
+  };
+  window.closeCTJSheetsUploadModal = function(){
+    modal().classList.add('hidden'); modal().classList.remove('flex');
+  };
+  fileInput().addEventListener('change', function(){
+    const f = this.files && this.files[0];
+    const info = document.getElementById('ctj-gsheet-file-info');
+    if(!f){info.classList.add('hidden');return;}
+    info.textContent = f.name + ' • ' + (f.size/1024).toFixed(1) + ' KB';
+    info.classList.remove('hidden');
+  });
+  function showStatus(message, ok){
+    status().textContent = message;
+    status().className = 'rounded-lg px-3 py-2 text-xs ' + (ok ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-rose-50 text-rose-800 border border-rose-200');
+  }
+  window.submitCTJCSVToSheets = function(){
+    const url = endpoint().value.trim();
+    const file = fileInput().files && fileInput().files[0];
+    if(!/^https:\/\/script\.google\.com\/macros\/s\/[^\s]+\/exec(?:\?.*)?$/.test(url)){
+      showStatus('Masukkan URL Web App Google Apps Script yang valid terlebih dahulu.', false); return;
+    }
+    if(!file){showStatus('Pilih file CSV yang akan dikirim.', false);return;}
+    if(typeof Papa === 'undefined'){showStatus('Komponen pembaca CSV belum termuat. Muat ulang halaman dan coba kembali.', false);return;}
+    submit().disabled = true;
+    submit().innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i>MENGIRIM...';
+    showStatus('Memeriksa dan menyiapkan file CSV...', true);
+    Papa.parse(file, {
+      header:false, skipEmptyLines:'greedy',
+      complete:function(result){
+        const rows = (result.data || []).filter(row => Array.isArray(row) && row.some(cell => String(cell ?? '').trim() !== ''));
+        if(!rows.length){finish(false,'File CSV kosong atau tidak terbaca.');return;}
+        if(rows.length > 50000 || rows.reduce((n,row)=>n+row.length,0) > 500000){
+          finish(false,'File terlalu besar untuk satu kali proses (maksimal 50.000 baris / 500.000 sel).');return;
+        }
+        localStorage.setItem(ENDPOINT_KEY,url);
+        const payload = {type:'CTJ_EXTERNAL_CSV_UPLOAD',filename:file.name,uploadedAt:new Date().toISOString(),rows:rows};
+        const frame = document.getElementById('ctj-gsheet-upload-frame');
+        const form = document.createElement('form');
+        form.method = 'POST'; form.action = url; form.target = frame.name; form.style.display = 'none';
+        const field = document.createElement('textarea');
+        field.name = 'payload'; field.value = JSON.stringify(payload);
+        form.appendChild(field); document.body.appendChild(form);
+        showStatus('Mengirim ' + rows.length.toLocaleString('id-ID') + ' baris ke tab UPLOAD CTJ...', true);
+        try{form.submit();}catch(e){finish(false,'Pengiriman gagal dimulai: '+e.message);}
+        setTimeout(()=>form.remove(),2000);
+        clearTimeout(uploadTimer);
+        uploadTimer = setTimeout(()=>finish(false,'Belum ada konfirmasi dari Google Sheets. Periksa koneksi dan status tab tujuan sebelum mengulang upload.'),60000);
+      },
+      error:function(err){finish(false,'CSV gagal dibaca: '+(err && err.message ? err.message : 'format tidak sesuai'));}
+    });
+  };
+  function finish(ok,message){
+    clearTimeout(uploadTimer);
+    submit().disabled = false;
+    submit().innerHTML = '<i class="fa-solid fa-cloud-arrow-up mr-2"></i>UPLOAD KE GSHEET';
+    showStatus(message,ok);
+    if(ok && typeof showToast === 'function') showToast('CSV berhasil dikirim ke Google Sheets.');
+  }
+  window.addEventListener('message',function(event){
+    if(event.source !== document.getElementById('ctj-gsheet-upload-frame').contentWindow) return;
+    const data = event.data || {};
+    if(data.type !== 'CTJ_GSHEET_UPLOAD_RESULT') return;
+    finish(!!data.ok, data.message || (data.ok ? 'Upload berhasil.' : 'Upload gagal.'));
+  });
+})();
+</script>
+
 </body>
 </html>
