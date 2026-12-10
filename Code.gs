@@ -88,6 +88,12 @@ function doGet(e) {
       return jsonp_(callback,{ok:true,sessionToken:sessionToken,email:email,expiresAt:expiresAt,dateJakarta:today});
     } catch(err) { return jsonp_(callback,{ok:false,message:String(err.message||err)}); }
   }
+  if (action === "validate_admin_session") {
+    try {
+      const email = verifyDailyAdminSession_(String(e.parameter.sessionToken || ""));
+      return jsonp_(callback,{ok:true,email:email});
+    } catch(err) { return jsonp_(callback,{ok:false,message:String(err.message||err)}); }
+  }
   const dataset = String((e && e.parameter && e.parameter.dataset) || "so").toLowerCase();
   if (dataset === "sa") {
     try {
