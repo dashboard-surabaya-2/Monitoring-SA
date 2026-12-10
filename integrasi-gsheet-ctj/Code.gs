@@ -85,10 +85,12 @@ function doPost(e) {
   }
   return HtmlService.createHtmlOutput(
     '<!doctype html><html><head><meta charset="utf-8"></head><body><script>window.parent.postMessage(' +
-    JSON.stringify({type:'CTJ_GSHEET_UPLOAD_RESULT',ok:!!(result&&result.ok),message:result&&result.message?result.message:'Tidak ada respons dari server.'}) +
+    JSON.stringify({type:'CTJ_GSHEET_UPLOAD_RESULT',uploadId:(e&&e.parameter&&e.parameter.payload?safeUploadId_(e.parameter.payload):''),ok:!!(result&&result.ok),message:result&&result.message?result.message:'Tidak ada respons dari server.'}) +
     ', "*");</script><p>' + escapeHtml_(result&&result.message?result.message:'Selesai.') + '</p></body></html>'
   ).setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 function escapeHtml_(value) {
   return String(value).replace(/[&<>"']/g, character => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]));
 }
+
+function safeUploadId_(raw) { try { return String(JSON.parse(raw).uploadId || ''); } catch (error) { return ''; } }
