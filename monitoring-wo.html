@@ -495,9 +495,10 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
                             <option value="09:00 - 11:00">09:00 - 11:00 (Pagi)</option>
                             <option value="11:01 - 13:00">11:01 - 13:00 (Siang 1)</option>
                             <option value="13:01 - 15:00">13:01 - 15:00 (Siang 2)</option>
-                            <option value="15:01 - 17:00">15:01 - 17:00 (Sore)</option>
+                            <option value="15:00 - 17:00">15:00 - 17:00 (Sore)</option>
                             <option value="17:01 - 19:00">17:01 - 19:00 (Petang)</option>
                             <option value="19:01 - 21:00">19:01 - 21:00 (Malam)</option>
+                            <option value="21:01 - 23:00">21:01 - 23:00 (Malam 2)</option>
                             <option value="Unassigned / Lainnya">Unassigned / Lainnya</option>
                         </select>
                         <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 absolute right-3 top-3 pointer-events-none"></i>
@@ -908,9 +909,10 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
             { key: '09:00 - 11:00', session: 'Pagi', badgeClass: 'bg-amber-50 text-amber-700 border-amber-200', dotColor: '#f59e0b' },
             { key: '11:01 - 13:00', session: 'Siang 1', badgeClass: 'bg-sky-50 text-sky-700 border-sky-200', dotColor: '#0284c7' },
             { key: '13:01 - 15:00', session: 'Siang 2', badgeClass: 'bg-blue-50 text-blue-700 border-blue-200', dotColor: '#2563eb' },
-            { key: '15:01 - 17:00', session: 'Sore', badgeClass: 'bg-indigo-50 text-indigo-700 border-indigo-200', dotColor: '#4f46e5' },
+            { key: '15:00 - 17:00', session: 'Sore', badgeClass: 'bg-indigo-50 text-indigo-700 border-indigo-200', dotColor: '#4f46e5' },
             { key: '17:01 - 19:00', session: 'Petang', badgeClass: 'bg-purple-50 text-purple-700 border-purple-200', dotColor: '#7c3aed' },
             { key: '19:01 - 21:00', session: 'Malam', badgeClass: 'bg-slate-100 text-slate-700 border-slate-300', dotColor: '#334155' },
+            { key: '21:01 - 23:00', session: 'Malam 2', badgeClass: 'bg-slate-100 text-slate-700 border-slate-300', dotColor: '#334155' },
             { key: 'Unassigned / Lainnya', session: 'Tidak Terjadwal', badgeClass: 'bg-rose-50 text-rose-700 border-rose-200', dotColor: '#e11d48' }
         ];
 
@@ -950,9 +952,10 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
                 '09:00 - 11:00', '09:00 - 11:00',
                 '11:01 - 13:00', '11:01 - 13:00',
                 '13:01 - 15:00', '13:01 - 15:00',
-                '15:01 - 17:00',
+                '15:00 - 17:00',
                 '17:01 - 19:00',
                 '19:01 - 21:00',
+                '21:01 - 23:00',
                 ''
             ];
             const unsuccOptions = [
@@ -1072,21 +1075,31 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
         }
 
         function normalizeSlotTime(rawSlot) {
-            const cleaned = cleanText(rawSlot);
+            const cleaned = cleanText(rawSlot)
+                .replace(/\u00a0/g, ' ')
+                .replace(/[–—−]/g, '-')
+                .replace(/\s+/g, ' ')
+                .trim();
             if (!cleaned || cleaned === '-' || ['null', 'nan', 'unassigned'].includes(cleaned.toLowerCase())) {
                 return 'Unassigned / Lainnya';
             }
-            const normalizedCheck = cleaned.replace(/\./g, ':');
-            for (const s of STANDARD_SLOTS) {
-                if (s.key !== 'Unassigned / Lainnya') {
-                    const startTime = s.key.substring(0, 5);
-                    const altStart = startTime.replace(':01', ':00');
-                    if (normalizedCheck.includes(startTime) || normalizedCheck.includes(altStart)) {
-                        return s.key;
-                    }
-                }
-            }
-            return 'Unassigned / Lainnya';
+
+            // Klasifikasikan berdasarkan jam mulai, bukan pencocokan teks persis.
+            // Mendukung variasi spasi, titik/kolon, dan tanda pisah dari sumber CSV.
+            const match = cleaned.match(/(\d{1,2})\s*[:.]\s*(\d{2})/);
+            if (!match) return 'Unassigned / Lainnya';
+            const startMinutes = Number(match[1]) * 60 + Number(match[2]);
+            const ranges = [
+                { min: 540, max: 660, key: '09:00 - 11:00' },
+                { min: 661, max: 780, key: '11:01 - 13:00' },
+                { min: 781, max: 899, key: '13:01 - 15:00' },
+                { min: 900, max: 1020, key: '15:00 - 17:00' },
+                { min: 1021, max: 1140, key: '17:01 - 19:00' },
+                { min: 1141, max: 1260, key: '19:01 - 21:00' },
+                { min: 1261, max: 1380, key: '21:01 - 23:00' }
+            ];
+            const found = ranges.find(range => startMinutes >= range.min && startMinutes <= range.max);
+            return found ? found.key : 'Unassigned / Lainnya';
         }
 
         function normalizeStatus(rawStatus) {
