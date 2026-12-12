@@ -3734,6 +3734,8 @@ html.mora-dialog-open,html.mora-dialog-open body{overscroll-behavior:none!import
   const status = () => document.getElementById('ctj-gsheet-upload-status');
   const submit = () => document.getElementById('ctj-gsheet-submit');
   let uploadTimer = null;
+  let uploadPollTimer = null;
+  let uploadPollInFlight = false;
   let currentUploadId = null;
   let ctjAdminSession = null;
   const ADMIN_SESSION_KEY = 'moraAdminDailySession';
@@ -3846,13 +3848,40 @@ html.mora-dialog-open,html.mora-dialog-open body{overscroll-behavior:none!import
         try{form.submit();}catch(e){finish(false,'Pengiriman gagal dimulai: '+e.message);}
         setTimeout(()=>form.remove(),2000);
         clearTimeout(uploadTimer);
-        uploadTimer = setTimeout(()=>finish(false,'Belum ada konfirmasi dari Google Sheets. Periksa koneksi dan status tab tujuan sebelum mengulang upload.'),60000);
+        clearInterval(uploadPollTimer);
+        uploadPollTimer = setInterval(checkCTJUploadStatus, 2500);
+        checkCTJUploadStatus();
+        uploadTimer = setTimeout(()=>finish(false,'Belum ada konfirmasi final setelah 120 detik. Periksa status tab tujuan sebelum mengulang upload.'),120000);
       },
       error:function(err){finish(false,'CSV gagal dibaca: '+(err && err.message ? err.message : 'format tidak sesuai'));}
     });
   };
+  function checkCTJUploadStatus(){
+    if(!currentUploadId || uploadPollInFlight) return;
+    const id=currentUploadId;
+    const url=(endpoint().value.trim())+'?action=ctj_upload_status&uploadId='+encodeURIComponent(id)+'&callback=ctjReceiveUploadStatus&_='+Date.now();
+    uploadPollInFlight=true;
+    const script=document.createElement('script');
+    let settled=false;
+    const cleanup=()=>{uploadPollInFlight=false;script.remove();};
+    script.onerror=()=>{if(!settled){settled=true;cleanup();}};
+    script.onload=()=>{if(!settled){settled=true;cleanup();}};
+    window.ctjReceiveUploadStatus=function(result){
+      if(settled)return;
+      settled=true;cleanup();
+      if(!result || result.pending)return;
+      if(result.uploadId && result.uploadId!==id)return;
+      if(currentUploadId!==id)return;
+      finish(!!result.ok,result.message || (result.ok?'Upload berhasil diverifikasi.':'Upload gagal.'));
+    };
+    script.src=url;
+    document.body.appendChild(script);
+    setTimeout(()=>{if(!settled){settled=true;cleanup();}},10000);
+  }
   function finish(ok,message){
     clearTimeout(uploadTimer);
+    clearInterval(uploadPollTimer);
+    uploadPollInFlight=false;
     submit().disabled = false;
     submit().innerHTML = '<i class="fa-solid fa-cloud-arrow-up mr-2"></i>UPLOAD KE GSHEET';
     showStatus(message,ok);
