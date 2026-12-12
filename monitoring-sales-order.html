@@ -2925,7 +2925,16 @@ async function moraChunkUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
                 hideTimer = setTimeout(hideNav, 4000);
             };
             showForFourSeconds();
-            window.addEventListener("scroll", showForFourSeconds, { passive:true });
+            // Batasi pekerjaan event scroll maksimal satu kali per frame.
+            let scrollFrame = 0;
+            const onScroll = () => {
+                if (scrollFrame) return;
+                scrollFrame = requestAnimationFrame(() => {
+                    scrollFrame = 0;
+                    showForFourSeconds();
+                });
+            };
+            window.addEventListener("scroll", onScroll, { passive:true });
             window.addEventListener("resize", () => {
                 if (window.innerWidth > 640) {
                     if (hideTimer) clearTimeout(hideTimer);
