@@ -8,6 +8,63 @@
 .storage-meter{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.storage-chip{padding:7px 10px;border-radius:9px;background:#0c1a2c;border:1px solid var(--line);font-size:10px;color:#a9bdd8}.storage-chip strong{color:#f0f6ff;margin-left:4px}.storage-chip.total{border-color:rgba(54,213,232,.3);color:#77e6ee}
 @media(max-width:1050px){.filters{grid-template-columns:repeat(3,1fr)}.kpis{grid-template-columns:repeat(3,1fr)}}@media(max-width:760px){.wrap{padding:14px}.hero{padding:22px 20px;border-radius:18px}.hero:before{display:none}.filters{grid-template-columns:repeat(2,minmax(0,1fr));padding:14px}.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.kpi{padding:14px}.grid{grid-template-columns:1fr}.card{padding:14px}.tablewrap{max-height:65vh}}@media(max-width:420px){.wrap{padding:10px}.filters{grid-template-columns:1fr 1fr;gap:9px}.kpi .num{font-size:23px}.hero h1{font-size:22px}.hero p{font-size:11px}.actions .btn{flex:1}}
 
+/* Mobile popup scrolling: allow horizontal and vertical touch gestures */
+@media (max-width: 760px) {
+  #soReportModal,
+  .so-report-overlay,
+  [aria-modal="true"],
+  [role="dialog"],
+  [data-modal],
+  [data-popup],
+  .modal.show,
+  .popup.show {
+    -webkit-overflow-scrolling: touch !important;
+    overscroll-behavior: contain !important;
+    touch-action: pan-x pan-y !important;
+  }
+
+  #soReportModal,
+  .so-report-overlay {
+    align-items: flex-start !important;
+    justify-content: flex-start !important;
+    overflow: auto !important;
+    padding: 8px !important;
+  }
+
+  #soReportCard,
+  .so-report-overlay > *,
+  [aria-modal="true"] > *,
+  [role="dialog"] > *,
+  [data-modal] > *,
+  [data-popup] > *,
+  .modal.show > *,
+  .popup.show > * {
+    box-sizing: border-box !important;
+    max-height: calc(100dvh - 16px) !important;
+    max-width: none !important;
+    overflow: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    overscroll-behavior: contain !important;
+    touch-action: pan-x pan-y !important;
+  }
+
+  #soReportCard {
+    width: max-content !important;
+    min-width: calc(100vw - 16px) !important;
+    margin: 0 auto !important;
+  }
+
+  #soReportCard table,
+  [aria-modal="true"] table,
+  [role="dialog"] table,
+  [data-modal] table,
+  [data-popup] table,
+  .modal.show table,
+  .popup.show table {
+    min-width: max-content;
+  }
+}
+
 /* Mobile performance: smooth, single-purpose touch scrolling */
 @media (max-width:640px){
   .fixed.inset-0[class*="backdrop-blur"],
