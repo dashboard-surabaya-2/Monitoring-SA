@@ -3513,7 +3513,7 @@ window.addEventListener("load",()=>{
   }
   function scan(){CONFIG.ids.forEach(addActions);}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',scan);else scan();
-  new MutationObserver(scan).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['class','style','aria-hidden']});
+  new MutationObserver(scan).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['class','aria-hidden']});
 })();
 </script>
 
