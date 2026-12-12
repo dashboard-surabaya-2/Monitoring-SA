@@ -125,6 +125,49 @@
   }
 }
 
+
+/* MORA SCROLL RESTORE — consistent touch + nested modal scrolling */
+html{
+  min-height:100%!important;
+  overflow-x:clip!important;
+  overflow-y:auto!important;
+  -webkit-overflow-scrolling:touch;
+}
+body{
+  min-height:100dvh!important;
+  height:auto!important;
+  overflow-x:clip!important;
+  overflow-y:auto!important;
+  overscroll-behavior-y:auto;
+}
+@media(max-width:767px){
+  /* Do not restrict gestures to one axis: allow vertical page and horizontal tables. */
+  .overflow-y-auto,.overflow-x-auto,.overflow-auto,
+  [class*="overflow-y-auto"],[class*="overflow-x-auto"]{
+    -webkit-overflow-scrolling:touch!important;
+    overscroll-behavior:contain;
+    touch-action:pan-x pan-y!important;
+  }
+  .overflow-y-auto,.overflow-auto{min-height:0}
+  .overflow-x-auto{max-width:100%;min-width:0}
+  /* Flex modal bodies must be allowed to shrink and become independently scrollable. */
+  .fixed.inset-0>div{
+    min-height:0!important;
+    max-height:calc(100dvh - 12px)!important;
+  }
+  .fixed.inset-0>div>.overflow-y-auto,
+  .fixed.inset-0>div>.overflow-auto,
+  .fixed.inset-0>div>div.overflow-y-auto,
+  .fixed.inset-0>div>div.overflow-auto{
+    min-height:0!important;
+    -webkit-overflow-scrolling:touch!important;
+    touch-action:pan-x pan-y!important;
+  }
+  /* Keep long tables and detail grids horizontally reachable on phones. */
+  table{max-width:none}
+  .overflow-x-auto>table{width:max-content;min-width:100%}
+}
+
 </style>
 </head>
 <body class="antialiased selection:bg-indigo-600 selection:text-white">
