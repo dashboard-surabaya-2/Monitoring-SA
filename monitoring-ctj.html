@@ -3888,6 +3888,8 @@ html.mora-dialog-open,html.mora-dialog-open body{overscroll-behavior:none!import
     if(ok && typeof showToast === 'function') showToast('CSV berhasil dikirim ke Google Sheets.');
   }
   window.addEventListener('message',function(event){
+    const frame = document.getElementById('ctj-gsheet-upload-frame');
+    if(!frame || event.source !== frame.contentWindow) return;
     const data = event.data || {};
     if(data.type !== 'CTJ_GSHEET_UPLOAD_RESULT' || !currentUploadId || data.uploadId !== currentUploadId) return;
     finish(!!data.ok, data.message || (data.ok ? 'Upload berhasil.' : 'Upload gagal.'));
