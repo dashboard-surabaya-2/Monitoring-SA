@@ -2925,7 +2925,16 @@ async function moraChunkUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
                 hideTimer = setTimeout(hideNav, 4000);
             };
             showForFourSeconds();
-            window.addEventListener("scroll", showForFourSeconds, { passive:true });
+            // Batasi pekerjaan event scroll maksimal satu kali per frame.
+            let scrollFrame = 0;
+            const onScroll = () => {
+                if (scrollFrame) return;
+                scrollFrame = requestAnimationFrame(() => {
+                    scrollFrame = 0;
+                    showForFourSeconds();
+                });
+            };
+            window.addEventListener("scroll", onScroll, { passive:true });
             window.addEventListener("resize", () => {
                 if (window.innerWidth > 640) {
                     if (hideTimer) clearTimeout(hideTimer);
@@ -2983,10 +2992,32 @@ async function moraChunkUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
   document.addEventListener('wheel',function(event){
     if(locked&&!(event.target&&event.target.closest&&event.target.closest('.mora-modal-panel-scroll')))event.preventDefault();
   },{passive:false});
-  const observer=new MutationObserver(apply);
+  let applyFrame=0;
+  function scheduleApply(){
+    if(applyFrame)return;
+    applyFrame=requestAnimationFrame(()=>{applyFrame=0;apply();});
+  }
+  const isOverlayNode=node=>!!(node&&node.nodeType===1&&(
+    (node.matches&&node.matches('.fixed.inset-0,[role="dialog"]'))||
+    (node.querySelector&&node.querySelector('.fixed.inset-0,[role="dialog"]'))
+  ));
+  const observer=new MutationObserver(records=>{
+    const relevant=records.some(record=>{
+      if(record.type==='childList'){
+        return Array.from(record.addedNodes).some(isOverlayNode)||
+          Array.from(record.removedNodes).some(isOverlayNode);
+      }
+      const target=record.target;
+      return !!(target&&(
+        (target.matches&&target.matches('.fixed.inset-0,[role="dialog"]'))||
+        (target.closest&&target.closest('.fixed.inset-0,[role="dialog"]'))
+      ));
+    });
+    if(relevant)scheduleApply();
+  });
   observer.observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['class','aria-hidden','hidden']});
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',apply);else apply();
-  window.addEventListener('resize',apply,{passive:true});
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',scheduleApply);else scheduleApply();
+  window.addEventListener('resize',scheduleApply,{passive:true});
 })();
 </script>
 

@@ -879,7 +879,7 @@ body{
         <section class="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-4 sm:p-5">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3.5 mb-4 border-b border-slate-100">
             <div><div class="flex items-center gap-2"><i data-lucide="map" class="w-4 h-4 text-blue-600"></i><h2 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Peta Sebaran Work Order</h2></div><p class="text-xs text-slate-500 mt-1">Koordinat cluster mengikuti Dashboard CTJ. Angka pada pin menunjukkan jumlah WO per cluster.</p></div>
-            <div class="flex items-center gap-2 flex-wrap"><span id="wo-map-source-status" class="text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1">Mengambil koordinat CTJ…</span><button type="button" id="btn-capture-wo-map" onclick="captureWOMapImage()" class="inline-flex items-center gap-1.5 px-3 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg"><i data-lucide="camera" class="w-3.5 h-3.5"></i>Capture Peta</button><button type="button" onclick="resetWOMapFilters()" class="text-xs font-semibold text-blue-600 hover:underline px-2 py-2">Reset Filter Peta</button></div>
+            <div class="flex items-center gap-2 flex-wrap"><span id="wo-map-source-status" class="text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1">Peta dimuat saat dibuka</span><button type="button" id="btn-capture-wo-map" onclick="captureWOMapImage()" class="inline-flex items-center gap-1.5 px-3 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg"><i data-lucide="camera" class="w-3.5 h-3.5"></i>Capture Peta</button><button type="button" onclick="resetWOMapFilters()" class="text-xs font-semibold text-blue-600 hover:underline px-2 py-2">Reset Filter Peta</button></div>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3 mb-4">
             <div><label for="wo-map-bsm" class="block text-xs font-semibold text-slate-600 mb-1.5">BSM</label><select id="wo-map-bsm" multiple onchange="handleWOMapMultiFilter(this)" class="hidden"><option value="ALL">Semua BSM</option></select></div>
@@ -1638,7 +1638,7 @@ body{
           'https://docs.google.com/spreadsheets/d/1p7IheHnt4xPdBMRMgF1DPiu4_NluZLKS4MY3Ktb0OGE/gviz/tq?tqx=out:csv&sheet=data%20update',
           'https://docs.google.com/spreadsheets/d/1p7IheHnt4xPdBMRMgF1DPiu4_NluZLKS4MY3Ktb0OGE/export?format=csv&gid=0'
         ];
-        let woCTJCoordinates=[],woMapInstance=null,woMapMarkerLayer=null,woMapCaptureMode=false;
+        let woCTJCoordinates=[],woMapInstance=null,woMapMarkerLayer=null,woMapCaptureMode=false,woMapActivated=false,woMapCoordinatesLoaded=false,woMapLoadPromise=null;
         function woMapKey(v){return cleanText(v).normalize('NFKC').toLocaleUpperCase('id-ID').replace(/[.,;:'"()\[\]{}]/g,' ').replace(/\s+/g,' ').trim();}
         function woMapEscape(v){return String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
         function initializeWODistributionMap(){
@@ -1654,6 +1654,9 @@ body{
           setTimeout(()=>woMapInstance&&woMapInstance.invalidateSize({pan:false}),120);
         }
         async function loadWOCTJCoordinates(){
+          if(woMapCoordinatesLoaded)return;
+          if(woMapLoadPromise)return woMapLoadPromise;
+          woMapLoadPromise=(async()=>{
           const badge=document.getElementById('wo-map-source-status');if(!badge)return;let loaded=false;
           for(const url of WO_CTJ_COORDINATE_URLS){try{
             const response=await fetch(url,{cache:'no-store'});if(!response.ok)continue;
@@ -1670,7 +1673,17 @@ body{
           }catch(e){console.warn('Koordinat CTJ belum dapat dimuat:',e);}}
           badge.textContent=loaded?'Koordinat CTJ tersambung • '+woCTJCoordinates.length.toLocaleString('id-ID')+' cluster':'Koordinat CTJ belum dapat dimuat';
           badge.className=loaded?'text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-2.5 py-1':'text-[11px] font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1';
+          woMapCoordinatesLoaded=true;
           initializeWODistributionMap();populateWOMapFilters();renderWODistributionMap();
+          })();
+          try{return await woMapLoadPromise;}finally{woMapLoadPromise=null;}
+        }
+        function activateWODistributionMap(){if(woMapActivated)return;woMapActivated=true;loadWOCTJCoordinates();}
+        function setupLazyWODistributionMap(){
+          const section=document.getElementById('wo-distribution-map')?.closest('section');if(!section)return;
+          if(!('IntersectionObserver' in window)){activateWODistributionMap();return;}
+          const observer=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting)){observer.disconnect();activateWODistributionMap();}},{rootMargin:'320px 0px'});
+          observer.observe(section);
         }
         function initWOMapMultiDropdowns(){
           const ids=['wo-map-bsm','wo-map-area','wo-map-status','wo-map-ikr','wo-map-asm'];
@@ -1781,6 +1794,7 @@ body{
           ['wo-map-date-from','wo-map-date-to'].forEach(id=>{const input=document.getElementById(id);if(input&&!input.value)input.value=today;});
         }
         function populateWOMapFilters(){
+          if(!woMapActivated)return;
           initWOMapMultiDropdowns();
           setWOMapDefaultDates();
           WO_MAP_FILTERS.forEach(([id])=>{const el=document.getElementById(id);if(el&&(!el.options.length||el.options.length===1))el.options[0].selected=true;});
@@ -1806,6 +1820,7 @@ body{
           });
         }
         function renderWODistributionMap(){
+          if(!woMapActivated||!woMapCoordinatesLoaded)return;
           const el=document.getElementById('wo-distribution-map');if(!el)return;initializeWODistributionMap();if(!woMapInstance||!woMapMarkerLayer)return;
           const rows=getWOMapFilteredRows(),coords=new Map();woCTJCoordinates.forEach(c=>{const k=woMapKey(c.clusterName);if(k&&!coords.has(k))coords.set(k,c);});
           const groups=new Map();let unmatched=0;
@@ -1840,7 +1855,10 @@ body{
         }
         async function captureWOMapImage(){
           const button=document.getElementById('btn-capture-wo-map'),mapEl=document.getElementById('wo-distribution-map');
-          if(!mapEl||!woMapInstance||!woCTJCoordinates.length){showToast('Peta belum siap untuk di-capture.','error');return;}
+          if(!mapEl){showToast('Peta belum tersedia.','error');return;}
+          activateWODistributionMap();
+          if(!woMapCoordinatesLoaded)await loadWOCTJCoordinates();
+          if(!woMapInstance||!woCTJCoordinates.length){showToast('Koordinat peta belum berhasil dimuat.','error');return;}
           const oldText=button?button.innerHTML:'';
           if(button){button.disabled=true;button.textContent='Menyiapkan peta resolusi besar...';}
           const originalLayer=woMapMarkerLayer,originalCenter=woMapInstance.getCenter(),originalZoom=woMapInstance.getZoom();
@@ -1930,7 +1948,7 @@ body{
             renderCharts();
             renderDetailTable();
             populateWOMapFilters();
-            renderWODistributionMap();
+            if(woMapActivated)renderWODistributionMap();
             if (window.lucide && typeof window.lucide.createIcons === 'function') {
                 window.lucide.createIcons();
             }
@@ -4257,7 +4275,7 @@ async function moraChunkUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
                 panel.style.top = Math.min(parseFloat(panel.style.top) || 0, maxTop) + 'px';
             });
         })();
-        if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',loadWOCTJCoordinates);else loadWOCTJCoordinates();
+        if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setupLazyWODistributionMap,{once:true});else setupLazyWODistributionMap();
     </script>
 
 <script>
@@ -4274,8 +4292,13 @@ async function moraChunkUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
   };
   // Tampil 4 detik saat halaman dibuka.
   showForFourSeconds();
-  // Setiap scroll menampilkan kembali navigasi selama 4 detik.
-  window.addEventListener('scroll',showForFourSeconds,{passive:true});
+  // Batasi pekerjaan event scroll maksimal satu kali per frame.
+  let scrollFrame=0;
+  const onScroll=()=>{
+    if(scrollFrame)return;
+    scrollFrame=requestAnimationFrame(()=>{scrollFrame=0;showForFourSeconds();});
+  };
+  window.addEventListener('scroll',onScroll,{passive:true});
   // Jangan memproses gerakan sentuh di dalam popup atau tabel; scroll internal
   // tidak perlu memicu animasi navigasi dashboard.
 
@@ -4640,7 +4663,31 @@ async function moraChunkUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
   }
   function scan(){CONFIG.ids.forEach(addActions);}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',scan);else scan();
-  new MutationObserver(scan).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['class','aria-hidden']});
+  let scanFrame=0;
+  const scheduleScan=()=>{
+    if(scanFrame)return;
+    scanFrame=requestAnimationFrame(()=>{scanFrame=0;scan();});
+  };
+  const isConfiguredModal=node=>!!(node&&node.nodeType===1&&(
+    CONFIG.ids.includes(node.id)||
+    (node.querySelector&&CONFIG.ids.some(id=>node.querySelector('#'+CSS.escape(id))))
+  ));
+  const isInsideConfiguredModal=node=>!!(node&&node.nodeType===1&&(
+    CONFIG.ids.some(id=>node.closest&&node.closest('#'+CSS.escape(id)))
+  ));
+  new MutationObserver(records=>{
+    const relevant=records.some(record=>{
+      if(record.type==='childList'){
+        return isInsideConfiguredModal(record.target)||
+          Array.from(record.addedNodes).some(isConfiguredModal)||
+          Array.from(record.removedNodes).some(isConfiguredModal);
+      }
+      return !!(record.target&&(
+        CONFIG.ids.includes(record.target.id)||isInsideConfiguredModal(record.target)
+      ));
+    });
+    if(relevant)scheduleScan();
+  }).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['class','aria-hidden']});
 })();
 </script>
 
@@ -4693,10 +4740,32 @@ async function moraChunkUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
   document.addEventListener('wheel',function(event){
     if(locked&&!(event.target&&event.target.closest&&event.target.closest('.mora-modal-panel-scroll')))event.preventDefault();
   },{passive:false});
-  const observer=new MutationObserver(apply);
+  let applyFrame=0;
+  function scheduleApply(){
+    if(applyFrame)return;
+    applyFrame=requestAnimationFrame(()=>{applyFrame=0;apply();});
+  }
+  const isOverlayNode=node=>!!(node&&node.nodeType===1&&(
+    (node.matches&&node.matches('.fixed.inset-0,[role="dialog"]'))||
+    (node.querySelector&&node.querySelector('.fixed.inset-0,[role="dialog"]'))
+  ));
+  const observer=new MutationObserver(records=>{
+    const relevant=records.some(record=>{
+      if(record.type==='childList'){
+        return Array.from(record.addedNodes).some(isOverlayNode)||
+          Array.from(record.removedNodes).some(isOverlayNode);
+      }
+      const target=record.target;
+      return !!(target&&(
+        (target.matches&&target.matches('.fixed.inset-0,[role="dialog"]'))||
+        (target.closest&&target.closest('.fixed.inset-0,[role="dialog"]'))
+      ));
+    });
+    if(relevant)scheduleApply();
+  });
   observer.observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['class','aria-hidden','hidden']});
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',apply);else apply();
-  window.addEventListener('resize',apply,{passive:true});
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',scheduleApply);else scheduleApply();
+  window.addEventListener('resize',scheduleApply,{passive:true});
 })();
 </script>
 
