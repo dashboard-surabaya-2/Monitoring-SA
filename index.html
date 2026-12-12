@@ -3557,7 +3557,7 @@ window.addEventListener("load",()=>{
     if(locked&&!(event.target&&event.target.closest&&event.target.closest('.mora-modal-panel-scroll')))event.preventDefault();
   },{passive:false});
   const observer=new MutationObserver(apply);
-  observer.observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['class','style','aria-hidden','hidden']});
+  observer.observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['class','aria-hidden','hidden']});
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',apply);else apply();
   window.addEventListener('resize',apply,{passive:true});
 })();
