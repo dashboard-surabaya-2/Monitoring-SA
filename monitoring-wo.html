@@ -3685,7 +3685,12 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
         }
         function updateWOCloudBadge(fileName, updatedAt) {
             const parsedUpdateTime = updatedAt ? new Date(updatedAt) : null;
-            if (parsedUpdateTime && !Number.isNaN(parsedUpdateTime.getTime())) woDashboardReferenceTime = parsedUpdateTime;
+            if (parsedUpdateTime && !Number.isNaN(parsedUpdateTime.getTime())) {
+                woDashboardReferenceTime = parsedUpdateTime;
+                // Timestamp cloud dapat tiba setelah CSV selesai dirender.
+                // Hitung ulang KPI NEW/Terlambat agar tidak tertahan pada nilai 0 awal.
+                if (typeof renderKPICards === 'function' && filteredWorkOrders.length) renderKPICards();
+            }
             const badge = document.getElementById('data-source-badge');
             if (!badge) return;
             const uploadTime = formatWOUploadTime(updatedAt);
