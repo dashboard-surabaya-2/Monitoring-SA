@@ -2306,7 +2306,7 @@ body{
     };
     let activeWeatherRegion = 'surabaya';
     let weatherRefreshTimer = null;
-    let weatherRequestInFlight = false;
+    let weatherRequestToken = 0;
 
     function weatherDescription(code, isDay) {
       if (code === 0) return isDay ? 'Cerah' : 'Cerah pada malam hari';
@@ -2344,11 +2344,10 @@ body{
       refreshWeather(false);
     }
     async function refreshWeather(manual = false) {
-      if (weatherRequestInFlight) return;
+      const requestToken = ++weatherRequestToken;
       const region = activeWeatherRegion;
       const place = WEATHER_PLACES[region];
       if (!place) return;
-      weatherRequestInFlight = true;
       const updated = document.getElementById('weatherUpdated');
       if (manual && updated) updated.textContent = 'Memperbarui data cuaca…';
       try {
@@ -2362,7 +2361,7 @@ body{
         const response = await fetch('https://api.open-meteo.com/v1/forecast?' + params.toString(), { cache: 'no-store' });
         if (!response.ok) throw new Error('Layanan cuaca HTTP ' + response.status);
         const data = await response.json();
-        if (region !== activeWeatherRegion) return;
+        if (requestToken !== weatherRequestToken || region !== activeWeatherRegion) return;
         if (!data.current || !data.daily) throw new Error('Data cuaca belum lengkap');
         const cur = data.current;
         const code = Number(cur.weather_code);
@@ -2391,14 +2390,12 @@ body{
         }).join('');
         if (updated) updated.textContent = 'Waktu data model: ' + formatWeatherTime(cur.time) + ' • Diambil: ' + formatWeatherTime(new Date().toISOString());
       } catch (error) {
-        if (region === activeWeatherRegion) {
+        if (requestToken === weatherRequestToken && region === activeWeatherRegion) {
           document.getElementById('weatherTemp').textContent = '—';
           document.getElementById('weatherDesc').textContent = 'Data cuaca gagal dimuat. Periksa koneksi lalu tekan Perbarui.';
           if (updated) updated.textContent = 'Gagal terhubung ke layanan cuaca • ' + (error.message || 'Kesalahan jaringan');
           document.getElementById('weatherForecast').innerHTML = '<div class="text-xs text-rose-500">Prakiraan belum tersedia. Angka lama tidak ditampilkan agar tidak menyesatkan.</div>';
         }
-      } finally {
-        weatherRequestInFlight = false;
       }
     }
     refreshWeather(false);
