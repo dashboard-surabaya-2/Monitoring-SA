@@ -4649,13 +4649,19 @@ async function moraChunkUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
     CONFIG.ids.includes(node.id)||
     (node.querySelector&&CONFIG.ids.some(id=>node.querySelector('#'+CSS.escape(id))))
   ));
+  const isInsideConfiguredModal=node=>!!(node&&node.nodeType===1&&(
+    CONFIG.ids.some(id=>node.closest&&node.closest('#'+CSS.escape(id)))
+  ));
   new MutationObserver(records=>{
     const relevant=records.some(record=>{
       if(record.type==='childList'){
-        return Array.from(record.addedNodes).some(isConfiguredModal)||
+        return isInsideConfiguredModal(record.target)||
+          Array.from(record.addedNodes).some(isConfiguredModal)||
           Array.from(record.removedNodes).some(isConfiguredModal);
       }
-      return !!(record.target&&CONFIG.ids.includes(record.target.id));
+      return !!(record.target&&(
+        CONFIG.ids.includes(record.target.id)||isInsideConfiguredModal(record.target)
+      ));
     });
     if(relevant)scheduleScan();
   }).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['class','aria-hidden']});
