@@ -254,6 +254,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
                                     <th class="py-2.5 px-3">Status WO</th>
                                     <th class="py-2.5 px-3">Nama ASM</th>
                                     <th class="py-2.5 px-3">Nama AE</th>
+                                    <th id="wa-preview-reason-header" class="py-2.5 px-3 hidden">Alasan</th>
                                 </tr>
                             </thead>
                             <tbody id="wa-preview-tbody" class="divide-y divide-slate-100 bg-white">
@@ -2623,6 +2624,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
                 title: `KPI: ${label}`,
                 subtitle: `Pratinjau ${matched.length} Work Order & Generator Laporan WhatsApp`,
                 filterSummary: formatFilterSummary(`Metrik: ${label}`),
+                metricType,
                 records: matched
             });
         }
@@ -2709,6 +2711,9 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
             if (!tbody) return;
 
             const query = cleanText(document.getElementById('wa-preview-search')?.value || '').toLowerCase();
+            const showReason = ['CANCELLED', 'UNSUCCESSFUL'].includes(previewWAState.metricType);
+            const reasonHeader = document.getElementById('wa-preview-reason-header');
+            if (reasonHeader) reasonHeader.classList.toggle('hidden', !showReason);
             const list = (previewWAState.records || []).filter(wo => {
                 if (!query) return true;
                 return [
@@ -2730,7 +2735,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
             }
 
             if (list.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-slate-400 italic">Tidak ada data WO yang sesuai.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="${showReason ? 9 : 8}" class="py-8 text-center text-slate-400 italic">Tidak ada data WO yang sesuai.</td></tr>`;
                 return;
             }
 
@@ -2747,6 +2752,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
                     <td class="py-2 px-3 font-semibold text-slate-700">${wo.statusWO || '-'}</td>
                     <td class="py-2 px-3 font-semibold text-slate-800">${wo.asmName || '-'}</td>
                     <td class="py-2 px-3 font-semibold text-indigo-700">${wo.salesName || '-'}</td>
+                    ${showReason ? `<td class="py-2 px-3 min-w-[180px] whitespace-normal text-slate-700">${escapeLateWOTable(wo.reason && wo.reason !== '-' ? wo.reason : (wo.unsuccessfulCategory && wo.unsuccessfulCategory !== '-' ? wo.unsuccessfulCategory + (wo.unsucessfulSubCategory && wo.unsucessfulSubCategory !== '-' ? ' — ' + wo.unsucessfulSubCategory : '') : '-'))}</td>` : ''}
                 </tr>
             `).join('');
             // Perbarui teks WA setiap kali kata pencarian berubah.
@@ -4088,6 +4094,7 @@ async function moraChunkUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
                     appointmentStatus:cleanText(get('appointmentStatus','Appointment Status'))||'New',
                     unsuccessfulCategory:cleanText(get('unsuccessfulCategory','Unsuccessful Category'))||'-',
                     unsucessfulSubCategory:cleanText(get('unsucessfulSubCategory','unsuccessfulSubCategory','Unsuccessful Sub Category'))||'-',
+                    reason:cleanText(get('reason','Reason','Alasan','Cancel Reason','Cancellation Reason','Cancellation Remarks','Cancel Remarks','Unsuccessful Reason','Unsuccessful Remarks','Reason Description','Remarks','Remark','Notes','Appointment Remarks','Status Reason'))||'-',
                     woRepitation:Number(get('woRepitation','woRepetition'))||1,
                     asmName:asm.replace(/\s*\.\s*$/,'')||'-',
                     bsmName:bsm.replace(/\s*\.\s*$/,''),
