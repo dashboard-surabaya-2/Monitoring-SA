@@ -3513,7 +3513,25 @@ window.addEventListener("load",()=>{
   }
   function scan(){CONFIG.ids.forEach(addActions);}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',scan);else scan();
-  new MutationObserver(scan).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['class','aria-hidden']});
+  let scanFrame=0;
+  const scheduleScan=()=>{
+    if(scanFrame)return;
+    scanFrame=requestAnimationFrame(()=>{scanFrame=0;scan();});
+  };
+  const isConfiguredModal=node=>!!(node&&node.nodeType===1&&(
+    CONFIG.ids.includes(node.id)||
+    (node.querySelector&&CONFIG.ids.some(id=>node.querySelector('#'+CSS.escape(id))))
+  ));
+  new MutationObserver(records=>{
+    const relevant=records.some(record=>{
+      if(record.type==='childList'){
+        return Array.from(record.addedNodes).some(isConfiguredModal)||
+          Array.from(record.removedNodes).some(isConfiguredModal);
+      }
+      return !!(record.target&&CONFIG.ids.includes(record.target.id));
+    });
+    if(relevant)scheduleScan();
+  }).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['class','aria-hidden']});
 })();
 </script>
 
