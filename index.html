@@ -308,6 +308,30 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
     }
   }
 
+
+/* Mobile performance: smooth, single-purpose touch scrolling */
+@media (max-width:640px){
+  .fixed.inset-0[class*="backdrop-blur"],
+  .so-report-overlay{
+    -webkit-backdrop-filter:none!important;
+    backdrop-filter:none!important;
+  }
+  .overflow-y-auto,.overflow-auto{
+    -webkit-overflow-scrolling:touch;
+    overscroll-behavior-y:contain;
+    touch-action:pan-y;
+  }
+  .overflow-x-auto{
+    -webkit-overflow-scrolling:touch;
+    overscroll-behavior-x:contain;
+    touch-action:pan-x pan-y;
+  }
+  .fixed.inset-0>div{
+    min-height:0;
+    max-height:calc(100dvh - 12px);
+  }
+}
+
 </style>
 </head>
 <body class="bg-slate-50 text-slate-900 dark:bg-[#080d1a] dark:text-slate-100 min-h-screen relative overflow-x-hidden">
