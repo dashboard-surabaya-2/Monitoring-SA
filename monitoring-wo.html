@@ -313,6 +313,39 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
       </div>
     </div>
 
+    <!-- Modal daftar WO NEW terlambat -->
+    <div id="late-new-wo-modal" class="fixed inset-0 z-[70] hidden bg-slate-950/70 backdrop-blur-sm items-center justify-center p-3 sm:p-5" role="dialog" aria-modal="true" aria-labelledby="late-new-wo-title">
+      <div class="w-full max-w-6xl max-h-[92vh] overflow-hidden rounded-2xl bg-white shadow-2xl border border-slate-200 flex flex-col">
+        <div class="px-4 sm:px-6 py-4 bg-slate-900 text-white flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <h3 id="late-new-wo-title" class="font-extrabold text-base sm:text-lg">Detail WO NEW Terlambat</h3>
+            <p id="late-new-wo-subtitle" class="mt-1 text-xs text-slate-300">Acuan waktu pembaruan dashboard</p>
+          </div>
+          <button type="button" onclick="closeLateNewWOModal()" class="shrink-0 rounded-lg p-2 text-slate-300 hover:bg-slate-700 hover:text-white" aria-label="Tutup detail"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <div class="px-4 sm:px-6 py-3 border-b border-slate-200 flex items-center justify-between gap-3 text-xs">
+          <span id="late-new-wo-count-label" class="font-bold text-rose-700">0 WO terlambat</span>
+          <span class="text-slate-500">Mengikuti seluruh filter dashboard yang aktif</span>
+        </div>
+        <div class="overflow-auto flex-1">
+          <table class="min-w-[1150px] w-full text-xs sm:text-sm">
+            <thead class="sticky top-0 z-10 bg-slate-100 text-slate-600">
+              <tr>
+                <th class="px-3 py-3 text-left">No. WO</th><th class="px-3 py-3 text-left">CID</th><th class="px-3 py-3 text-left">Nama Pelanggan</th>
+                <th class="px-3 py-3 text-left">ASM</th><th class="px-3 py-3 text-left">AE</th><th class="px-3 py-3 text-left">Area</th>
+                <th class="px-3 py-3 text-left">IKR</th><th class="px-3 py-3 text-left">Appointment Date</th><th class="px-3 py-3 text-left">Slot Time</th>
+                <th class="px-3 py-3 text-right">Terlambat</th>
+              </tr>
+            </thead>
+            <tbody id="late-new-wo-tbody" class="divide-y divide-slate-100 text-slate-700"></tbody>
+          </table>
+        </div>
+        <div class="px-4 sm:px-6 py-3 border-t border-slate-200 bg-slate-50 flex justify-end">
+          <button type="button" onclick="closeLateNewWOModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-sm font-bold">Tutup</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Modal Detail Atribut Work Order -->
     <div id="wo-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full overflow-hidden border border-slate-200 fade-in">
@@ -602,6 +635,10 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
                         <i data-lucide="calendar-clock" class="w-5 h-5"></i>
                     </div>
                 </div>
+                <button type="button" onclick="openLateNewWOModal()" class="mt-2 inline-flex items-center gap-1.5 self-start rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 px-2.5 py-1.5 text-xs font-bold text-rose-700 transition" title="Klik untuk melihat detail WO New yang terlambat">
+                    <i data-lucide="clock-alert" class="w-3.5 h-3.5"></i>
+                    Terlambat: <span id="kpi-new-late-count">0</span>
+                </button>
                 <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
                     <span id="kpi-new-detail" class="text-slate-600 font-medium truncate">Status New</span>
                     <span id="kpi-new-pct" class="font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md shrink-0">0.0%</span>
@@ -1850,6 +1887,90 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
             }
         }
 
+        function getSlotEndMinutes(rawSlot) {
+            const text = cleanText(rawSlot).replace(/[–—−]/g, '-');
+            if (!text || /unassigned|lainnya/i.test(text)) return null;
+            const times = [...text.matchAll(/(\\d{1,2})\\s*[:.]\\s*(\\d{2})/g)];
+            if (times.length < 2) return null;
+            const hour = Number(times[times.length - 1][1]);
+            const minute = Number(times[times.length - 1][2]);
+            if (hour > 23 || minute > 59) return null;
+            return hour * 60 + minute;
+        }
+
+        function getLateNewWorkOrders() {
+            if (!woDashboardReferenceTime || Number.isNaN(woDashboardReferenceTime.getTime())) return [];
+            const referenceMs = woDashboardReferenceTime.getTime();
+            return filteredWorkOrders.map(wo => {
+                if (normalizeStatus(wo.appointmentStatus) !== 'New') return null;
+                const slotEnd = getSlotEndMinutes(wo.slotTime);
+                if (slotEnd === null) return null; // Unassigned / Lainnya tidak dihitung.
+                const appointmentDate = normalizeAppointmentDate(wo.appointmentDate);
+                if (!appointmentDate) return null;
+                const hour = String(Math.floor(slotEnd / 60)).padStart(2, '0');
+                const minute = String(slotEnd % 60).padStart(2, '0');
+                const slotEndDate = new Date(appointmentDate + 'T' + hour + ':' + minute + ':00+07:00');
+                const lateMinutes = Math.floor((referenceMs - slotEndDate.getTime()) / 60000);
+                if (lateMinutes <= 0) return null;
+                return { ...wo, _lateMinutes: lateMinutes };
+            }).filter(Boolean).sort((a,b) => b._lateMinutes - a._lateMinutes);
+        }
+
+        function formatLateDuration(totalMinutes) {
+            const days = Math.floor(totalMinutes / 1440);
+            const hours = Math.floor((totalMinutes % 1440) / 60);
+            const minutes = totalMinutes % 60;
+            const parts = [];
+            if (days) parts.push(days + ' hari');
+            if (hours) parts.push(hours + ' jam');
+            if (minutes || !parts.length) parts.push(minutes + ' menit');
+            return parts.join(' ');
+        }
+
+        function escapeLateWOTable(value) {
+            return String(value == null ? '-' : value).replace(/&/g,'&amp;').replace(/</g,'&lt;')
+                .replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+        }
+
+        function openLateNewWOModal() {
+            const modal = document.getElementById('late-new-wo-modal');
+            const tbody = document.getElementById('late-new-wo-tbody');
+            if (!modal || !tbody) return;
+            const rows = getLateNewWorkOrders();
+            const referenceLabel = woDashboardReferenceTime
+                ? formatWOUploadTime(woDashboardReferenceTime.toISOString())
+                : 'Timestamp update dashboard tidak tersedia';
+            const subtitle = document.getElementById('late-new-wo-subtitle');
+            const countLabel = document.getElementById('late-new-wo-count-label');
+            if (subtitle) subtitle.textContent = 'Acuan pembaruan dashboard: ' + referenceLabel;
+            if (countLabel) countLabel.textContent = rows.length.toLocaleString('id-ID') + ' WO terlambat';
+            if (!rows.length) {
+                tbody.innerHTML = '<tr><td colspan="10" class="px-4 py-10 text-center text-slate-500">Tidak ada WO NEW terlambat pada filter aktif. Jika timestamp update belum tersedia, unggah/perbarui data WO cloud terlebih dahulu.</td></tr>';
+            } else {
+                tbody.innerHTML = rows.map(wo => '<tr class="hover:bg-rose-50/60">' +
+                    '<td class="px-3 py-3 font-bold text-slate-900">' + escapeLateWOTable(wo.workOrderNumber) + '</td>' +
+                    '<td class="px-3 py-3">' + escapeLateWOTable(wo.customerId) + '</td>' +
+                    '<td class="px-3 py-3">' + escapeLateWOTable(wo.endUserName) + '</td>' +
+                    '<td class="px-3 py-3">' + escapeLateWOTable(wo.asmName) + '</td>' +
+                    '<td class="px-3 py-3">' + escapeLateWOTable(wo.salesName) + '</td>' +
+                    '<td class="px-3 py-3">' + escapeLateWOTable(getEffectiveArea(wo)) + '</td>' +
+                    '<td class="px-3 py-3">' + escapeLateWOTable(wo.contractorName) + '</td>' +
+                    '<td class="px-3 py-3 whitespace-nowrap">' + escapeLateWOTable(normalizeAppointmentDate(wo.appointmentDate)) + '</td>' +
+                    '<td class="px-3 py-3 whitespace-nowrap">' + escapeLateWOTable(wo.slotTime) + '</td>' +
+                    '<td class="px-3 py-3 text-right whitespace-nowrap font-extrabold text-rose-700">' + formatLateDuration(wo._lateMinutes) + '</td></tr>').join('');
+            }
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
+        }
+
+        function closeLateNewWOModal() {
+            const modal = document.getElementById('late-new-wo-modal');
+            if (!modal) return;
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
         function renderKPICards() {
             const total = filteredWorkOrders.length;
             const todayISO = getTodayISODate();
@@ -1900,6 +2021,8 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
 
             setText('kpi-new-progress', cNew.toLocaleString('id-ID'));
             setText('kpi-new-detail', 'Appointment Status: New');
+            const lateNewWOs = getLateNewWorkOrders();
+            setText('kpi-new-late-count', lateNewWOs.length.toLocaleString('id-ID'));
             setText('kpi-new-pct', `${newPct}%`);
             setText('kpi-in-progress', cProg.toLocaleString('id-ID'));
             setText('kpi-in-progress-pct', `${(total > 0 ? (cProg / total) * 100 : 0).toFixed(1)}%`);
@@ -3473,6 +3596,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
         const WO_ADMIN_SESSION_KEY = "moraAdminDailySession";
         let woCloudLoading = false;
         let woCloudLastUpdatedAt = "";
+        let woDashboardReferenceTime = null; // Timestamp update dataset cloud sebagai acuan keterlambatan (WIB).
         let woDashboardIsActive = window.parent === window;
         function jakartaDateKey(date = new Date()) {
             const parts = new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(date);
@@ -3560,6 +3684,8 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
             });
         }
         function updateWOCloudBadge(fileName, updatedAt) {
+            const parsedUpdateTime = updatedAt ? new Date(updatedAt) : null;
+            if (parsedUpdateTime && !Number.isNaN(parsedUpdateTime.getTime())) woDashboardReferenceTime = parsedUpdateTime;
             const badge = document.getElementById('data-source-badge');
             if (!badge) return;
             const uploadTime = formatWOUploadTime(updatedAt);
