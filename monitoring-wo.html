@@ -4274,8 +4274,13 @@ async function moraChunkUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
   };
   // Tampil 4 detik saat halaman dibuka.
   showForFourSeconds();
-  // Setiap scroll menampilkan kembali navigasi selama 4 detik.
-  window.addEventListener('scroll',showForFourSeconds,{passive:true});
+  // Batasi pekerjaan event scroll maksimal satu kali per frame.
+  let scrollFrame=0;
+  const onScroll=()=>{
+    if(scrollFrame)return;
+    scrollFrame=requestAnimationFrame(()=>{scrollFrame=0;showForFourSeconds();});
+  };
+  window.addEventListener('scroll',onScroll,{passive:true});
   // Jangan memproses gerakan sentuh di dalam popup atau tabel; scroll internal
   // tidak perlu memicu animasi navigasi dashboard.
 
