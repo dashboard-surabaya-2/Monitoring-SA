@@ -1681,11 +1681,21 @@ body{
     function getAEPerformanceRows() {
       const TARGET_PER_AE = 15;
       const grouped = {};
-
-      // Roster AE dikunci berdasarkan nama AE yang tercatat di data bulan lalu.
-      // Setiap AE tetap ditampilkan walaupun belum menghasilkan SA pada bulan berjalan.
-      filteredPreviousData.filter(isOctoberFullEOMData).forEach(r => {
-        const key = `${r.asm_name || '-'}|||${r.sales_agent_name || '-'}`;
+      const identityOf = r => {
+        const code = String(r.sales_agent_code || '').trim();
+        return code && code !== '-' ? 'CODE:' + code.toLocaleLowerCase('id') :
+          'NAME:' + String(r.sales_agent_name || '-').trim().replace(/\\s+/g,' ').toLocaleLowerCase('id');
+      };
+      const selectedBSM = document.getElementById('filterBSM')?.value || 'ALL';
+      const normalizeBSM = value => normalizeSaBsmName(value);
+      // Ambil data pembanding berdasarkan BSM, bukan ASM, agar perpindahan AE
+      // antar-ASM (misalnya Vinna ke Bahrur) tidak menghilangkan SA bulan lalu.
+      const previousForComparison = saPreviousRows.filter(r =>
+        (selectedBSM === 'ALL' || normalizeBSM(r.bsm_name) === normalizeBSM(selectedBSM)) &&
+        isOctoberFullEOMData(r)
+      );
+      previousForComparison.forEach(r => {
+        const key = identityOf(r);
         if (!grouped[key]) {
           grouped[key] = {
             asm: r.asm_name || '-',
@@ -1693,22 +1703,27 @@ body{
             aeCode: r.sales_agent_code || '-',
             branch: r.branch || '-',
             days: Array(monthParts(selectedPrimaryMonth).days).fill(0),
-            total: 0,
-            prevMonth: 0,
-            target: TARGET_PER_AE,
-            paid: 0,
-            unpaid: 0,
-            revenue: 0
+            total: 0, prevMonth: 0, target: TARGET_PER_AE, paid: 0, unpaid: 0, revenue: 0
           };
         }
         grouped[key].prevMonth++;
       });
 
-      // Hitung SA bulan berjalan hanya untuk AE yang ada di roster bulan lalu.
+      // Data bulan berjalan menentukan ASM tempat AE ditampilkan saat ini.
       getNovemberSA().forEach(r => {
-        const key = `${r.asm_name || '-'}|||${r.sales_agent_name || '-'}`;
+        const key = identityOf(r);
+        if (!grouped[key]) {
+          grouped[key] = {
+            asm: r.asm_name || '-', ae: r.sales_agent_name || '-',
+            aeCode: r.sales_agent_code || '-', branch: r.branch || '-',
+            days: Array(monthParts(selectedPrimaryMonth).days).fill(0),
+            total: 0, prevMonth: 0, target: TARGET_PER_AE, paid: 0, unpaid: 0, revenue: 0
+          };
+        }
         const item = grouped[key];
-        if (!item) return;
+        item.asm = r.asm_name || item.asm;
+        item.ae = r.sales_agent_name || item.ae;
+        item.aeCode = r.sales_agent_code || item.aeCode;
         const d = extractDay(r.service_activation_date);
         if (d >= 1 && d <= monthParts(selectedPrimaryMonth).days) item.days[d - 1]++;
         item.total++;
@@ -1717,14 +1732,20 @@ body{
         item.revenue += (Number(r.revenue_before_tax) || Number(r.invoice_amount) || 0);
       });
 
-      return Object.values(grouped).map(item => {
-        // Target AE mengikuti angka terbesar: EOM bulan lalu atau 15 SA.
-        item.target = Math.max(TARGET_PER_AE, item.prevMonth);
-        const diffPrev = item.total - item.prevMonth;
-        const vsTargetDiff = item.total - item.target;
-        const targetPct = Math.round((item.total / item.target) * 100);
-        return { ...item, diffPrev, vsTargetDiff, targetPct };
-      });
+      return Object.values(grouped)
+        .filter(item => {
+          const asmFilter = document.getElementById('filterASM')?.value || 'ALL';
+          const aeFilter = document.getElementById('filterAE')?.value || 'ALL';
+          return (asmFilter === 'ALL' || item.asm === asmFilter) &&
+            (aeFilter === 'ALL' || item.ae === aeFilter);
+        })
+        .map(item => {
+          item.target = Math.max(TARGET_PER_AE, item.prevMonth);
+          const diffPrev = item.total - item.prevMonth;
+          const vsTargetDiff = item.total - item.target;
+          const targetPct = Math.round((item.total / item.target) * 100);
+          return { ...item, diffPrev, vsTargetDiff, targetPct };
+        });
     }
 
     function renderTab1Table() {
@@ -3316,9 +3337,14 @@ window.addEventListener("load",()=>{
   const now=getNovemberSA(),prev=getOctoberMTDSA(),total=now.length,prior=prev.length,aeRows=getAEPerformanceRows();
   const selectedASM=$('filterASM')?.value||'ALL';
   const prevByAE={};
-  prev.forEach(row=>{const key=(row.asm_name||'-')+'|||'+(row.sales_agent_name||'-');prevByAE[key]=(prevByAE[key]||0)+1;});
+  prev.forEach(row=>{
+    const code=String(row.sales_agent_code||'').trim();
+    const key=code&&code!=='-'?'CODE:'+code.toLocaleLowerCase('id'):'NAME:'+String(row.sales_agent_name||'-').trim().replace(/\\s+/g,' ').toLocaleLowerCase('id');
+    prevByAE[key]=(prevByAE[key]||0)+1;
+  });
   const aeRanking=aeRows.filter(row=>selectedASM==='ALL'||row.asm===selectedASM).map(row=>{
-    const key=row.asm+'|||'+row.ae;
+    const code=String(row.aeCode||'').trim();
+    const key=code&&code!=='-'?'CODE:'+code.toLocaleLowerCase('id'):'NAME:'+String(row.ae||'-').trim().replace(/\\s+/g,' ').toLocaleLowerCase('id');
     return {...row,comparisonSA:prevByAE[key]||0,diffComparison:row.total-(prevByAE[key]||0),rankName:row.ae,rankGroup:row.asm};
   });
   let rankingRows,rankingTitle;
