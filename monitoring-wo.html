@@ -1890,7 +1890,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
         function getSlotEndMinutes(rawSlot) {
             const text = cleanText(rawSlot).replace(/[–—−]/g, '-');
             if (!text || /unassigned|lainnya/i.test(text)) return null;
-            const times = [...text.matchAll(/(\\d{1,2})\\s*[:.]\\s*(\\d{2})/g)];
+            const times = [...text.matchAll(/(\d{1,2})\s*[:.]\s*(\d{2})/g)];
             if (times.length < 2) return null;
             const hour = Number(times[times.length - 1][1]);
             const minute = Number(times[times.length - 1][2]);
