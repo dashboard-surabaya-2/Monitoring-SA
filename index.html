@@ -439,40 +439,29 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
     <div id="mainSAView">
 
 
-    <!-- WIDGET CUACA TERKINI -->
-    <div class="mt-4 p-4 rounded-2xl glass-card bg-white/90 dark:bg-slate-900/85 border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4 no-print">
-      <div class="flex items-center gap-3">
-        <div id="weatherIconBg" class="w-12 h-12 rounded-2xl bg-amber-500/15 dark:bg-amber-500/20 text-amber-500 flex items-center justify-center text-2xl shadow-inner">
-          ⛅
-        </div>
-        <div>
-          <div class="flex items-center gap-2">
-            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Prakiraan Cuaca Terkini</h3>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-500/15 text-indigo-600 dark:text-cyan-400">Live Info</span>
-          </div>
-          <div class="flex items-baseline gap-2 mt-0.5">
-            <span id="weatherLocationTitle" class="text-base font-extrabold text-slate-800 dark:text-white">Kota Surabaya</span>
-            <span id="weatherTemp" class="text-lg font-extrabold font-mono text-amber-500">32°C</span>
+    <!-- WIDGET CUACA LIVE: data prakiraan terbaru dari Open-Meteo -->
+    <div class="mt-4 p-4 rounded-2xl glass-card bg-white/90 dark:bg-slate-900/85 border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col gap-3 no-print">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div id="weatherIconBg" class="w-12 h-12 rounded-2xl bg-amber-500/15 dark:bg-amber-500/20 text-amber-500 flex items-center justify-center text-2xl shadow-inner">⛅</div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap"><h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Prakiraan Cuaca Terkini</h3><span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">LIVE • AUTO UPDATE</span></div>
+            <div class="flex items-baseline gap-2 mt-0.5"><span id="weatherLocationTitle" class="text-base font-extrabold text-slate-800 dark:text-white">Kota Surabaya</span><span id="weatherTemp" class="text-lg font-extrabold font-mono text-amber-500">Memuat…</span></div>
+            <div id="weatherUpdated" class="text-[10px] text-slate-400 mt-1">Mengambil data cuaca terbaru…</div>
           </div>
         </div>
-      </div>
-
-      <div class="flex flex-col sm:flex-row sm:items-center gap-3">
-        <div id="weatherDesc" class="text-xs font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-950 px-3 py-2 rounded-xl border border-slate-200/70 dark:border-slate-800">
-          Cerah Berawan • Lembap 65% • Angin 12 km/jam
-        </div>
-        
-        <div class="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
-          <button onclick="switchWeather('surabaya')" id="weatherBtnSurabaya" class="px-3 py-1.5 rounded-lg text-xs font-bold transition bg-indigo-600 text-white shadow">
-            Kota Surabaya
-          </button>
-          <button onclick="switchWeather('sidoarjo')" id="weatherBtnSidoarjo" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition">
-            Kab. Sidoarjo
-          </button>
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2">
+          <div class="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+            <button onclick="switchWeather('surabaya')" id="weatherBtnSurabaya" class="px-3 py-1.5 rounded-lg text-xs font-bold transition bg-indigo-600 text-white shadow">Kota Surabaya</button>
+            <button onclick="switchWeather('sidoarjo')" id="weatherBtnSidoarjo" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition">Kab. Sidoarjo</button>
+          </div>
+          <button onclick="refreshWeather(true)" class="px-3 py-2 rounded-lg text-xs font-bold border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300">↻ Perbarui</button>
         </div>
       </div>
+      <div id="weatherDesc" class="text-xs font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-950 px-3 py-2 rounded-xl border border-slate-200/70 dark:border-slate-800">Sedang mengambil kondisi cuaca…</div>
+      <div id="weatherForecast" class="grid grid-cols-1 sm:grid-cols-3 gap-2"><div class="text-xs text-slate-400">Memuat prakiraan 3 hari…</div></div>
+      <div class="text-[10px] text-slate-400">Sumber: Open-Meteo, menggabungkan model cuaca dan prakiraan terbaru. Diperiksa otomatis setiap 15 menit; waktu pembaruan model dapat berbeda.</div>
     </div>
-
     <style>
       /* Pastikan ikon kalender native tetap terlihat pada tema gelap. */
       html.dark input[type="date"]::-webkit-calendar-picker-indicator {
@@ -2310,21 +2299,111 @@ body{
       downloadCSV('Monitoring_Paid_Unpaid.csv', csv);
     }
 
-    const weatherData = {
-      surabaya: { title: "Kota Surabaya", temp: "32°C", desc: "Cerah Berawan • Suhu 26°C - 34°C • Kelembapan 49% - 94%", icon: "⛅" },
-      sidoarjo: { title: "Kabupaten Sidoarjo", temp: "33°C", desc: "Berawan / Potensi Hujan • Suhu 26°C - 35°C • Kelembapan 47% - 95%", icon: "🌦️" }
+    // Cuaca dinamis dari model prakiraan terbaru, bukan angka yang ditulis statis.
+    const WEATHER_PLACES = {
+      surabaya: { title: "Kota Surabaya", latitude: -7.2575, longitude: 112.7521 },
+      sidoarjo: { title: "Kabupaten Sidoarjo", latitude: -7.4478, longitude: 112.7183 }
     };
+    let activeWeatherRegion = 'surabaya';
+    let weatherRefreshTimer = null;
+    let weatherRequestInFlight = false;
 
+    function weatherDescription(code, isDay) {
+      if (code === 0) return isDay ? 'Cerah' : 'Cerah pada malam hari';
+      if ([1,2].includes(code)) return 'Cerah berawan';
+      if (code === 3) return 'Berawan';
+      if ([45,48].includes(code)) return 'Berkabut';
+      if ([51,53,55,56,57].includes(code)) return 'Gerimis';
+      if ([61,63,65,66,67].includes(code)) return 'Hujan';
+      if ([71,73,75,77].includes(code)) return 'Salju';
+      if ([80,81,82].includes(code)) return 'Hujan lokal';
+      if ([85,86].includes(code)) return 'Hujan salju';
+      if ([95,96,99].includes(code)) return 'Badai petir';
+      return 'Kondisi cuaca bervariasi';
+    }
+    function weatherEmoji(code, isDay) {
+      if (code === 0) return isDay ? '☀️' : '🌙';
+      if ([1,2].includes(code)) return '🌤️';
+      if (code === 3) return '☁️';
+      if ([45,48].includes(code)) return '🌫️';
+      if ([51,53,55,56,57,61,63,65,66,67,80,81,82].includes(code)) return '🌧️';
+      if ([95,96,99].includes(code)) return '⛈️';
+      return '🌦️';
+    }
+    function formatWeatherTime(value) {
+      if (!value) return 'Waktu tidak tersedia';
+      return new Date(value).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + ' WIB';
+    }
     function switchWeather(region) {
-      const data = weatherData[region];
-      if (!data) return;
-      document.getElementById('weatherLocationTitle').textContent = data.title;
-      document.getElementById('weatherTemp').textContent = data.temp;
-      document.getElementById('weatherDesc').textContent = data.desc;
-      document.getElementById('weatherIconBg').textContent = data.icon;
+      if (!WEATHER_PLACES[region]) return;
+      activeWeatherRegion = region;
+      const place = WEATHER_PLACES[region];
+      document.getElementById('weatherLocationTitle').textContent = place.title;
       document.getElementById('weatherBtnSurabaya').className = region === 'surabaya' ? "px-3 py-1.5 rounded-lg text-xs font-bold transition bg-indigo-600 text-white shadow" : "px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition";
       document.getElementById('weatherBtnSidoarjo').className = region === 'sidoarjo' ? "px-3 py-1.5 rounded-lg text-xs font-bold transition bg-indigo-600 text-white shadow" : "px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition";
+      refreshWeather(false);
     }
+    async function refreshWeather(manual = false) {
+      if (weatherRequestInFlight) return;
+      const region = activeWeatherRegion;
+      const place = WEATHER_PLACES[region];
+      if (!place) return;
+      weatherRequestInFlight = true;
+      const updated = document.getElementById('weatherUpdated');
+      if (manual && updated) updated.textContent = 'Memperbarui data cuaca…';
+      try {
+        const params = new URLSearchParams({
+          latitude: place.latitude, longitude: place.longitude,
+          current: 'temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,cloud_cover',
+          hourly: 'precipitation_probability',
+          daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max',
+          timezone: 'Asia/Jakarta', forecast_days: '3'
+        });
+        const response = await fetch('https://api.open-meteo.com/v1/forecast?' + params.toString(), { cache: 'no-store' });
+        if (!response.ok) throw new Error('Layanan cuaca HTTP ' + response.status);
+        const data = await response.json();
+        if (region !== activeWeatherRegion) return;
+        if (!data.current || !data.daily) throw new Error('Data cuaca belum lengkap');
+        const cur = data.current;
+        const code = Number(cur.weather_code);
+        document.getElementById('weatherIconBg').textContent = weatherEmoji(code, Number(cur.is_day) === 1);
+        document.getElementById('weatherTemp').textContent = Math.round(cur.temperature_2m) + '°C';
+        const windDir = Number.isFinite(Number(cur.wind_direction_10m)) ? Math.round(cur.wind_direction_10m) + '°' : '—';
+        const nextHour = data.hourly && data.hourly.time ? data.hourly.time.findIndex(t => t >= cur.time) : -1;
+        const rainChance = nextHour >= 0 ? data.hourly.precipitation_probability[nextHour] : null;
+        document.getElementById('weatherDesc').textContent =
+          weatherDescription(code, Number(cur.is_day) === 1) +
+          ' • Terasa ' + Math.round(cur.apparent_temperature) + '°C' +
+          ' • Kelembapan ' + Math.round(cur.relative_humidity_2m) + '%' +
+          ' • Angin ' + Math.round(cur.wind_speed_10m) + ' km/jam (' + windDir + ')' +
+          ' • Peluang hujan ' + (rainChance == null ? '—' : Math.round(rainChance) + '%') +
+          ' • Curah hujan ' + Number(cur.precipitation || 0).toFixed(1) + ' mm';
+        const daily = data.daily;
+        document.getElementById('weatherForecast').innerHTML = daily.time.map((day, i) => {
+          const date = new Date(day + 'T12:00:00+07:00');
+          const label = i === 0 ? 'Hari ini' : date.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Jakarta' });
+          return '<div class="rounded-xl border border-slate-200/70 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 p-3">' +
+            '<div class="text-[11px] font-bold text-slate-500 dark:text-slate-400">' + label + '</div>' +
+            '<div class="flex items-center gap-2 mt-1"><span class="text-xl">' + weatherEmoji(Number(daily.weather_code[i]), 1) + '</span><span class="text-xs font-semibold text-slate-700 dark:text-slate-200">' + weatherDescription(Number(daily.weather_code[i]), 1) + '</span></div>' +
+            '<div class="text-sm font-extrabold mt-1 text-slate-800 dark:text-white">' + Math.round(daily.temperature_2m_min[i]) + '° / ' + Math.round(daily.temperature_2m_max[i]) + '°C</div>' +
+            '<div class="text-[10px] text-slate-500 mt-1">Peluang hujan maks. ' + (daily.precipitation_probability_max?.[i] ?? '—') + '% • Angin maks. ' + Math.round(daily.wind_speed_10m_max[i]) + ' km/jam</div>' +
+            '</div>';
+        }).join('');
+        if (updated) updated.textContent = 'Waktu data model: ' + formatWeatherTime(cur.time) + ' • Diambil: ' + formatWeatherTime(new Date().toISOString());
+      } catch (error) {
+        if (region === activeWeatherRegion) {
+          document.getElementById('weatherTemp').textContent = '—';
+          document.getElementById('weatherDesc').textContent = 'Data cuaca gagal dimuat. Periksa koneksi lalu tekan Perbarui.';
+          if (updated) updated.textContent = 'Gagal terhubung ke layanan cuaca • ' + (error.message || 'Kesalahan jaringan');
+          document.getElementById('weatherForecast').innerHTML = '<div class="text-xs text-rose-500">Prakiraan belum tersedia. Angka lama tidak ditampilkan agar tidak menyesatkan.</div>';
+        }
+      } finally {
+        weatherRequestInFlight = false;
+      }
+    }
+    refreshWeather(false);
+    if (weatherRefreshTimer) clearInterval(weatherRefreshTimer);
+    weatherRefreshTimer = setInterval(() => refreshWeather(false), 15 * 60 * 1000);
 
     function showWAToast(msg) {
       const toast = document.getElementById('waToast');
