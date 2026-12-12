@@ -3347,6 +3347,14 @@ window.addEventListener("load",()=>{
       const key=normalizeRankName(row.asm);
       if(grouped[key])grouped[key].target+=row.target;
     });
+    // ASM baru resmi BSM Benny Hadiawan tetap tampil meskipun belum
+    // memiliki histori EOM bulan lalu atau belum ada transaksi SA.
+    const selectedBSM=normalizeRankName($('filterBSM')?.value||'ALL');
+    if(selectedBSM==='bennyhadiawan'){
+      const newAsmName='Muhammad Izza Mahendra Krisna Putra';
+      const newAsmKey=normalizeRankName(newAsmName);
+      if(!grouped[newAsmKey])grouped[newAsmKey]={rankName:newAsmName,total:0,comparisonSA:0,target:0};
+    }
     rankingRows=Object.values(grouped).map(row=>({...row,diffComparison:row.total-row.comparisonSA,targetPct:row.target>0?Math.round(row.total/row.target*100):0}));
     rankingTitle='RANKING ASM';
   }else{
