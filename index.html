@@ -45,6 +45,16 @@
       const source = frame.dataset.src;
       if (!source) return;
       frame.dataset.loaded = 'true';
+      frame.addEventListener('load', () => {
+        try {
+          frame.contentWindow.postMessage({
+            type: 'MORA_DASHBOARD_ACTIVE',
+            active: getSavedMainDashboard() === view
+          }, window.location.origin);
+        } catch (error) {
+          console.warn('Status dashboard iframe belum dapat dikirim:', view, error);
+        }
+      }, { once: true });
       frame.src = source + (source.includes('?') ? '&' : '?') + 'v=' + Date.now();
     }
 
