@@ -1638,7 +1638,7 @@ body{
           'https://docs.google.com/spreadsheets/d/1p7IheHnt4xPdBMRMgF1DPiu4_NluZLKS4MY3Ktb0OGE/gviz/tq?tqx=out:csv&sheet=data%20update',
           'https://docs.google.com/spreadsheets/d/1p7IheHnt4xPdBMRMgF1DPiu4_NluZLKS4MY3Ktb0OGE/export?format=csv&gid=0'
         ];
-        let woCTJCoordinates=[],woMapInstance=null,woMapMarkerLayer=null,woMapCaptureMode=false;
+        let woCTJCoordinates=[],woMapInstance=null,woMapMarkerLayer=null,woMapCaptureMode=false,woMapActivated=false,woMapCoordinatesLoaded=false,woMapLoadPromise=null;
         function woMapKey(v){return cleanText(v).normalize('NFKC').toLocaleUpperCase('id-ID').replace(/[.,;:'"()\[\]{}]/g,' ').replace(/\s+/g,' ').trim();}
         function woMapEscape(v){return String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
         function initializeWODistributionMap(){
@@ -1654,6 +1654,9 @@ body{
           setTimeout(()=>woMapInstance&&woMapInstance.invalidateSize({pan:false}),120);
         }
         async function loadWOCTJCoordinates(){
+          if(woMapCoordinatesLoaded)return;
+          if(woMapLoadPromise)return woMapLoadPromise;
+          woMapLoadPromise=(async()=>{
           const badge=document.getElementById('wo-map-source-status');if(!badge)return;let loaded=false;
           for(const url of WO_CTJ_COORDINATE_URLS){try{
             const response=await fetch(url,{cache:'no-store'});if(!response.ok)continue;
@@ -1670,7 +1673,17 @@ body{
           }catch(e){console.warn('Koordinat CTJ belum dapat dimuat:',e);}}
           badge.textContent=loaded?'Koordinat CTJ tersambung • '+woCTJCoordinates.length.toLocaleString('id-ID')+' cluster':'Koordinat CTJ belum dapat dimuat';
           badge.className=loaded?'text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-2.5 py-1':'text-[11px] font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1';
+          woMapCoordinatesLoaded=true;
           initializeWODistributionMap();populateWOMapFilters();renderWODistributionMap();
+          })();
+          try{return await woMapLoadPromise;}finally{woMapLoadPromise=null;}
+        }
+        function activateWODistributionMap(){if(woMapActivated)return;woMapActivated=true;loadWOCTJCoordinates();}
+        function setupLazyWODistributionMap(){
+          const section=document.getElementById('wo-distribution-map')?.closest('section');if(!section)return;
+          if(!('IntersectionObserver' in window)){activateWODistributionMap();return;}
+          const observer=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting)){observer.disconnect();activateWODistributionMap();}},{rootMargin:'320px 0px'});
+          observer.observe(section);
         }
         function initWOMapMultiDropdowns(){
           const ids=['wo-map-bsm','wo-map-area','wo-map-status','wo-map-ikr','wo-map-asm'];
@@ -1781,6 +1794,7 @@ body{
           ['wo-map-date-from','wo-map-date-to'].forEach(id=>{const input=document.getElementById(id);if(input&&!input.value)input.value=today;});
         }
         function populateWOMapFilters(){
+          if(!woMapActivated)return;
           initWOMapMultiDropdowns();
           setWOMapDefaultDates();
           WO_MAP_FILTERS.forEach(([id])=>{const el=document.getElementById(id);if(el&&(!el.options.length||el.options.length===1))el.options[0].selected=true;});
@@ -1806,6 +1820,7 @@ body{
           });
         }
         function renderWODistributionMap(){
+          if(!woMapActivated||!woMapCoordinatesLoaded)return;
           const el=document.getElementById('wo-distribution-map');if(!el)return;initializeWODistributionMap();if(!woMapInstance||!woMapMarkerLayer)return;
           const rows=getWOMapFilteredRows(),coords=new Map();woCTJCoordinates.forEach(c=>{const k=woMapKey(c.clusterName);if(k&&!coords.has(k))coords.set(k,c);});
           const groups=new Map();let unmatched=0;
@@ -1840,7 +1855,10 @@ body{
         }
         async function captureWOMapImage(){
           const button=document.getElementById('btn-capture-wo-map'),mapEl=document.getElementById('wo-distribution-map');
-          if(!mapEl||!woMapInstance||!woCTJCoordinates.length){showToast('Peta belum siap untuk di-capture.','error');return;}
+          if(!mapEl){showToast('Peta belum tersedia.','error');return;}
+          activateWODistributionMap();
+          if(!woMapCoordinatesLoaded)await loadWOCTJCoordinates();
+          if(!woMapInstance||!woCTJCoordinates.length){showToast('Koordinat peta belum berhasil dimuat.','error');return;}
           const oldText=button?button.innerHTML:'';
           if(button){button.disabled=true;button.textContent='Menyiapkan peta resolusi besar...';}
           const originalLayer=woMapMarkerLayer,originalCenter=woMapInstance.getCenter(),originalZoom=woMapInstance.getZoom();
@@ -1930,7 +1948,7 @@ body{
             renderCharts();
             renderDetailTable();
             populateWOMapFilters();
-            renderWODistributionMap();
+            if(woMapActivated)renderWODistributionMap();
             if (window.lucide && typeof window.lucide.createIcons === 'function') {
                 window.lucide.createIcons();
             }
@@ -4257,7 +4275,7 @@ async function moraChunkUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
                 panel.style.top = Math.min(parseFloat(panel.style.top) || 0, maxTop) + 'px';
             });
         })();
-        if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',loadWOCTJCoordinates);else loadWOCTJCoordinates();
+        if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setupLazyWODistributionMap,{once:true});else setupLazyWODistributionMap();
     </script>
 
 <script>
