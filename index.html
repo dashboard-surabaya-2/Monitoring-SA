@@ -38,6 +38,16 @@
       }
     }
 
+    function loadDashboardFrame(view) {
+      const frameIds = { ctj: 'ctjDashboardFrame', wo: 'woDashboardFrame', so: 'soDashboardFrame' };
+      const frame = document.getElementById(frameIds[view] || '');
+      if (!frame || frame.dataset.loaded === 'true') return;
+      const source = frame.dataset.src;
+      if (!source) return;
+      frame.dataset.loaded = 'true';
+      frame.src = source + (source.includes('?') ? '&' : '?') + 'v=' + Date.now();
+    }
+
     function notifyDashboardFrameStates(activeView) {
       const frameViews = {
         wo: document.getElementById('woDashboardFrame'),
@@ -90,6 +100,7 @@
         else if (typeof loadSaCloudData === 'function') loadSaCloudData(false);
       }
       // Beri tahu iframe dashboard apakah sedang aktif; SO hanya mengambil data saat aktif.
+      loadDashboardFrame(view);
       notifyDashboardFrameStates(view);
       // HOLD poster motivasi harian: popup tidak ditampilkan saat berpindah dashboard.
       // Untuk mengaktifkan kembali, ubah flag MORA_DAILY_POSTER_POPUP_ENABLED menjadi true.
@@ -412,7 +423,7 @@ html.mora-dialog-open,html.mora-dialog-open body{overscroll-behavior:none!import
       <iframe
         id="ctjDashboardFrame"
         title="Monitoring Cluster Tanggung Jawab"
-        src="./monitoring-ctj.html"
+        data-src="./monitoring-ctj.html"
         class="w-full border-0"
         style="height: 85vh; min-height: 720px;"
         loading="lazy"
@@ -423,7 +434,7 @@ html.mora-dialog-open,html.mora-dialog-open body{overscroll-behavior:none!import
       <iframe
         id="woDashboardFrame"
         title="Monitoring Work Order Surabaya dan Sidoarjo"
-        src="./monitoring-wo.html"
+        data-src="./monitoring-wo.html"
         class="w-full border-0"
         style="height: 88vh; min-height: 900px;"
         loading="lazy"
@@ -434,7 +445,7 @@ html.mora-dialog-open,html.mora-dialog-open body{overscroll-behavior:none!import
       <iframe
         id="soDashboardFrame"
         title="Monitoring Sales Order Surabaya 2"
-        src="./monitoring-sales-order.html"
+        data-src="./monitoring-sales-order.html"
         class="w-full border-0"
         style="height: 88vh; min-height: 900px;"
         loading="lazy"
@@ -2654,15 +2665,7 @@ body{
     // (termasuk getPaidUnpaidSA) selesai dimuat. Data awal diterapkan oleh
     // loadSaCloudData() setelah CSV Cloud berhasil diterima.
     function initializeMainDashboardView() {
-      // Cache-busting: minta file iframe terbaru setiap kali dashboard utama dibuka.
-      const buildStamp = Date.now();
-      const woFrame = document.getElementById('woDashboardFrame');
-      const ctjFrame = document.getElementById('ctjDashboardFrame');
-      const soFrame = document.getElementById('soDashboardFrame');
-      if (woFrame) woFrame.src = './monitoring-wo.html?v=' + buildStamp;
-      if (ctjFrame) ctjFrame.src = './monitoring-ctj.html?v=' + buildStamp;
-      if (soFrame) soFrame.src = './monitoring-sales-order.html?v=' + buildStamp;
-
+      // Dashboard iframe dimuat saat pertama kali dipilih, bukan bersamaan saat halaman utama dibuka.
       // URL dashboard adalah acuan utama setiap kali halaman dimuat ulang.
       const activeDashboard = getSavedMainDashboard();
       switchMainDashboard(activeDashboard);
