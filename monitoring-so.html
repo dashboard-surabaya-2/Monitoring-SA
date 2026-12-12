@@ -7,6 +7,30 @@
 #storageStatus{color:#9eb4d0!important;line-height:1.6}#savedFiles{max-width:100%}#csvUpload{color:#b9cbe2;font-size:11px}#dupNotice{border:1px solid rgba(244,182,79,.25)!important;background:rgba(244,182,79,.08)!important;color:#ffd38a!important;border-radius:12px!important;padding:12px 15px!important}
 .storage-meter{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.storage-chip{padding:7px 10px;border-radius:9px;background:#0c1a2c;border:1px solid var(--line);font-size:10px;color:#a9bdd8}.storage-chip strong{color:#f0f6ff;margin-left:4px}.storage-chip.total{border-color:rgba(54,213,232,.3);color:#77e6ee}
 @media(max-width:1050px){.filters{grid-template-columns:repeat(3,1fr)}.kpis{grid-template-columns:repeat(3,1fr)}}@media(max-width:760px){.wrap{padding:14px}.hero{padding:22px 20px;border-radius:18px}.hero:before{display:none}.filters{grid-template-columns:repeat(2,minmax(0,1fr));padding:14px}.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.kpi{padding:14px}.grid{grid-template-columns:1fr}.card{padding:14px}.tablewrap{max-height:65vh}}@media(max-width:420px){.wrap{padding:10px}.filters{grid-template-columns:1fr 1fr;gap:9px}.kpi .num{font-size:23px}.hero h1{font-size:22px}.hero p{font-size:11px}.actions .btn{flex:1}}
+
+/* Mobile performance: smooth, single-purpose touch scrolling */
+@media (max-width:640px){
+  .fixed.inset-0[class*="backdrop-blur"],
+  .so-report-overlay{
+    -webkit-backdrop-filter:none!important;
+    backdrop-filter:none!important;
+  }
+  .overflow-y-auto,.overflow-auto{
+    -webkit-overflow-scrolling:touch;
+    overscroll-behavior-y:contain;
+    touch-action:pan-y;
+  }
+  .overflow-x-auto{
+    -webkit-overflow-scrolling:touch;
+    overscroll-behavior-x:contain;
+    touch-action:pan-x pan-y;
+  }
+  .fixed.inset-0>div{
+    min-height:0;
+    max-height:calc(100dvh - 12px);
+  }
+}
+
 </style><script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script></head><body><div class="wrap"><header class="hero"><div class="eyebrow">SALES PERFORMANCE & ORDER TRACKING</div><h1>Dashboard Monitoring Sales Order</h1><p id="subtitle">Monitoring pengajuan dan proses Sales Order · BDM Benny Hadiawan</p></header>
 <section class="card" style="margin-bottom:16px">
   <div class="tabletop" style="align-items:center;flex-wrap:wrap">
