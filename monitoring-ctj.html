@@ -3353,8 +3353,13 @@ html.mora-dialog-open,html.mora-dialog-open body{overscroll-behavior:none!import
   };
   // Tampil 4 detik saat halaman dibuka.
   showForFourSeconds();
-  // Setiap scroll menampilkan kembali navigasi selama 4 detik.
-  window.addEventListener('scroll',showForFourSeconds,{passive:true});
+  // Batasi pekerjaan event scroll maksimal satu kali per frame.
+  let scrollFrame=0;
+  const onScroll=()=>{
+    if(scrollFrame)return;
+    scrollFrame=requestAnimationFrame(()=>{scrollFrame=0;showForFourSeconds();});
+  };
+  window.addEventListener('scroll',onScroll,{passive:true});
   window.addEventListener('resize',()=>{if(window.innerWidth>640){if(hideTimer)clearTimeout(hideTimer);hide();}},{passive:true});
 })();
 </script>
