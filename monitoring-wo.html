@@ -3054,7 +3054,8 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
             if (dateTo) filters.push(['Sampai',dateTo]);
 
             // Kanvas landscape 16:9 agar komposisi report sama dengan mockup yang disetujui.
-            const W = 1600, H = Math.max(900, 500 + Math.max(15*34, 10*44, asmCountForHeight*34) + 112), SCALE = 2;
+            const maxRankingBottom = Math.max(619+(15-1)*34, 574+(10-1)*44, 619+(asmCountForHeight-1)*34);
+            const W = 1600, H = Math.max(900, maxRankingBottom+95), SCALE = 2;
             const canvas = document.createElement('canvas');
             canvas.width = W * SCALE; canvas.height = H * SCALE;
             const ctx = canvas.getContext('2d');
