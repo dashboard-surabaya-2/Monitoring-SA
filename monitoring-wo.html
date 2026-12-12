@@ -54,7 +54,12 @@
       html.dark .wo-map-filter-option{color:#e2e8f0}
       html.dark .wo-map-filter-option:hover{background:#1e293b}
       @media(max-width:640px){#wo-distribution-map{height:62vh;min-height:390px}.wo-map-popup{min-width:160px}}
-    </style>
+    
+/* MORA POPUP SCROLL: lock dashboard behind an open dialog; scroll the dialog itself */
+html.mora-dialog-open,html.mora-dialog-open body{overscroll-behavior:none!important;overflow:hidden!important}
+.mora-modal-panel-scroll{max-height:calc(100dvh - 16px)!important;overflow-y:auto!important;overflow-x:auto!important;-webkit-overflow-scrolling:touch!important;overscroll-behavior:contain!important;touch-action:pan-x pan-y!important;min-height:0!important}
+.mora-modal-overlay-scroll{overflow:hidden!important;overscroll-behavior:contain!important;touch-action:pan-y!important}
+</style>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
     <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
@@ -4636,6 +4641,62 @@ async function moraChunkUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
   function scan(){CONFIG.ids.forEach(addActions);}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',scan);else scan();
   new MutationObserver(scan).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['class','style','aria-hidden']});
+})();
+</script>
+
+
+<!-- MORA POPUP SCROLL CONTROL: background stays fixed while the full popup can scroll -->
+<script>
+(function(){
+  if(window.__moraPopupScrollControlInstalled)return;
+  window.__moraPopupScrollControlInstalled=true;
+  const html=document.documentElement,body=document.body;
+  let locked=false,savedY=0;
+  const visible=el=>{if(!el||el.classList.contains('hidden')||el.hidden)return false;const s=getComputedStyle(el);return s.display!=='none'&&s.visibility!=='hidden'&&s.pointerEvents!=='none';};
+  function findOverlays(){
+    return Array.from(document.querySelectorAll('.fixed.inset-0,[role="dialog"]')).filter(el=>visible(el)&&!el.closest('.pointer-events-none'));
+  }
+  function apply(){
+    const overlays=findOverlays();
+    overlays.forEach(overlay=>{
+      overlay.classList.add('mora-modal-overlay-scroll');
+      const panel=overlay.firstElementChild;
+      if(panel){
+        panel.classList.add('mora-modal-panel-scroll');
+        panel.style.setProperty('max-height','calc(100dvh - 16px)','important');
+        panel.style.setProperty('overflow-y','auto','important');
+        panel.style.setProperty('-webkit-overflow-scrolling','touch','important');
+        panel.style.setProperty('overscroll-behavior','contain','important');
+        panel.style.setProperty('touch-action','pan-x pan-y','important');
+      }
+    });
+    if(overlays.length&&!locked){
+      savedY=window.scrollY||window.pageYOffset||0;
+      body.style.setProperty('position','fixed','important');
+      body.style.setProperty('top',(-savedY)+'px','important');
+      body.style.setProperty('left','0','important');
+      body.style.setProperty('right','0','important');
+      body.style.setProperty('width','100%','important');
+      html.classList.add('mora-dialog-open');locked=true;
+    }else if(!overlays.length&&locked){
+      body.style.removeProperty('position');body.style.removeProperty('top');
+      body.style.removeProperty('left');body.style.removeProperty('right');body.style.removeProperty('width');
+      html.classList.remove('mora-dialog-open');locked=false;
+      window.scrollTo(0,savedY);
+    }
+  }
+  document.addEventListener('touchmove',function(event){
+    if(!locked)return;
+    const panel=event.target&&event.target.closest&&event.target.closest('.mora-modal-panel-scroll');
+    if(!panel)event.preventDefault();
+  },{passive:false});
+  document.addEventListener('wheel',function(event){
+    if(locked&&!(event.target&&event.target.closest&&event.target.closest('.mora-modal-panel-scroll')))event.preventDefault();
+  },{passive:false});
+  const observer=new MutationObserver(apply);
+  observer.observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['class','style','aria-hidden','hidden']});
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',apply);else apply();
+  window.addEventListener('resize',apply,{passive:true});
 })();
 </script>
 
