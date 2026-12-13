@@ -2081,7 +2081,7 @@ body{
       const report = [
         '📋 *DETAIL MONITORING SA PAID & UNPAID*',
         'MORA REPUBLIC • SURABAYA 2',
-        'Periode: November 2026',
+        'Periode: ' + MONTH_NAMES_ID[new Date().getMonth()] + ' ' + new Date().getFullYear(),
         'ASM: ' + asmText + ' | AE: ' + aeText,
         'Paket: ' + planText,
         'Filter indikator: ' + (delayFilter === 'ALL' ? 'Semua' : delayFilter === 'ALL_UNPAID' ? 'Semua Unpaid' : delayFilter === 'PAID' ? 'PAID' : delayFilter + ' Hari'),
