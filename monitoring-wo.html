@@ -247,12 +247,18 @@ html.mora-dialog-open,html.mora-dialog-open body{
 </style>
 </head>
 <body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col">
-    <!-- Navigasi cepat dashboard untuk HP -->
+<nav class="hidden md:flex flex-wrap items-center gap-2 px-4 py-3 mb-3 rounded-xl border border-slate-200 bg-white/95 shadow-sm" aria-label="Navigasi dashboard">
+  <a href="./index.html" class="px-3 py-2 rounded-lg text-sm font-bold">📊 Monitoring SA</a>
+  <a href="./monitoring-wo.html" class="px-3 py-2 rounded-lg text-sm font-bold">🛠️ Monitoring WO</a>
+  <a href="./monitoring-ctj.html" class="px-3 py-2 rounded-lg text-sm font-bold">📍 Monitoring CTJ</a>
+  <a href="./monitoring-sales-order.html" class="px-3 py-2 rounded-lg text-sm font-bold">🧾 Monitoring SO</a>
+ </nav>
+     <!-- Navigasi cepat dashboard untuk HP -->
     <nav class="mobile-dashboard-nav" aria-label="Navigasi dashboard">
-      <a href="index.html?dashboard=sa" onclick="event.preventDefault(); if(window.parent!==window){window.parent.postMessage({type:'MORA_DASHBOARD_NAVIGATE',dashboard:'sa'},window.location.origin);}else{window.location.href='index.html?dashboard=sa';} return false;"><span aria-hidden="true">⌂</span><small>Monitoring SA</small></a>
-      <a href="index.html?dashboard=wo" onclick="event.preventDefault(); if(window.parent!==window){window.parent.postMessage({type:'MORA_DASHBOARD_NAVIGATE',dashboard:'wo'},window.location.origin);}else{window.location.href='index.html?dashboard=wo';} return false;" class="active" aria-current="page"><span aria-hidden="true">▣</span><small>Monitoring WO</small></a>
-      <a href="index.html?dashboard=ctj" onclick="event.preventDefault(); if(window.parent!==window){window.parent.postMessage({type:'MORA_DASHBOARD_NAVIGATE',dashboard:'ctj'},window.location.origin);}else{window.location.href='index.html?dashboard=ctj';} return false;"><span aria-hidden="true">⌖</span><small>Monitoring CTJ</small></a>
-      <a href="index.html?dashboard=so" onclick="event.preventDefault(); if(window.parent!==window){window.parent.postMessage({type:'MORA_DASHBOARD_NAVIGATE',dashboard:'so'},window.location.origin);}else{window.location.href='index.html?dashboard=so';} return false;"><span aria-hidden="true">▤</span><small>Monitoring SO</small></a>
+      <a href="./index.html"><span aria-hidden="true">⌂</span><small>Monitoring SA</small></a>
+      <a href="./monitoring-wo.html" class="active" aria-current="page"><span aria-hidden="true">▣</span><small>Monitoring WO</small></a>
+      <a href="./monitoring-ctj.html"><span aria-hidden="true">⌖</span><small>Monitoring CTJ</small></a>
+      <a href="./monitoring-sales-order.html"><span aria-hidden="true">▤</span><small>Monitoring SO</small></a>
   </nav>
 
 
