@@ -372,9 +372,15 @@ body{
           </div>
           <button type="button" onclick="closeLateNewWOModal()" class="shrink-0 rounded-lg p-2 text-slate-300 hover:bg-slate-700 hover:text-white" aria-label="Tutup detail"><i data-lucide="x" class="w-5 h-5"></i></button>
         </div>
-        <div class="px-4 sm:px-6 py-3 border-b border-slate-200 flex items-center justify-between gap-3 text-xs">
+        <div class="px-4 sm:px-6 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs">
           <span id="late-new-wo-count-label" class="font-bold text-rose-700">0 WO terlambat</span>
-          <span class="text-slate-500">Mengikuti seluruh filter dashboard yang aktif</span>
+          <div class="flex items-center gap-2">
+            <span class="text-slate-500 hidden sm:inline">Mengikuti seluruh filter dashboard yang aktif</span>
+            <button type="button" onclick="copyLateNewWOWhatsApp()" class="inline-flex items-center gap-1.5 rounded-lg bg-green-600 hover:bg-green-700 px-3 py-2 text-xs font-bold text-white shadow-sm">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copy Text WA
+            </button>
+            <span id="late-new-wo-copy-status" class="text-green-700 font-semibold" aria-live="polite"></span>
+          </div>
         </div>
         <div class="overflow-auto flex-1">
           <table class="min-w-[1150px] w-full text-xs sm:text-sm">
@@ -2029,6 +2035,67 @@ body{
             modal.classList.remove('hidden');
             modal.classList.add('flex');
             if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
+        }
+
+        function buildLateNewWOWhatsAppText() {
+            const rows = getLateNewWorkOrders();
+            const referenceLabel = woDashboardReferenceTime
+                ? formatWOUploadTime(woDashboardReferenceTime.toISOString())
+                : '-';
+            const lines = [
+                '*MONITORING WO NEW TERLAMBAT*',
+                '*MORA REPUBLIC • SURABAYA 2*',
+                'Update dashboard: ' + referenceLabel,
+                'Jumlah: ' + rows.length + ' WO',
+                'Filter: mengikuti filter aktif pada dashboard',
+                ''
+            ];
+            if (!rows.length) {
+                lines.push('Tidak ada WO NEW terlambat pada filter aktif.');
+            } else {
+                rows.forEach((wo, index) => {
+                    lines.push(
+                        '*' + (index + 1) + '. ' + (wo.workOrderNumber || '-') + '*',
+                        'CID: ' + (wo.customerId || '-'),
+                        'Pelanggan: ' + (wo.endUserName || '-'),
+                        'ASM: ' + (wo.asmName || '-'),
+                        'AE: ' + (wo.salesName || '-'),
+                        'Area: ' + (getEffectiveArea(wo) || '-'),
+                        'IKR: ' + (wo.contractorName || '-'),
+                        'Appointment: ' + (normalizeAppointmentDate(wo.appointmentDate) || '-') ,
+                        'Slot: ' + (wo.slotTime || '-'),
+                        'Terlambat: ' + formatLateDuration(wo._lateMinutes),
+                        ''
+                    );
+                });
+            }
+            lines.push('Mohon tindak lanjut WO yang melewati slot appointment.');
+            return lines.join('\\n');
+        }
+
+        async function copyLateNewWOWhatsApp() {
+            const text = buildLateNewWOWhatsAppText();
+            const status = document.getElementById('late-new-wo-copy-status');
+            try {
+                if (navigator.clipboard && window.isSecureContext) {
+                    await navigator.clipboard.writeText(text);
+                } else {
+                    const area = document.createElement('textarea');
+                    area.value = text;
+                    area.setAttribute('readonly', '');
+                    area.style.position = 'fixed';
+                    area.style.opacity = '0';
+                    area.style.pointerEvents = 'none';
+                    document.body.appendChild(area);
+                    area.select();
+                    const copied = document.execCommand('copy');
+                    area.remove();
+                    if (!copied) throw new Error('Clipboard tidak tersedia');
+                }
+                if (status) status.textContent = 'Teks WA berhasil disalin';
+            } catch (error) {
+                if (status) status.textContent = 'Gagal menyalin. Coba izinkan akses clipboard.';
+            }
         }
 
         function closeLateNewWOModal() {
