@@ -4410,6 +4410,7 @@ async function moraChunkUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
 <!-- Daily Motivation Poster Modal with WhatsApp sharing -->
 <div
   id="posterModalOverlay"
+  style="display:none !important; visibility:hidden !important; pointer-events:none !important;"
   class="fixed inset-0 flex items-center justify-center bg-black/80 backdrop-blur-xs"
   role="dialog"
   aria-modal="true"
@@ -4429,7 +4430,7 @@ async function moraChunkUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
     >&times;</button>
     <img
       id="dailyPosterImg"
-      src="https://raw.githubusercontent.com/dashboard-surabaya-2/katalog-poster/main/assets/poster-2026-11-29.webp"
+      data-poster-src="https://raw.githubusercontent.com/dashboard-surabaya-2/katalog-poster/main/assets/poster-2026-11-29.webp"
       alt="Poster Motivasi Harian MoraRepublic Surabaya 2"
       style="display: block; width: auto; height: auto; max-width: min(95vw, 720px); max-height: calc(94dvh - 145px); object-fit: contain;"
     />
@@ -4574,6 +4575,9 @@ async function moraChunkUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
     }
 
     function showPosterModal() {
+      // Poster motivasi dinonaktifkan permanen sesuai permintaan pengguna.
+      forceClosePosterModal();
+      return;
       const overlay = document.getElementById('posterModalOverlay');
       if (!overlay) return;
       stopAutoClose();
