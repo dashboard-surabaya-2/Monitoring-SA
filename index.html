@@ -20,6 +20,7 @@
     window.MORA_DAILY_POSTER_POPUP_ENABLED = false; // HOLD sementara; ubah ke true untuk mengaktifkan kembali.
     try { if (localStorage.getItem('moraRepublic:theme') === 'dark') document.documentElement.classList.add('dark'); } catch (error) {}
     const MAIN_DASHBOARD_STORAGE_KEY = 'moraRepublic:lastMainDashboard';
+    (function(){ const d=new URLSearchParams(location.search).get('dashboard'); const r={so:'./monitoring-sales-order.html',wo:'./monitoring-wo.html',ctj:'./monitoring-ctj.html'}; if(r[d]) location.replace(r[d]); else if(d==='sa') history.replaceState(null,'',location.pathname); })();
 
     function getSavedMainDashboard() {
       try {
@@ -30,8 +31,7 @@
           localStorage.setItem(MAIN_DASHBOARD_STORAGE_KEY, requested);
           return requested;
         }
-        const saved = localStorage.getItem(MAIN_DASHBOARD_STORAGE_KEY);
-        if (['sa', 'ctj', 'wo', 'so'].includes(saved)) return saved;
+        // Halaman utama hanya menjadi dashboard SA; dashboard lain dibuka sebagai halaman mandiri.
         return 'sa';
       } catch (error) {
         return 'sa';
@@ -433,16 +433,16 @@ html.mora-dialog-open,html.mora-dialog-open body{
 
     <!-- NAVIGASI DASHBOARD UTAMA -->
     <nav class="mt-4 mb-5 flex flex-wrap gap-2 no-print" aria-label="Navigasi dashboard">
-      <a id="mainTabSA" href="./index.html?dashboard=sa" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchMainDashboard('sa'); }" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-indigo-600 text-white shadow-lg shadow-indigo-600/20 transition" style="text-decoration:none;">
+      <a id="mainTabSA" href="./index.html" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-indigo-600 text-white shadow-lg shadow-indigo-600/20 transition" style="text-decoration:none;">
         <span class="mr-1.5">📊</span> Performa SA & Paid/Unpaid
       </a>
-      <a id="mainTabWO" href="./index.html?dashboard=wo" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchMainDashboard('wo'); }" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 transition" style="text-decoration:none;">
+      <a id="mainTabWO" href="./monitoring-wo.html" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 transition" style="text-decoration:none;">
         <span class="mr-1.5">🛠️</span> Monitoring WO
       </a>
-      <a id="mainTabCTJ" href="./index.html?dashboard=ctj" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchMainDashboard('ctj'); }" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 transition" style="text-decoration:none;">
+      <a id="mainTabCTJ" href="./monitoring-ctj.html" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 transition" style="text-decoration:none;">
         <span class="mr-1.5">📍</span> Monitoring CTJ
       </a>
-      <a id="mainTabSO" href="./index.html?dashboard=so" onclick="if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) { event.preventDefault(); switchMainDashboard('so'); }" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 transition" style="text-decoration:none;">
+      <a id="mainTabSO" href="./monitoring-sales-order.html" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 transition" style="text-decoration:none;">
         <span class="mr-1.5">🧾</span> Monitoring Sales Order
       </a>
     </nav>
