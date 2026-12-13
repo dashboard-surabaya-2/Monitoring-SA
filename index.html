@@ -1699,6 +1699,14 @@ body{
       }).join('') || `<tr><td colspan="6" class="py-6 text-center text-slate-400">Belum ada data AE aktif bulan ini.</td></tr>`;
     }
 
+    // Pemetaan resmi ASM baru BSM Benny Hadiawan berdasarkan kode AE.
+    const IZZA_AE_CODES = new Set(['6337731','6337734','6338386']);
+    const IZZA_ASM_NAME = 'Muhammad Izza Mahendra Krisna Putra';
+    function resolveCurrentASM(row) {
+      const code = String(row?.sales_agent_code || '').trim();
+      return IZZA_AE_CODES.has(code) ? IZZA_ASM_NAME : (row?.asm_name || '-');
+    }
+
     function getAEPerformanceRows() {
       const TARGET_PER_AE = 15;
       const grouped = {};
@@ -1742,7 +1750,7 @@ body{
           };
         }
         const item = grouped[key];
-        item.asm = r.asm_name || item.asm;
+        item.asm = resolveCurrentASM(r) || item.asm;
         item.ae = r.sales_agent_name || item.ae;
         item.aeCode = r.sales_agent_code || item.aeCode;
         const d = extractDay(r.service_activation_date);
@@ -3379,8 +3387,9 @@ window.addEventListener("load",()=>{
       if(grouped[key])grouped[key].comparisonSA++;
     });
     now.forEach(row=>{
-      const key=normalizeRankName(row.asm_name);
-      if(grouped[key])grouped[key].total++;
+      const key=normalizeRankName(resolveCurrentASM(row));
+      if(!grouped[key])grouped[key]={rankName:resolveCurrentASM(row),total:0,comparisonSA:0,target:0};
+      grouped[key].total++;
     });
     aeRanking.forEach(row=>{
       const key=normalizeRankName(row.asm);
