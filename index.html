@@ -2739,7 +2739,7 @@ body{
   aria-modal="true"
   aria-label="Poster Motivasi Harian"
   aria-hidden="true"
-  style="position: fixed; inset: 0; z-index: 2147483647; display: none; align-items: center; justify-content: center; padding: clamp(8px, 2vw, 24px); background: rgba(0, 0, 0, 0.82); cursor: pointer;"
+  style="position: fixed; inset: 0; z-index: 2147483647; display: none !important; visibility: hidden !important; pointer-events: none !important; align-items: center; justify-content: center; padding: clamp(8px, 2vw, 24px); background: rgba(0, 0, 0, 0.82); cursor: pointer;"
 >
   <div
     id="posterModalCard"
@@ -2753,7 +2753,6 @@ body{
     >&times;</button>
     <img
       id="dailyPosterImg"
-      src="https://raw.githubusercontent.com/dashboard-surabaya-2/katalog-poster/main/assets/poster-2026-11-29.webp"
       alt="Poster Motivasi Harian MoraRepublic Surabaya 2"
       style="display: block; width: auto; height: auto; max-width: min(95vw, 720px); max-height: calc(94dvh - 145px); object-fit: contain;"
     />
