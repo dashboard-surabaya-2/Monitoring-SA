@@ -3388,7 +3388,7 @@ window.addEventListener("load",()=>{
     });
     // ASM baru resmi BSM Benny Hadiawan tetap tampil meskipun belum
     // memiliki histori EOM bulan lalu atau belum ada transaksi SA.
-    const selectedBSM=normalizeRankName($('filterBSM')?.value||'ALL');
+    const selectedBSM=normalizeRankName($('filterBSM')?.value||'ALL').replace(/[^a-z0-9]/g,'');
     if(selectedBSM==='bennyhadiawan'){
       const newAsmName='Muhammad Izza Mahendra Krisna Putra';
       const newAsmKey=normalizeRankName(newAsmName);
