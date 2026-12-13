@@ -174,6 +174,24 @@ html.mora-dialog-open,html.mora-dialog-open body{overscroll-behavior:none!import
 .mora-modal-panel-scroll{max-height:calc(100dvh - 16px)!important;overflow-y:auto!important;overflow-x:auto!important;-webkit-overflow-scrolling:touch!important;overscroll-behavior:contain!important;touch-action:pan-x pan-y!important;min-height:0!important}
 .mora-modal-overlay-scroll{overflow:hidden!important;overscroll-behavior:contain!important;touch-action:pan-y!important}
 </style>
+<style id="mora-scroll-chain-overrides">
+/* Scroll chaining: inner tables and panels hand vertical scrolling to the page at their edges. */
+.overflow-y-auto,.overflow-auto,[class*="overflow-y-auto"],[class*="overflow-auto"],
+.mora-modal-panel-scroll{
+  overscroll-behavior-y:auto!important;
+  -webkit-overflow-scrolling:touch!important;
+}
+.mora-modal-overlay-scroll{
+  overflow-y:auto!important;
+  overflow-x:hidden!important;
+  overscroll-behavior-y:auto!important;
+  touch-action:pan-y!important;
+}
+html.mora-dialog-open,html.mora-dialog-open body{
+  overflow-y:auto!important;
+  overscroll-behavior-y:auto!important;
+}
+</style>
 </head>
 <body class="antialiased selection:bg-indigo-600 selection:text-white">
     <!-- Navigasi cepat antar-dashboard untuk HP -->
@@ -2944,20 +2962,19 @@ async function moraChunkUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
         })();
 </script>
 
-<!-- MORA POPUP SCROLL CONTROL: background stays fixed while the full popup can scroll -->
+<!-- MORA POPUP SCROLL CHAIN: scroll continues to the dashboard at inner scroll boundaries -->
 <script>
 (function(){
-  if(window.__moraPopupScrollControlInstalled)return;
-  window.__moraPopupScrollControlInstalled=true;
-  const html=document.documentElement,body=document.body;
-  let locked=false,savedY=0;
-  const visible=el=>{if(!el||el.classList.contains('hidden')||el.hidden)return false;const s=getComputedStyle(el);return s.display!=='none'&&s.visibility!=='hidden'&&s.pointerEvents!=='none';};
-  function findOverlays(){
-    return Array.from(document.querySelectorAll('.fixed.inset-0,[role="dialog"]')).filter(el=>visible(el)&&!el.closest('.pointer-events-none'));
-  }
+  if(window.__moraPopupScrollChainInstalled)return;
+  window.__moraPopupScrollChainInstalled=true;
+  const visible=el=>{
+    if(!el||el.classList.contains('hidden')||el.hidden)return false;
+    const s=getComputedStyle(el);
+    return s.display!=='none'&&s.visibility!=='hidden'&&s.pointerEvents!=='none';
+  };
   function apply(){
-    const overlays=findOverlays();
-    overlays.forEach(overlay=>{
+    document.querySelectorAll('.fixed.inset-0,[role="dialog"]').forEach(overlay=>{
+      if(!visible(overlay)||overlay.closest('.pointer-events-none'))return;
       overlay.classList.add('mora-modal-overlay-scroll');
       const panel=overlay.firstElementChild;
       if(panel){
@@ -2965,59 +2982,30 @@ async function moraChunkUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
         panel.style.setProperty('max-height','calc(100dvh - 16px)','important');
         panel.style.setProperty('overflow-y','auto','important');
         panel.style.setProperty('-webkit-overflow-scrolling','touch','important');
-        panel.style.setProperty('overscroll-behavior','contain','important');
+        panel.style.setProperty('overscroll-behavior-y','auto','important');
         panel.style.setProperty('touch-action','pan-x pan-y','important');
       }
     });
-    if(overlays.length&&!locked){
-      savedY=window.scrollY||window.pageYOffset||0;
-      body.style.setProperty('position','fixed','important');
-      body.style.setProperty('top',(-savedY)+'px','important');
-      body.style.setProperty('left','0','important');
-      body.style.setProperty('right','0','important');
-      body.style.setProperty('width','100%','important');
-      html.classList.add('mora-dialog-open');locked=true;
-    }else if(!overlays.length&&locked){
-      body.style.removeProperty('position');body.style.removeProperty('top');
-      body.style.removeProperty('left');body.style.removeProperty('right');body.style.removeProperty('width');
-      html.classList.remove('mora-dialog-open');locked=false;
-      window.scrollTo(0,savedY);
-    }
   }
-  document.addEventListener('touchmove',function(event){
-    if(!locked)return;
-    const panel=event.target&&event.target.closest&&event.target.closest('.mora-modal-panel-scroll');
-    if(!panel)event.preventDefault();
-  },{passive:false});
-  document.addEventListener('wheel',function(event){
-    if(locked&&!(event.target&&event.target.closest&&event.target.closest('.mora-modal-panel-scroll')))event.preventDefault();
-  },{passive:false});
-  let applyFrame=0;
-  function scheduleApply(){
-    if(applyFrame)return;
-    applyFrame=requestAnimationFrame(()=>{applyFrame=0;apply();});
+  let frame=0;
+  function schedule(){
+    if(frame)return;
+    frame=requestAnimationFrame(()=>{frame=0;apply();});
   }
   const isOverlayNode=node=>!!(node&&node.nodeType===1&&(
     (node.matches&&node.matches('.fixed.inset-0,[role="dialog"]'))||
     (node.querySelector&&node.querySelector('.fixed.inset-0,[role="dialog"]'))
   ));
   const observer=new MutationObserver(records=>{
-    const relevant=records.some(record=>{
-      if(record.type==='childList'){
-        return Array.from(record.addedNodes).some(isOverlayNode)||
-          Array.from(record.removedNodes).some(isOverlayNode);
-      }
+    if(records.some(record=>{
+      if(record.type==='childList')return Array.from(record.addedNodes).some(isOverlayNode)||Array.from(record.removedNodes).some(isOverlayNode);
       const target=record.target;
-      return !!(target&&(
-        (target.matches&&target.matches('.fixed.inset-0,[role="dialog"]'))||
-        (target.closest&&target.closest('.fixed.inset-0,[role="dialog"]'))
-      ));
-    });
-    if(relevant)scheduleApply();
+      return !!(target&&((target.matches&&target.matches('.fixed.inset-0,[role="dialog"]'))||(target.closest&&target.closest('.fixed.inset-0,[role="dialog"]'))));
+    }))schedule();
   });
   observer.observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['class','aria-hidden','hidden']});
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',scheduleApply);else scheduleApply();
-  window.addEventListener('resize',scheduleApply,{passive:true});
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',schedule);else schedule();
+  window.addEventListener('resize',schedule,{passive:true});
 })();
 </script>
 
