@@ -288,55 +288,55 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
 </style>
 
 <style id="mora-nav-auto-hide">
-/* Navigasi muncul saat scroll, tersembunyi saat diam, selalu tampil di posisi paling atas. */
-nav[aria-label="Navigasi dashboard"].mobile-dashboard-nav{
-  position:sticky!important;top:0!important;z-index:80!important;
+.mobile-dashboard-nav{
+  position:sticky!important;top:0!important;z-index:999!important;
   transform:translateY(0)!important;opacity:1!important;visibility:visible!important;
-  transition:transform .24s ease,opacity .24s ease,visibility .24s ease!important;
+  pointer-events:auto!important;
+  transition:transform .22s ease,opacity .22s ease,visibility .22s ease!important;
   will-change:transform,opacity;
 }
-nav[aria-label="Navigasi dashboard"].mobile-dashboard-nav.mora-nav-hidden{
-  transform:translateY(calc(-100% - 8px))!important;
-  opacity:0!important;visibility:hidden!important;pointer-events:none!important;
+.mobile-dashboard-nav.mora-nav-hidden{
+  transform:translateY(-115%)!important;opacity:0!important;
+  visibility:hidden!important;pointer-events:none!important;
 }
-nav[aria-label="Navigasi dashboard"].mobile-dashboard-nav.mora-nav-visible{
-  transform:translateY(0)!important;opacity:1!important;visibility:visible!important;pointer-events:auto!important;
+.mobile-dashboard-nav.mora-nav-visible{
+  transform:translateY(0)!important;opacity:1!important;
+  visibility:visible!important;pointer-events:auto!important;
 }
-@media(prefers-reduced-motion:reduce){nav[aria-label="Navigasi dashboard"].mobile-dashboard-nav{transition:none!important}}
+@media(prefers-reduced-motion:reduce){.mobile-dashboard-nav{transition:none!important}}
 </style>
 <script id="mora-nav-auto-hide-script">
 (function(){
   function initMoraAutoHideNav(){
-    const nav=document.querySelector('nav[aria-label="Navigasi dashboard"]');
+    var nav=document.querySelector('.mobile-dashboard-nav, nav[aria-label="Navigasi dashboard"]');
     if(!nav||nav.dataset.moraAutoHideReady==="1")return;
     nav.classList.add('mobile-dashboard-nav');
     nav.dataset.moraAutoHideReady="1";
-    let hideTimer=0;
-    function showTemporarily(){
-      if(window.scrollY<=8){
-        clearTimeout(hideTimer);
-        nav.classList.remove('mora-nav-hidden');
-        nav.classList.add('mora-nav-visible');
-        return;
-      }
+    var timer=0;
+    function atDocumentTop(target){
+      var pageTop=(window.scrollY||document.documentElement.scrollTop||0)<=8;
+      var isPageScroller=!target||target===document||target===document.documentElement||
+        target===document.body||target===document.scrollingElement||target===window;
+      return pageTop&&isPageScroller;
+    }
+    function reveal(target){
       nav.classList.remove('mora-nav-hidden');
       nav.classList.add('mora-nav-visible');
-      clearTimeout(hideTimer);
-      hideTimer=window.setTimeout(function(){
-        if(window.scrollY>8)nav.classList.add('mora-nav-hidden');
-      },2300);
+      clearTimeout(timer);
+      if(atDocumentTop(target))return;
+      timer=window.setTimeout(function(){
+        nav.classList.remove('mora-nav-visible');
+        nav.classList.add('mora-nav-hidden');
+      },2500);
     }
-    function onScroll(){
-      if(window.scrollY<=8){
-        clearTimeout(hideTimer);
-        nav.classList.remove('mora-nav-hidden');
-        nav.classList.add('mora-nav-visible');
-      }else showTemporarily();
-    }
-    window.addEventListener('scroll',onScroll,{passive:true});
-    document.addEventListener('scroll',showTemporarily,{passive:true,capture:true});
-    window.addEventListener('pageshow',onScroll,{passive:true});
-    onScroll();
+    function onCapturedScroll(event){reveal(event.target);}
+    function onPageScroll(){reveal(document.scrollingElement);}
+    nav.classList.remove('mora-nav-hidden');
+    nav.classList.add('mora-nav-visible');
+    document.addEventListener('scroll',onCapturedScroll,{passive:true,capture:true});
+    window.addEventListener('scroll',onPageScroll,{passive:true});
+    window.addEventListener('pageshow',onPageScroll,{passive:true});
+    window.addEventListener('resize',onPageScroll,{passive:true});
   }
   if(document.readyState==="loading")document.addEventListener('DOMContentLoaded',initMoraAutoHideNav,{once:true});
   else initMoraAutoHideNav();
