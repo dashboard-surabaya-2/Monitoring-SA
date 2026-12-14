@@ -3487,8 +3487,19 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
             return getDailyWOBackground();
         }
 
+        function getCurrentWOReportRows() {
+            // Ambil ulang data dari sumber utama agar report tidak gagal saat
+            // filteredWorkOrders tertinggal/kosong sementara UI masih menampilkan hasil filter.
+            const source = Array.isArray(rawWorkOrders) ? rawWorkOrders : [];
+            if (typeof getFilterCriteria === 'function' && typeof matchesCriteria === 'function') {
+                const criteria = getFilterCriteria();
+                return source.filter(item => matchesCriteria(item, criteria, false));
+            }
+            return Array.isArray(filteredWorkOrders) ? filteredWorkOrders : [];
+        }
+
         async function buildWOInfographic() {
-            const rows = Array.isArray(filteredWorkOrders) ? filteredWorkOrders : [];
+            const rows = getCurrentWOReportRows();
             const total = rows.length;
             const status = { 'Completed':0, 'New':0, 'In Progress':0, 'Unsuccessful':0, 'Cancelled':0, 'Other':0, 'Unknown':0 };
             const areas = {};
@@ -3854,7 +3865,8 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
 
         async function captureDashboardImage() {
             const button=document.getElementById('btn-capture-dashboard');
-            if(!filteredWorkOrders || !filteredWorkOrders.length){showToast('Tidak ada data WO pada filter aktif.','error');return;}
+            const reportRows = getCurrentWOReportRows();
+            if(!reportRows.length){showToast('Tidak ada data WO pada filter aktif. Periksa kembali filter BSM/ASM/AE/tanggal.','error');return;}
             const old=button?button.innerHTML:'';
             if(button){button.disabled=true;button.innerHTML='<span>Menyusun laporan...</span>';}
             try {
