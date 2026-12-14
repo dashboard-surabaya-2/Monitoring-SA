@@ -389,6 +389,22 @@ html.mora-dialog-open,html.mora-dialog-open body{
   <div class="relative z-10 max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
     
     <!-- Header -->
+        <!-- NAVIGASI DASHBOARD UTAMA -->
+    <nav class="mt-4 mb-5 flex flex-wrap gap-2 no-print" aria-label="Navigasi dashboard">
+      <a id="mainTabSA" href="../monitoring-sa/" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-indigo-600 text-white shadow-lg shadow-indigo-600/20 transition" style="text-decoration:none;">
+        <span class="mr-1.5">📊</span> Performa SA & Paid/Unpaid
+      </a>
+      <a id="mainTabWO" href="../monitoring-wo/" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 transition" style="text-decoration:none;">
+        <span class="mr-1.5">🛠️</span> Monitoring WO
+      </a>
+      <a id="mainTabCTJ" href="../monitoring-ctj/" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 transition" style="text-decoration:none;">
+        <span class="mr-1.5">📍</span> Monitoring CTJ
+      </a>
+      <a id="mainTabSO" href="../monitoring-so/" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 transition" style="text-decoration:none;">
+        <span class="mr-1.5">🧾</span> Monitoring Sales Order
+      </a>
+    </nav>
+
     <header class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-6 border-b border-slate-200 dark:border-slate-800/80">
       <div class="flex items-start sm:items-center gap-3.5 sm:gap-4">
         <div class="flex-shrink-0 flex items-center justify-center rounded-2xl bg-white dark:bg-slate-900/95 border border-slate-200/90 dark:border-indigo-500/30 shadow-md shadow-indigo-500/10 p-1.5">
@@ -431,21 +447,7 @@ html.mora-dialog-open,html.mora-dialog-open body{
       </div>
     </header>
 
-    <!-- NAVIGASI DASHBOARD UTAMA -->
-    <nav class="mt-4 mb-5 flex flex-wrap gap-2 no-print" aria-label="Navigasi dashboard">
-      <a id="mainTabSA" href="../monitoring-sa/" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-indigo-600 text-white shadow-lg shadow-indigo-600/20 transition" style="text-decoration:none;">
-        <span class="mr-1.5">📊</span> Performa SA & Paid/Unpaid
-      </a>
-      <a id="mainTabWO" href="../monitoring-wo/" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 transition" style="text-decoration:none;">
-        <span class="mr-1.5">🛠️</span> Monitoring WO
-      </a>
-      <a id="mainTabCTJ" href="../monitoring-ctj/" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 transition" style="text-decoration:none;">
-        <span class="mr-1.5">📍</span> Monitoring CTJ
-      </a>
-      <a id="mainTabSO" href="../monitoring-so/" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 transition" style="text-decoration:none;">
-        <span class="mr-1.5">🧾</span> Monitoring Sales Order
-      </a>
-    </nav>
+
 
     <section id="mainCTJView" class="hidden mt-4 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-white min-h-[85vh]">
       <iframe
