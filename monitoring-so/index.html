@@ -195,6 +195,38 @@ html.mora-dialog-open,html.mora-dialog-open body{
 .mobile-dashboard-nav a.active{background:#e0e7ff;color:#4338ca}
 @media(max-width:380px){.mobile-dashboard-nav a small{font-size:.58rem}.mobile-dashboard-nav{gap:.1rem;padding:.35rem .2rem}}
 </style>
+
+<style id="mora-unified-scroll-fix">
+/* Unified mobile scroll: allow vertical gestures to reach the page instead of trapping them in nested tables. */
+html, body { min-height:100%; -webkit-text-size-adjust:100%; }
+body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-y pinch-zoom!important; }
+/* Scrollable content areas: native scrolling remains enabled, and vertical scroll chaining is not blocked. */
+.overflow-y-auto, .overflow-auto, [class*="overflow-y-auto"], [class*="overflow-auto"],
+.mora-modal-panel-scroll, .mora-modal-overlay-scroll {
+  -webkit-overflow-scrolling:touch!important;
+  overscroll-behavior-y:auto!important;
+  touch-action:pan-x pan-y pinch-zoom!important;
+  min-height:0;
+}
+/* Horizontal table wrappers keep horizontal swipe, while vertical swipe passes through to the page/modal. */
+.overflow-x-auto, [class*="overflow-x-auto"] {
+  max-width:100%; min-width:0;
+  -webkit-overflow-scrolling:touch!important;
+  overscroll-behavior-x:contain!important;
+  overscroll-behavior-y:auto!important;
+  touch-action:pan-x pan-y pinch-zoom!important;
+}
+/* Modal panels can scroll in both directions without creating a second trapped vertical scroller. */
+.fixed.inset-0 > div, [role="dialog"] > div {
+  min-height:0;
+}
+.fixed.inset-0 .overflow-y-auto, [role="dialog"] .overflow-y-auto {
+  min-height:0!important;
+  -webkit-overflow-scrolling:touch!important;
+  overscroll-behavior-y:auto!important;
+  touch-action:pan-x pan-y pinch-zoom!important;
+}
+</style>
 </head>
 <body class="antialiased selection:bg-indigo-600 selection:text-white">
 <!-- Navigasi cepat antar-dashboard untuk HP -->
