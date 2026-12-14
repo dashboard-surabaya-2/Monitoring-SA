@@ -3574,17 +3574,46 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
             ctx.setTransform(SCALE,0,0,SCALE,0,0);
 
             if (document.fonts && document.fonts.ready) await document.fonts.ready;
-            const bgUrl = await loadWOReportBackground();
-            const bgImage = new Image();
-            bgImage.crossOrigin = 'anonymous';
-            bgImage.src = bgUrl + (bgUrl.includes('?') ? '&' : '?') + 'v=1';
-            await new Promise((resolve,reject) => {
-                bgImage.onload = resolve;
-                bgImage.onerror = () => reject(new Error('Background report gagal dimuat: ' + bgUrl));
-            });
-            const coverScale = Math.max(W / bgImage.width, H / bgImage.height);
-            const drawW = bgImage.width * coverScale, drawH = bgImage.height * coverScale;
-            ctx.drawImage(bgImage,(W-drawW)/2,(H-drawH)/2,drawW,drawH);
+            // Background gambar eksternal bersifat opsional. Jika aset belum terdeploy,
+            // gagal CORS, atau jaringan HP memblokirnya, laporan tetap dibuat dengan latar premium.
+            let backgroundLoaded = false;
+            let bgUrl = '';
+            try {
+                bgUrl = await loadWOReportBackground();
+                const bgImage = new Image();
+                bgImage.crossOrigin = 'anonymous';
+                bgImage.src = bgUrl + (bgUrl.includes('?') ? '&' : '?') + 'v=1';
+                await new Promise((resolve,reject) => {
+                    const timer = setTimeout(() => reject(new Error('Background timeout')), 9000);
+                    bgImage.onload = () => { clearTimeout(timer); resolve(); };
+                    bgImage.onerror = () => { clearTimeout(timer); reject(new Error('Background tidak tersedia')); };
+                });
+                const coverScale = Math.max(W / bgImage.width, H / bgImage.height);
+                const drawW = bgImage.width * coverScale, drawH = bgImage.height * coverScale;
+                ctx.drawImage(bgImage,(W-drawW)/2,(H-drawH)/2,drawW,drawH);
+                backgroundLoaded = true;
+            } catch (backgroundError) {
+                console.warn('Background WO tidak tersedia; memakai background canvas bawaan:', bgUrl, backgroundError);
+                const fallback = ctx.createLinearGradient(0,0,W,H);
+                fallback.addColorStop(0,'#071a36');
+                fallback.addColorStop(.48,'#172554');
+                fallback.addColorStop(1,'#3b0764');
+                ctx.fillStyle = fallback;
+                ctx.fillRect(0,0,W,H);
+                // Motif cahaya abstrak agar fallback tetap terlihat seperti report premium.
+                for (let i=0;i<9;i++) {
+                    const x=(i*233+120)%W, y=(i*137+80)%H, radius=110+(i%3)*55;
+                    const glow=ctx.createRadialGradient(x,y,0,x,y,radius);
+                    glow.addColorStop(0,'rgba(56,189,248,.16)');
+                    glow.addColorStop(1,'rgba(56,189,248,0)');
+                    ctx.fillStyle=glow;
+                    ctx.fillRect(x-radius,y-radius,radius*2,radius*2);
+                }
+                ctx.strokeStyle='rgba(255,255,255,.07)';
+                ctx.lineWidth=1;
+                for(let x=0;x<W;x+=64){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}
+                for(let y=0;y<H;y+=64){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+            }
 
             const fullShade = ctx.createLinearGradient(0,0,0,H);
             fullShade.addColorStop(0,'rgba(3,12,35,.48)');
