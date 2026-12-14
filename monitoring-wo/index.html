@@ -286,6 +286,62 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
   touch-action:pan-x pan-y pinch-zoom!important;
 }
 </style>
+
+<style id="mora-nav-auto-hide">
+/* Navigasi muncul saat scroll, tersembunyi saat diam, selalu tampil di posisi paling atas. */
+nav[aria-label="Navigasi dashboard"].mobile-dashboard-nav{
+  position:sticky!important;top:0!important;z-index:80!important;
+  transform:translateY(0)!important;opacity:1!important;visibility:visible!important;
+  transition:transform .24s ease,opacity .24s ease,visibility .24s ease!important;
+  will-change:transform,opacity;
+}
+nav[aria-label="Navigasi dashboard"].mobile-dashboard-nav.mora-nav-hidden{
+  transform:translateY(calc(-100% - 8px))!important;
+  opacity:0!important;visibility:hidden!important;pointer-events:none!important;
+}
+nav[aria-label="Navigasi dashboard"].mobile-dashboard-nav.mora-nav-visible{
+  transform:translateY(0)!important;opacity:1!important;visibility:visible!important;pointer-events:auto!important;
+}
+@media(prefers-reduced-motion:reduce){nav[aria-label="Navigasi dashboard"].mobile-dashboard-nav{transition:none!important}}
+</style>
+<script id="mora-nav-auto-hide-script">
+(function(){
+  function initMoraAutoHideNav(){
+    const nav=document.querySelector('nav[aria-label="Navigasi dashboard"]');
+    if(!nav||nav.dataset.moraAutoHideReady==="1")return;
+    nav.classList.add('mobile-dashboard-nav');
+    nav.dataset.moraAutoHideReady="1";
+    let hideTimer=0;
+    function showTemporarily(){
+      if(window.scrollY<=8){
+        clearTimeout(hideTimer);
+        nav.classList.remove('mora-nav-hidden');
+        nav.classList.add('mora-nav-visible');
+        return;
+      }
+      nav.classList.remove('mora-nav-hidden');
+      nav.classList.add('mora-nav-visible');
+      clearTimeout(hideTimer);
+      hideTimer=window.setTimeout(function(){
+        if(window.scrollY>8)nav.classList.add('mora-nav-hidden');
+      },2300);
+    }
+    function onScroll(){
+      if(window.scrollY<=8){
+        clearTimeout(hideTimer);
+        nav.classList.remove('mora-nav-hidden');
+        nav.classList.add('mora-nav-visible');
+      }else showTemporarily();
+    }
+    window.addEventListener('scroll',onScroll,{passive:true});
+    document.addEventListener('scroll',showTemporarily,{passive:true,capture:true});
+    window.addEventListener('pageshow',onScroll,{passive:true});
+    onScroll();
+  }
+  if(document.readyState==="loading")document.addEventListener('DOMContentLoaded',initMoraAutoHideNav,{once:true});
+  else initMoraAutoHideNav();
+})();
+</script>
 </head>
 <body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col">
 <!-- Navigasi cepat dashboard untuk HP -->
