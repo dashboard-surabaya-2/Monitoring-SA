@@ -419,7 +419,7 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
   will-change:transform,opacity;
 }
 .mobile-dashboard-nav.mora-nav-hidden{
-  transform:translateY(-115%)!important;opacity:0!important;
+  transform:translateY(115%)!important;opacity:0!important;
   visibility:hidden!important;pointer-events:none!important;
 }
 .mobile-dashboard-nav.mora-nav-visible{
@@ -436,30 +436,30 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
     nav.classList.add('mobile-dashboard-nav');
     nav.dataset.moraAutoHideReady="1";
     var timer=0;
-    function atDocumentTop(target){
-      var pageTop=(window.scrollY||document.documentElement.scrollTop||0)<=8;
-      var isPageScroller=!target||target===document||target===document.documentElement||
-        target===document.body||target===document.scrollingElement||target===window;
-      return pageTop&&isPageScroller;
-    }
-    function reveal(target){
+    function atPageTop(){return (window.scrollY||document.documentElement.scrollTop||0)<=8;}
+    function show(){
       nav.classList.remove('mora-nav-hidden');
       nav.classList.add('mora-nav-visible');
       clearTimeout(timer);
-      if(atDocumentTop(target))return;
+      if(atPageTop())return;
       timer=window.setTimeout(function(){
-        nav.classList.remove('mora-nav-visible');
-        nav.classList.add('mora-nav-hidden');
-      },2500);
+        if(!atPageTop()){
+          nav.classList.remove('mora-nav-visible');
+          nav.classList.add('mora-nav-hidden');
+        }
+      },2300);
     }
-    function onCapturedScroll(event){reveal(event.target);}
-    function onPageScroll(){reveal(document.scrollingElement);}
+    function onScroll(){show();}
+    function syncTop(){
+      if(atPageTop()){clearTimeout(timer);nav.classList.remove('mora-nav-hidden');nav.classList.add('mora-nav-visible');}
+    }
     nav.classList.remove('mora-nav-hidden');
     nav.classList.add('mora-nav-visible');
-    document.addEventListener('scroll',onCapturedScroll,{passive:true,capture:true});
-    window.addEventListener('scroll',onPageScroll,{passive:true});
-    window.addEventListener('pageshow',onPageScroll,{passive:true});
-    window.addEventListener('resize',onPageScroll,{passive:true});
+    document.addEventListener('scroll',onScroll,{passive:true,capture:true});
+    window.addEventListener('scroll',onScroll,{passive:true});
+    window.addEventListener('pageshow',syncTop,{passive:true});
+    window.addEventListener('resize',syncTop,{passive:true});
+    syncTop();
   }
   if(document.readyState==="loading")document.addEventListener('DOMContentLoaded',initMoraAutoHideNav,{once:true});
   else initMoraAutoHideNav();
@@ -467,26 +467,33 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
 </script>
 
 <style id="mora-nav-always-visible-mobile">
-/* Fix navigasi HP: selalu terlihat saat halaman digulir ke atas maupun ke bawah. */
+/* Navigasi bawah: tampil saat scroll, auto-hide setelah berhenti, selalu tampil di puncak halaman. */
 @media(max-width:768px){
-  body{padding-bottom:calc(82px + env(safe-area-inset-bottom, 0px))!important;}
+  body{padding-bottom:calc(104px + env(safe-area-inset-bottom, 0px))!important;}
   .mobile-dashboard-nav{
-    display:flex!important;position:fixed!important;left:0!important;right:0!important;
-    top:auto!important;bottom:calc(8px + env(safe-area-inset-bottom, 0px))!important;
-    width:100%!important;z-index:2147483000!important;
-    transform:translateY(0)!important;opacity:1!important;visibility:visible!important;
-    pointer-events:auto!important;margin:0!important;
-    background:rgba(255,255,255,.98)!important;
-    border:1px solid rgba(148,163,184,.35)!important;
-    border-radius:14px!important;box-shadow:0 8px 28px rgba(15,23,42,.22)!important;
-    backdrop-filter:blur(14px)!important;
-  }
-  .mobile-dashboard-nav.mora-nav-hidden,.mobile-dashboard-nav.is-hidden{
+    display:flex!important;position:fixed!important;
+    left:12px!important;right:12px!important;bottom:12px!important;
+    top:auto!important;width:auto!important;max-width:none!important;
+    z-index:2147483000!important;margin:0!important;
     transform:translateY(0)!important;opacity:1!important;visibility:visible!important;
     pointer-events:auto!important;
+    background:rgba(255,255,255,.98)!important;
+    border:1px solid rgba(148,163,184,.35)!important;
+    border-radius:18px!important;box-shadow:0 8px 28px rgba(15,23,42,.22)!important;
+    backdrop-filter:blur(14px)!important;
+    transition:transform .22s ease,opacity .22s ease,visibility .22s ease!important;
+    will-change:transform,opacity;
+  }
+  .mobile-dashboard-nav.mora-nav-hidden,.mobile-dashboard-nav.is-hidden{
+    transform:translateY(calc(100% + 24px))!important;
+    opacity:0!important;visibility:hidden!important;pointer-events:none!important;
+  }
+  .mobile-dashboard-nav.mora-nav-visible{
+    transform:translateY(0)!important;opacity:1!important;visibility:visible!important;pointer-events:auto!important;
   }
   html.dark .mobile-dashboard-nav{background:rgba(15,23,42,.98)!important;border-color:#334155!important;}
 }
+@media(prefers-reduced-motion:reduce){.mobile-dashboard-nav{transition:none!important}}
 </style>
 </head>
 <body class="bg-slate-50 text-slate-900 dark:bg-[#080d1a] dark:text-slate-100 min-h-screen relative overflow-x-hidden">
