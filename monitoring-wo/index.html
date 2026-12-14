@@ -951,7 +951,7 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
           <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
             <div>
               <h3 class="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2"><i data-lucide="trophy" class="w-5 h-5 text-blue-600"></i>Ranking BSM WO Terbanyak</h3>
-              <p class="text-xs text-slate-500 mt-1">Ranking tetap untuk 3 BSM; dihitung dari seluruh data WO dan tidak terpengaruh filter utama</p>
+              <p class="text-xs text-slate-500 mt-1">Ranking 3 BSM mengikuti filter tanggal, tetapi tidak terpengaruh filter BSM, ASM, atau AE</p>
             </div>
             <span id="bsm-ranking-total" class="text-xs font-bold text-slate-600 bg-slate-100 rounded-full px-3 py-1">0 BSM</span>
           </div>
@@ -2373,25 +2373,33 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
             const totalLabel = document.getElementById("bsm-ranking-total");
             if (!tbody || !tfoot) return;
 
-            // Ranking BSM independen dari seluruh filter dashboard: gunakan rawWorkOrders.
-            // Hanya tiga BSM resmi yang ditampilkan, termasuk jika nilainya nol.
+            // Ranking BSM mengikuti rentang tanggal aktif, tetapi mengabaikan
+            // filter BSM, ASM, AE, area, IKR, slot time, dan pencarian.
+            const activeCriteria = getFilterCriteria();
+            const dateCriteria = {
+                appointmentFrom: activeCriteria.appointmentFrom,
+                appointmentTo: activeCriteria.appointmentTo
+            };
             const fixedBSMs = [
                 "Benny Hadiawan",
                 "Dharmawan Efendi",
                 "Kaleb Finney Sitinjak"
             ];
-            const normalizeName = value => cleanText(value)
-                .replace(/\\s+/g, " ")
-                .trim()
-                .toLocaleLowerCase("id-ID");
             const stats = new Map(fixedBSMs.map(name => [
-                normalizeName(name),
+                normalizePersonKey(name),
                 {name,total:0,completed:0,progress:0,newCount:0,unsuccessful:0,cancelled:0}
             ]));
 
-            (Array.isArray(rawWorkOrders) ? rawWorkOrders : []).forEach(wo => {
-                const key = normalizeName(wo.bsmName || "");
-                const item = stats.get(key);
+            const dateScopedWorkOrders = (Array.isArray(rawWorkOrders) ? rawWorkOrders : [])
+                .filter(wo => {
+                    const appointmentDate = normalizeAppointmentDate(wo.appointmentDate);
+                    if (dateCriteria.appointmentFrom && (!appointmentDate || appointmentDate < dateCriteria.appointmentFrom)) return false;
+                    if (dateCriteria.appointmentTo && (!appointmentDate || appointmentDate > dateCriteria.appointmentTo)) return false;
+                    return true;
+                });
+
+            dateScopedWorkOrders.forEach(wo => {
+                const item = stats.get(normalizePersonKey(wo.bsmName || ""));
                 if (!item) return;
                 item.total++;
                 const status = normalizeStatus(wo.appointmentStatus || wo.statusWO || "");
