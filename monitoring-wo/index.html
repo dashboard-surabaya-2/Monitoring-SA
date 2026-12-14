@@ -951,7 +951,7 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
           <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
             <div>
               <h3 class="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2"><i data-lucide="trophy" class="w-5 h-5 text-blue-600"></i>Ranking BSM WO Terbanyak</h3>
-              <p class="text-xs text-slate-500 mt-1">Ranking berdasarkan Total WO; seluruh nilai KPI dihitung per BSM mengikuti filter aktif</p>
+              <p class="text-xs text-slate-500 mt-1">Ranking tetap untuk 3 BSM; dihitung dari seluruh data WO dan tidak terpengaruh filter utama</p>
             </div>
             <span id="bsm-ranking-total" class="text-xs font-bold text-slate-600 bg-slate-100 rounded-full px-3 py-1">0 BSM</span>
           </div>
@@ -2373,11 +2373,26 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
             const totalLabel = document.getElementById("bsm-ranking-total");
             if (!tbody || !tfoot) return;
 
-            const stats = new Map();
-            filteredWorkOrders.forEach(wo => {
-                const name = cleanText(wo.bsmName) || "Tidak diketahui";
-                if (!stats.has(name)) stats.set(name, {total:0,completed:0,progress:0,newCount:0,unsuccessful:0,cancelled:0});
-                const item = stats.get(name);
+            // Ranking BSM independen dari seluruh filter dashboard: gunakan rawWorkOrders.
+            // Hanya tiga BSM resmi yang ditampilkan, termasuk jika nilainya nol.
+            const fixedBSMs = [
+                "Benny Hadiawan",
+                "Dharmawan Efendi",
+                "Kaleb Finney Sitinjak"
+            ];
+            const normalizeName = value => cleanText(value)
+                .replace(/\\s+/g, " ")
+                .trim()
+                .toLocaleLowerCase("id-ID");
+            const stats = new Map(fixedBSMs.map(name => [
+                normalizeName(name),
+                {name,total:0,completed:0,progress:0,newCount:0,unsuccessful:0,cancelled:0}
+            ]));
+
+            (Array.isArray(rawWorkOrders) ? rawWorkOrders : []).forEach(wo => {
+                const key = normalizeName(wo.bsmName || "");
+                const item = stats.get(key);
+                if (!item) return;
                 item.total++;
                 const status = normalizeStatus(wo.appointmentStatus || wo.statusWO || "");
                 if (status === "Completed") item.completed++;
@@ -2387,18 +2402,14 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
                 else if (status === "Cancelled") item.cancelled++;
             });
 
-            const rows = Array.from(stats.entries()).map(([name,item]) => ({
-                name,...item,clean:item.completed+item.newCount+item.progress
-            })).sort((a,b) => b.total-a.total || a.name.localeCompare(b.name,"id"));
-            if (totalLabel) totalLabel.textContent = rows.length.toLocaleString("id-ID") + " BSM";
-            if (!rows.length) {
-                tbody.innerHTML = "<tr><td colspan='9' class='px-3 py-6 text-center text-slate-400'>Tidak ada data BSM pada filter aktif</td></tr>";
-                tfoot.innerHTML = "";
-                return;
-            }
+            const rows = Array.from(stats.values())
+                .map(item => ({...item,clean:item.completed+item.newCount+item.progress}))
+                .sort((a,b) => b.total-a.total || a.name.localeCompare(b.name,"id"));
 
+            if (totalLabel) totalLabel.textContent = fixedBSMs.length + " BSM";
             const fmt = value => Number(value || 0).toLocaleString("id-ID");
             const safe = value => String(value).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+
             tbody.innerHTML = rows.map((r,index) =>
                 "<tr class='hover:bg-blue-50/60 transition'>"+
                 "<td class='px-3 py-3 text-center font-extrabold "+(index<3?"text-amber-600":"text-slate-500")+"'>"+(index+1)+"</td>"+
