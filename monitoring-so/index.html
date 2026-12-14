@@ -82,10 +82,10 @@
         /* Navigasi antar-dashboard khusus layar HP */
         .mobile-dashboard-nav { display:none; }
         @media (max-width:640px) {
-            body { padding-bottom:calc(76px + env(safe-area-inset-bottom)) !important; }
+            body{padding-bottom:0!important;}
             .mobile-dashboard-nav {
                 display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.2rem;
-                position:fixed; left:0; right:0; bottom:0; z-index:80;
+                position:sticky; top:0; left:auto; right:auto; bottom:auto; z-index:80;
                 padding:.4rem .35rem calc(.4rem + env(safe-area-inset-bottom));
                 background:rgba(255,255,255,.97); border-top:1px solid #dbe2ea;
                 box-shadow:0 -5px 18px rgba(15,23,42,.10); backdrop-filter:blur(12px);
