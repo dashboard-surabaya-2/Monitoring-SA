@@ -946,6 +946,28 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
           </table></div>
         </section>
 
+        <!-- Ranking BSM WO Terbanyak -->
+        <section class="bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-6 shadow-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <h3 class="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2"><i data-lucide="trophy" class="w-5 h-5 text-blue-600"></i>Ranking BSM WO Terbanyak</h3>
+              <p class="text-xs text-slate-500 mt-1">Ranking berdasarkan Total WO; seluruh nilai KPI dihitung per BSM mengikuti filter aktif</p>
+            </div>
+            <span id="bsm-ranking-total" class="text-xs font-bold text-slate-600 bg-slate-100 rounded-full px-3 py-1">0 BSM</span>
+          </div>
+          <div class="overflow-x-auto rounded-xl border border-slate-200"><table class="w-full min-w-[1050px] text-sm text-left">
+            <thead class="bg-slate-100 text-slate-600 uppercase text-[11px] tracking-wider"><tr>
+              <th class="px-3 py-3 text-center">Rank</th><th class="px-3 py-3 min-w-[190px]">Nama BSM</th>
+              <th class="px-3 py-3 text-center">Total WO</th>
+              <th class="px-3 py-3 text-center">WO Bersih</th><th class="px-3 py-3 text-center">Completed</th>
+              <th class="px-3 py-3 text-center">New</th><th class="px-3 py-3 text-center">In Progress</th>
+              <th class="px-3 py-3 text-center">Cancelled</th><th class="px-3 py-3 text-center">Unsuccessful</th>
+            </tr></thead>
+            <tbody id="bsm-ranking-tbody" class="divide-y divide-slate-100"><tr><td colspan="9" class="px-3 py-6 text-center text-slate-400">Belum ada data BSM</td></tr></tbody>
+            <tfoot id="bsm-ranking-tfoot" class="bg-slate-900 text-white font-extrabold"></tfoot>
+          </table></div>
+        </section>
+
         <!-- 4. VISUALISASI GRAFIK (3 CHART.JS) -->
         <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <!-- Chart 1: Stacked Bar Status per Slot Time -->
@@ -2066,6 +2088,7 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
             renderKPICards();
             renderSlotClassificationTable();
             renderClusterRankingTable();
+            renderBSMRankingTable();
             renderCharts();
             renderDetailTable();
             populateWOMapFilters();
@@ -2334,6 +2357,64 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
                 ["total","clean","completed","newCount","progress","cancelled","unsuccessful"].forEach(k => sum[k]+=r[k]);
                 return sum;
             },{total:0,repTotal:0,clean:0,completed:0,newCount:0,progress:0,cancelled:0,unsuccessful:0});
+            tfoot.innerHTML = "<tr><td colspan='2' class='px-3 py-3 uppercase tracking-wider text-xs'>Grand Total</td>"+
+                "<td class='px-3 py-3 text-center'>"+fmt(totals.total)+"</td>"+
+                "<td class='px-3 py-3 text-center'>"+fmt(totals.clean)+"</td>"+
+                "<td class='px-3 py-3 text-center'>"+fmt(totals.completed)+"</td>"+
+                "<td class='px-3 py-3 text-center'>"+fmt(totals.newCount)+"</td>"+
+                "<td class='px-3 py-3 text-center'>"+fmt(totals.progress)+"</td>"+
+                "<td class='px-3 py-3 text-center'>"+fmt(totals.cancelled)+"</td>"+
+                "<td class='px-3 py-3 text-center'>"+fmt(totals.unsuccessful)+"</td></tr>";
+        }
+
+        function renderBSMRankingTable() {
+            const tbody = document.getElementById("bsm-ranking-tbody");
+            const tfoot = document.getElementById("bsm-ranking-tfoot");
+            const totalLabel = document.getElementById("bsm-ranking-total");
+            if (!tbody || !tfoot) return;
+
+            const stats = new Map();
+            filteredWorkOrders.forEach(wo => {
+                const name = cleanText(wo.bsmName) || "Tidak diketahui";
+                if (!stats.has(name)) stats.set(name, {total:0,completed:0,progress:0,newCount:0,unsuccessful:0,cancelled:0});
+                const item = stats.get(name);
+                item.total++;
+                const status = normalizeStatus(wo.appointmentStatus || wo.statusWO || "");
+                if (status === "Completed") item.completed++;
+                else if (status === "In Progress") item.progress++;
+                else if (status === "New") item.newCount++;
+                else if (status === "Unsuccessful") item.unsuccessful++;
+                else if (status === "Cancelled") item.cancelled++;
+            });
+
+            const rows = Array.from(stats.entries()).map(([name,item]) => ({
+                name,...item,clean:item.completed+item.newCount+item.progress
+            })).sort((a,b) => b.total-a.total || a.name.localeCompare(b.name,"id"));
+            if (totalLabel) totalLabel.textContent = rows.length.toLocaleString("id-ID") + " BSM";
+            if (!rows.length) {
+                tbody.innerHTML = "<tr><td colspan='9' class='px-3 py-6 text-center text-slate-400'>Tidak ada data BSM pada filter aktif</td></tr>";
+                tfoot.innerHTML = "";
+                return;
+            }
+
+            const fmt = value => Number(value || 0).toLocaleString("id-ID");
+            const safe = value => String(value).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+            tbody.innerHTML = rows.map((r,index) =>
+                "<tr class='hover:bg-blue-50/60 transition'>"+
+                "<td class='px-3 py-3 text-center font-extrabold "+(index<3?"text-amber-600":"text-slate-500")+"'>"+(index+1)+"</td>"+
+                "<td class='px-3 py-3 font-bold text-slate-800'>"+safe(r.name)+"</td>"+
+                "<td class='px-3 py-3 text-center font-extrabold text-amber-800'>"+fmt(r.total)+"</td>"+
+                "<td class='px-3 py-3 text-center font-bold text-cyan-700'>"+fmt(r.clean)+"</td>"+
+                "<td class='px-3 py-3 text-center font-bold text-emerald-700'>"+fmt(r.completed)+"</td>"+
+                "<td class='px-3 py-3 text-center font-semibold text-indigo-700'>"+fmt(r.newCount)+"</td>"+
+                "<td class='px-3 py-3 text-center font-semibold text-amber-700'>"+fmt(r.progress)+"</td>"+
+                "<td class='px-3 py-3 text-center font-semibold text-slate-600'>"+fmt(r.cancelled)+"</td>"+
+                "<td class='px-3 py-3 text-center font-semibold text-rose-700'>"+fmt(r.unsuccessful)+"</td></tr>").join("");
+
+            const totals = rows.reduce((sum,r) => {
+                ["total","clean","completed","newCount","progress","cancelled","unsuccessful"].forEach(k => sum[k]+=r[k]);
+                return sum;
+            },{total:0,clean:0,completed:0,newCount:0,progress:0,cancelled:0,unsuccessful:0});
             tfoot.innerHTML = "<tr><td colspan='2' class='px-3 py-3 uppercase tracking-wider text-xs'>Grand Total</td>"+
                 "<td class='px-3 py-3 text-center'>"+fmt(totals.total)+"</td>"+
                 "<td class='px-3 py-3 text-center'>"+fmt(totals.clean)+"</td>"+
