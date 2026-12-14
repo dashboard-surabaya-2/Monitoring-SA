@@ -4156,7 +4156,7 @@ async function moraChunkUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
         }
         async function loadWOMasterAreaMap() {
             // Master Mapping WO hanya dibaca dari file resmi di repository GitHub.
-            const response = await fetch('./wo-master-area-map.json', { cache: 'no-store' });
+            const response = await fetch('../wo-master-area-map.json', { cache: 'no-store' });
             if (!response.ok) throw new Error('Master Mapping WO GitHub tidak dapat dimuat (HTTP ' + response.status + ').');
             const mapping = await response.json();
             if (!mapping || typeof mapping !== 'object' || Array.isArray(mapping)) {
