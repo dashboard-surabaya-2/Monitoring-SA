@@ -2664,7 +2664,7 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
 
                 STANDARD_SLOTS.forEach(s => {
                     const items = filteredWorkOrders.filter(w => normalizeSlotTime(w.slotTime) === s.key);
-                    dComp.push(items.filter(w => normalizeStatus(w.appointmentStatus) === 'Completed').length);
+                    dComp.push(items.filter(w => getKPIWorkOrderStatus(w) === 'Completed').length);
                     dProg.push(items.filter(w => normalizeStatus(w.appointmentStatus) === 'In Progress').length);
                     dNew.push(items.filter(w => normalizeStatus(w.appointmentStatus) === 'New').length);
                     dUnsucc.push(items.filter(w => ['Unsuccessful'].includes(normalizeStatus(w.appointmentStatus))).length);
@@ -3861,7 +3861,7 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
             clusterRows.forEach(wo => {
                 const clusterName = String(wo.clusterName || 'Tidak diketahui').trim() || 'Tidak diketahui';
                 if (!clusterStats[clusterName]) clusterStats[clusterName] = {completed:0,newCount:0,progress:0};
-                const st = normalizeStatus(wo.appointmentStatus || wo.statusWO || '');
+                const st = getKPIWorkOrderStatus(wo);
                 if (st === 'Completed') clusterStats[clusterName].completed++;
                 else if (st === 'New') clusterStats[clusterName].newCount++;
                 else if (st === 'In Progress') clusterStats[clusterName].progress++;
