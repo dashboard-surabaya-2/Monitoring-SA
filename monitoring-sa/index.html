@@ -3520,6 +3520,14 @@ window.addEventListener("load",()=>{
       if(!key)return;
       if(!grouped[key])grouped[key]={rankName:String(row.asm_name||'').trim().replace(/[\\s.,;:]+$/g,''),total:0,comparisonSA:0,target:0};
     });
+    // Roster utama mengikuti ASM aktif dari AE performance yang sudah terfilter BSM,
+    // bukan hanya ASM yang kebetulan ada pada file EOM bulan lalu.
+    aeRows.forEach(row=>{
+      const name=String(row.asm||'').trim();
+      const key=normalizeRankName(name);
+      if(!key)return;
+      if(!grouped[key])grouped[key]={rankName:name.replace(/[\\s.,;:]+$/g,''),total:0,comparisonSA:0,target:0};
+    });
     // Angka kolom pembanding mengikuti tanggal pembanding yang sedang dipilih,
     // bukan total EOM bulan lalu.
     prev.forEach(row=>{
