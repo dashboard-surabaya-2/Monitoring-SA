@@ -1805,6 +1805,8 @@ body{
           </tr>`;
       }).join('') || `<tr><td colspan="7" class="py-6 text-center text-slate-400">Belum ada data ASM.</td></tr>`;
 
+      // Data AE disiapkan terpisah agar tabel ranking AE dan tabel detail tetap terisi.
+      const performanceRows = getAEPerformanceRows();
       // Ranking AE memakai identitas dan nilai yang sama dengan report gambar.
       const qAE = (document.getElementById('searchRankAE').value || '').toLowerCase();
       const aeRanks = performanceRows
