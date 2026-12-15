@@ -1382,6 +1382,19 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
             return 'Other';
         }
 
+
+        // Successful untuk KPI harian hanya dihitung bila Service Activation Date
+        // sama dengan Appointment Date pada WO yang sama.
+        function getKPIWorkOrderStatus(wo) {
+            const status = normalizeStatus(wo?.appointmentStatus || wo?.statusWO || '');
+            if (status !== 'Completed') return status;
+            const appointmentDate = normalizeAppointmentDate(wo?.appointmentDate);
+            const activationDate = normalizeAppointmentDate(wo?.serviceActivationDate);
+            return appointmentDate && activationDate && appointmentDate === activationDate
+                ? 'Completed'
+                : 'Other';
+        }
+
         // ============================================================================
         // 4. FILTER CASCADING (BSM -> ASM -> AE) & DEFAULT 'BENNY HADIAWAN .'
         // ============================================================================
@@ -2286,7 +2299,7 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
             let totalRep = 0;
 
             filteredWorkOrders.forEach(wo => {
-                const st = normalizeStatus(wo.appointmentStatus);
+                const st = getKPIWorkOrderStatus(wo);
                 if (st === 'New') cNew++;
                 else if (st === 'In Progress') cProg++;
                 else if (st === 'Completed') cComp++;
@@ -2354,7 +2367,7 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
                 if (!stats.has(name)) stats.set(name, {total:0,completed:0,progress:0,newCount:0,unsuccessful:0,cancelled:0});
                 const item = stats.get(name);
                 item.total++;
-                const status = normalizeStatus(wo.appointmentStatus || wo.statusWO || "");
+                const status = getKPIWorkOrderStatus(wo);
                 if (status === "Completed") item.completed++;
                 else if (status === "In Progress") item.progress++;
                 else if (status === "New") item.newCount++;
@@ -3405,6 +3418,7 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
                             vendorName: cleanText(getFieldFlexible(row, rowArray, -1, ['vendorName', 'Vendor Name', 'Vendor'])) || '-',
                             plan: cleanText(getFieldFlexible(row, rowArray, -1, ['plan', 'Plan', 'Paket'])) || '-',
                             serviceStatus: cleanText(getFieldFlexible(row, rowArray, -1, ['serviceStatus', 'Service Status'])) || '-',
+                            serviceActivationDate: normalizeAppointmentDate(getFieldFlexible(row, rowArray, -1, ['serviceActivationDate', 'Service Activation Date', 'Activation Date'])) || cleanText(getFieldFlexible(row, rowArray, -1, ['serviceActivationDate', 'Service Activation Date', 'Activation Date'])) || '-',
                             appointmentDate: cleanText(rawDate) || '-',
                             slotTime: cleanText(getFieldFlexible(row, rowArray, -1, ['slotTime', 'Slot Time', 'Time Slot', 'Slot'])),
                             appointmentStatus: appointmentStatusAM || 'New',
@@ -3515,7 +3529,7 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
             const selectedBSM = document.getElementById('filter-bsm')?.value || 'ALL';
             const rankingKpis = {};
             rows.forEach(wo => {
-                const st = normalizeStatus(wo.appointmentStatus || wo.statusWO || '');
+                const st = getKPIWorkOrderStatus(wo);
                 status[st] = (status[st] || 0) + 1;
                 const area = getEffectiveArea(wo) || 'Tidak diketahui';
                 areas[area] = (areas[area] || 0) + 1;
@@ -3818,7 +3832,7 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
                 const aeName = String(wo.salesName || '').trim();
                 if (!aeName || aeName === '-') return;
                 if (!aeSuccess[aeName]) aeSuccess[aeName] = 0;
-                if (normalizeStatus(wo.appointmentStatus || wo.statusWO || '') === 'Completed') aeSuccess[aeName]++;
+                if (getKPIWorkOrderStatus(wo) === 'Completed') aeSuccess[aeName]++;
             });
             const topAEs = Object.entries(aeSuccess).sort((a,b)=>b[1]-a[1] || a[0].localeCompare(b[0],'id')).slice(0,15);
             text('RANK',74,576,13,'#cbd5e1',700);
@@ -4511,6 +4525,7 @@ async function moraChunkUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
                     vendorName:cleanText(get('vendorName','Vendor Name'))||'-',
                     plan:cleanText(get('plan','Plan'))||'-',
                     serviceStatus:cleanText(get('serviceStatus','Service Status'))||'-',
+                    serviceActivationDate:normalizeAppointmentDate(get('serviceActivationDate','Service Activation Date','Activation Date'))||cleanText(get('serviceActivationDate','Service Activation Date','Activation Date'))||'-',
                     appointmentDate:normalizeAppointmentDate(rawDate)||cleanText(rawDate)||'-',
                     slotTime:cleanText(get('slotTime','Slot Time')),
                     appointmentStatus:cleanText(get('appointmentStatus','Appointment Status'))||'New',
