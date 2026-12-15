@@ -3374,12 +3374,49 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
         if (underVisitList.length === 0) {
           lines.push(`_Semua cluster sudah mencapai target minimal ${targetVisit} visit._`);
         } else {
-          underVisitList.forEach((d, idx) => {
-            const label = d.isCritical ? `KRITIS (${d.perDayNeeded.toFixed(1)}x/hr)` : `WAJIB TIAP HARI`;
-            lines.push(`${idx + 1}. *${d.clusterName}* — ${d.visitMTD}/${targetVisit} visit (kurang ${d.deficit})\n   ${label} | AE: ${d.ae}`);
+          // Urutkan cluster per AE agar daftar tanggung jawab mudah dibaca.
+          const aeGroups = new Map();
+          underVisitList.forEach(d => {
+            const aeName = String(d.ae || '').trim() || 'AE BELUM TERDATA';
+            if (!aeGroups.has(aeName)) aeGroups.set(aeName, []);
+            aeGroups.get(aeName).push(d);
+          });
+          const sortedAEGroups = [...aeGroups.entries()].sort((a, b) =>
+            a[0].localeCompare(b[0], 'id', { sensitivity: 'base' })
+          );
+          let clusterNumber = 0;
+          sortedAEGroups.forEach(([aeName, aeClusters]) => {
+            aeClusters.sort((a, b) =>
+              (Number(b.deficit || 0) - Number(a.deficit || 0)) ||
+              String(a.clusterName || '').localeCompare(String(b.clusterName || ''), 'id')
+            );
+            const daily = aeClusters.filter(d => d.isWajibDaily);
+            const critical = aeClusters.filter(d => d.isCritical);
+            lines.push('');
+            lines.push(`👤 *AE: ${aeName}* — ${aeClusters.length} cluster kurang target`);
+
+            const appendClusterDetails = (list, categoryLabel) => {
+              if (!list.length) return;
+              lines.push(`   *${categoryLabel} (${list.length})*`);
+              list.forEach(d => {
+                clusterNumber++;
+                const location = [d.kecamatan, d.kotaAsli].filter(v => v && v !== '-').join(' • ') || 'Lokasi belum tersedia';
+                const asmText = d.asm && d.asm !== '-' ? d.asm : 'Belum terdata';
+                const rfsText = d.rfsClass && d.rfsClass !== '-' ? d.rfsClass : 'Tidak diketahui';
+                const saText = d.statusSA || (d.isZonkSA ? 'ZONK SA' : 'ADA SA');
+                const paceText = d.isCritical
+                  ? `Kebutuhan ${Number(d.perDayNeeded || 0).toFixed(1)} visit/hari`
+                  : 'Minimal 1 visit setiap hari';
+                lines.push(`   ${clusterNumber}. *${d.clusterName}* (${d.clusterId})`);
+                lines.push(`      Visit: *${d.visitMTD}/${targetVisit}* | Kurang: *${d.deficit}* | ${paceText}`);
+                lines.push(`      Lokasi: ${location} | ASM: ${asmText}`);
+                lines.push(`      HP Available: ${formatNumber(d.hpAvailable)} | RFS: ${rfsText} | SA: ${saText}`);
+              });
+            };
+            appendClusterDetails(daily, 'WAJIB VISIT TIAP HARI');
+            appendClusterDetails(critical, 'KRITIS — KURANG TARGET');
           });
         }
-      }
 
       if (includeZonk) {
         lines.push(``);
