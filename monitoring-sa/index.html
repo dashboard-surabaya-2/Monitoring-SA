@@ -3521,10 +3521,12 @@ window.addEventListener("load",()=>{
       if(!key)return;
       if(!grouped[key])grouped[key]={rankName:String(row.asm_name||'').trim().replace(/[\\s.,;:]+$/g,''),total:0,comparisonSA:0,target:0};
     });
-    // Roster utama mengikuti ASM aktif dari AE performance yang sudah terfilter BSM,
-    // bukan hanya ASM yang kebetulan ada pada file EOM bulan lalu.
-    aeRows.forEach(row=>{
-      const name=String(row.asm||'').trim();
+    // Roster report wajib mengikuti seluruh daftar ASM dari gabungan CSV bulan lalu + berjalan
+    // setelah filter BSM aktif, bukan hanya ASM yang memiliki transaksi SA/AE performance.
+    const selectedBsmForRoster=$('filterBSM')?.value||'ALL';
+    const rosterRowsForReport=getRowsForSaFilter(selectedBsmForRoster,'ALL');
+    rosterRowsForReport.forEach(row=>{
+      const name=String(resolveCurrentASM(row)||row.asm_name||'').trim();
       const key=normalizeRankName(name);
       if(!key)return;
       if(!grouped[key])grouped[key]={rankName:name.replace(/[\\s.,;:]+$/g,''),total:0,comparisonSA:0,target:0};
