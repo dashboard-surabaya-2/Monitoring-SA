@@ -3511,49 +3511,22 @@ window.addEventListener("load",()=>{
   });
   let rankingRows,rankingTitle;
   if(selectedASM==='ALL'){
-    // Roster ASM tetap dari bulan lalu, tetapi pencapaian bulan berjalan dihitung
-    // langsung dari seluruh data bulan berjalan agar SA AE baru/tidak ada di roster AE
-    // tetap masuk ke total ASM.
-    const normalizeRankName=value=>String(value||'').normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'').toLocaleLowerCase('id').replace(/[^a-z0-9]/g,'');
+    // REPORT GAMBAR SAJA: gunakan roster AE yang sudah diproses dashboard
+    // setelah filter BSM aktif. Kelompokkan seluruh AE ke ASM masing-masing,
+    // termasuk AE/ASM dengan 0 SA bulan berjalan. Tidak membaca roster dari
+    // transaksi saja dan tidak menambahkan nama ASM secara hard-code.
     const grouped={};
-    filteredPreviousData.filter(isOctoberFullEOMData).forEach(row=>{
-      const key=normalizeRankName(row.asm_name);
-      if(!key)return;
-      if(!grouped[key])grouped[key]={rankName:String(row.asm_name||'').trim().replace(/[\\s.,;:]+$/g,''),total:0,comparisonSA:0,target:0};
-    });
-    // Roster report wajib mengikuti seluruh daftar ASM dari gabungan CSV bulan lalu + berjalan
-    // setelah filter BSM aktif, bukan hanya ASM yang memiliki transaksi SA/AE performance.
-    const selectedBsmForRoster=$('filterBSM')?.value||'ALL';
-    const rosterRowsForReport=getRowsForSaFilter(selectedBsmForRoster,'ALL');
-    rosterRowsForReport.forEach(row=>{
-      const name=String(resolveCurrentASM(row)||row.asm_name||'').trim();
-      const key=normalizeRankName(name);
+    aeRows.forEach(row=>{
+      const name=String(row.asm||'-').trim();
+      const key=name.normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'').toLocaleLowerCase('id').replace(/[^a-z0-9]/g,'');
       if(!key)return;
       if(!grouped[key])grouped[key]={rankName:name.replace(/[\\s.,;:]+$/g,''),total:0,comparisonSA:0,target:0};
+      const code=String(row.aeCode||'').trim();
+      const aeKey=code&&code!=='-'?'CODE:'+code.toLocaleLowerCase('id'):'NAME:'+String(row.ae||'-').trim().replace(/\\s+/g,' ').toLocaleLowerCase('id');
+      grouped[key].total+=Number(row.total)||0;
+      grouped[key].comparisonSA+=Number(prevByAE[aeKey])||0;
+      grouped[key].target+=Number(row.target)||0;
     });
-    // Angka kolom pembanding mengikuti tanggal pembanding yang sedang dipilih,
-    // bukan total EOM bulan lalu.
-    prev.forEach(row=>{
-      const key=normalizeRankName(row.asm_name);
-      if(grouped[key])grouped[key].comparisonSA++;
-    });
-    now.forEach(row=>{
-      const key=normalizeRankName(resolveCurrentASM(row));
-      if(!grouped[key])grouped[key]={rankName:String(resolveCurrentASM(row)||'').trim().replace(/[\\s.,;:]+$/g,''),total:0,comparisonSA:0,target:0};
-      grouped[key].total++;
-    });
-    aeRanking.forEach(row=>{
-      const key=normalizeRankName(row.asm);
-      if(grouped[key])grouped[key].target+=row.target;
-    });
-    // ASM baru resmi BSM Benny Hadiawan tetap tampil meskipun belum
-    // memiliki histori EOM bulan lalu atau belum ada transaksi SA.
-    const selectedBSM=normalizeRankName($('filterBSM')?.value||'ALL').replace(/[^a-z0-9]/g,'');
-    if(selectedBSM==='bennyhadiawan'){
-      const newAsmName='Muhammad Izza Mahendra Krisna Putra';
-      const newAsmKey=normalizeRankName(newAsmName);
-      if(!grouped[newAsmKey])grouped[newAsmKey]={rankName:newAsmName,total:0,comparisonSA:0,target:0};
-    }
     rankingRows=Object.values(grouped).map(row=>({...row,diffComparison:row.total-row.comparisonSA,targetPct:row.target>0?Math.round(row.total/row.target*100):0}));
     rankingTitle='RANKING ASM';
   }else{
