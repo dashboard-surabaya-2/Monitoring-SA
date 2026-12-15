@@ -1847,42 +1847,57 @@ body{
       };
       const selectedBSM = document.getElementById('filterBSM')?.value || 'ALL';
       const normalizeBSM = value => normalizeSaBsmName(value);
-      // Ambil data pembanding berdasarkan BSM, bukan ASM, agar perpindahan AE
-      // antar-ASM (misalnya Vinna ke Bahrur) tidak menghilangkan SA bulan lalu.
+      const matchesSelectedBSM = r => {
+        if (selectedBSM === 'ALL') return true;
+        const selected = normalizeBSM(selectedBSM);
+        const actual = normalizeBSM(r.bsm_name);
+        if (selected === 'bennyhadiawan') return actual.includes('benny') && actual.includes('hadiawan');
+        return actual === selected;
+      };
+      const isReportScope = options.ignoreAsmAeFilters === true;
+      // Untuk report, gunakan sumber CSV mentah bulan lalu + bulan berjalan.
+      // Jangan gunakan filteredData karena sudah terpotong oleh filter ASM/AE dashboard.
+      const currentRows = isReportScope
+        ? saCurrentRows.filter(r => matchesSelectedBSM(r) && isNovemberData(r))
+        : getNovemberSA();
       const previousForComparison = saPreviousRows.filter(r =>
-        (selectedBSM === 'ALL' || normalizeBSM(r.bsm_name) === normalizeBSM(selectedBSM)) &&
-        isOctoberFullEOMData(r)
+        matchesSelectedBSM(r) && isOctoberFullEOMData(r)
       );
-      previousForComparison.forEach(r => {
+
+      const ensureAE = (r, preferCurrentASM = false) => {
         const key = identityOf(r);
         if (!grouped[key]) {
           grouped[key] = {
-            asm: r.asm_name || '-',
+            asm: resolveCurrentASM(r) || r.asm_name || '-',
             ae: r.sales_agent_name || '-',
             aeCode: r.sales_agent_code || '-',
             branch: r.branch || '-',
             days: Array(monthParts(selectedPrimaryMonth).days).fill(0),
             total: 0, prevMonth: 0, target: TARGET_PER_AE, paid: 0, unpaid: 0, revenue: 0
           };
+        } else if (preferCurrentASM && (r.asm_name || r.sales_agent_name)) {
+          grouped[key].asm = resolveCurrentASM(r) || grouped[key].asm;
+          grouped[key].ae = r.sales_agent_name || grouped[key].ae;
+          grouped[key].aeCode = r.sales_agent_code || grouped[key].aeCode;
         }
-        grouped[key].prevMonth++;
+        return grouped[key];
+      };
+
+      // Seed roster dari kedua CSV agar ASM/AE yang belum menghasilkan SA bulan ini
+      // tetap tampil pada report, termasuk yang tidak punya transaksi di periode aktif.
+      if (isReportScope) {
+        saPreviousRows.filter(matchesSelectedBSM).forEach(r => ensureAE(r, false));
+        saCurrentRows.filter(matchesSelectedBSM).forEach(r => ensureAE(r, true));
+      }
+
+      previousForComparison.forEach(r => {
+        const item = ensureAE(r, false);
+        item.prevMonth++;
       });
 
       // Data bulan berjalan menentukan ASM tempat AE ditampilkan saat ini.
-      getNovemberSA().forEach(r => {
-        const key = identityOf(r);
-        if (!grouped[key]) {
-          grouped[key] = {
-            asm: r.asm_name || '-', ae: r.sales_agent_name || '-',
-            aeCode: r.sales_agent_code || '-', branch: r.branch || '-',
-            days: Array(monthParts(selectedPrimaryMonth).days).fill(0),
-            total: 0, prevMonth: 0, target: TARGET_PER_AE, paid: 0, unpaid: 0, revenue: 0
-          };
-        }
-        const item = grouped[key];
-        item.asm = resolveCurrentASM(r) || item.asm;
-        item.ae = r.sales_agent_name || item.ae;
-        item.aeCode = r.sales_agent_code || item.aeCode;
+      currentRows.forEach(r => {
+        const item = ensureAE(r, true);
         const d = extractDay(r.service_activation_date);
         if (d >= 1 && d <= monthParts(selectedPrimaryMonth).days) item.days[d - 1]++;
         item.total++;
@@ -1893,9 +1908,7 @@ body{
 
       return Object.values(grouped)
         .filter(item => {
-          // Ranking eksekutif/report selalu mencakup seluruh ASM dan AE dalam BSM terpilih.
-          // Filter ASM/AE hanya membatasi tabel/detail yang memang diminta pengguna.
-          if (options.ignoreAsmAeFilters === true) return true;
+          if (isReportScope) return true;
           const asmFilter = document.getElementById('filterASM')?.value || 'ALL';
           const aeFilter = document.getElementById('filterAE')?.value || 'ALL';
           return (asmFilter === 'ALL' || item.asm === asmFilter) &&
