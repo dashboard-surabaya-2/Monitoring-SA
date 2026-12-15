@@ -3513,12 +3513,12 @@ window.addEventListener("load",()=>{
     // Roster ASM tetap dari bulan lalu, tetapi pencapaian bulan berjalan dihitung
     // langsung dari seluruh data bulan berjalan agar SA AE baru/tidak ada di roster AE
     // tetap masuk ke total ASM.
-    const normalizeRankName=value=>String(value||'').trim().replace(/\\s+/g,' ').toLocaleLowerCase('id');
+    const normalizeRankName=value=>String(value||'').normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'').toLocaleLowerCase('id').replace(/[^a-z0-9]/g,'');
     const grouped={};
     filteredPreviousData.filter(isOctoberFullEOMData).forEach(row=>{
       const key=normalizeRankName(row.asm_name);
       if(!key)return;
-      if(!grouped[key])grouped[key]={rankName:String(row.asm_name||'').trim(),total:0,comparisonSA:0,target:0};
+      if(!grouped[key])grouped[key]={rankName:String(row.asm_name||'').trim().replace(/[\\s.,;:]+$/g,''),total:0,comparisonSA:0,target:0};
     });
     // Angka kolom pembanding mengikuti tanggal pembanding yang sedang dipilih,
     // bukan total EOM bulan lalu.
@@ -3528,7 +3528,7 @@ window.addEventListener("load",()=>{
     });
     now.forEach(row=>{
       const key=normalizeRankName(resolveCurrentASM(row));
-      if(!grouped[key])grouped[key]={rankName:resolveCurrentASM(row),total:0,comparisonSA:0,target:0};
+      if(!grouped[key])grouped[key]={rankName:String(resolveCurrentASM(row)||'').trim().replace(/[\\s.,;:]+$/g,''),total:0,comparisonSA:0,target:0};
       grouped[key].total++;
     });
     aeRanking.forEach(row=>{
@@ -3560,7 +3560,7 @@ window.addEventListener("load",()=>{
  window.openSaImageReport=function(){active='executive';$('saImageReportModal').classList.remove('hidden');$('saImageReportModal').classList.add('flex');$('saImageReportModal').setAttribute('aria-hidden','false');switchSaImageReport('executive');};
  window.closeSaImageReport=function(){$('saImageReportModal').classList.add('hidden');$('saImageReportModal').classList.remove('flex');$('saImageReportModal').setAttribute('aria-hidden','true');};
  window.switchSaImageReport=function(tab){active=tab;document.querySelectorAll('.sa-report-tab').forEach(b=>{const on=b.dataset.saReportTab===tab;b.className='sa-report-tab px-4 py-2.5 rounded-xl text-xs font-extrabold '+(on?'bg-blue-700 text-white':'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300');});render();};
- async function makeBlob(){if(!window.html2canvas)throw new Error('Library gambar belum termuat. Muat ulang halaman dan coba lagi.');const node=$('saImageReportCanvas');const canvas=await html2canvas(node,{scale:3,useCORS:true,backgroundColor:'#eaf4ff',logging:false});return await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.96));}
+ async function makeBlob(){if(!window.html2canvas)throw new Error('Library gambar belum termuat. Muat ulang halaman dan coba lagi.');const source=$('saImageReportCanvas');if(!source)throw new Error('Konten report tidak ditemukan.');await (document.fonts?.ready||Promise.resolve());const clone=source.cloneNode(true);clone.id='saImageReportCanvasExport';clone.style.cssText+=';position:fixed!important;left:-12000px!important;top:0!important;width:680px!important;max-width:none!important;height:auto!important;max-height:none!important;overflow:visible!important;transform:none!important;margin:0!important;';clone.querySelectorAll('*').forEach(el=>{el.style.maxHeight='none';if(getComputedStyle(el).overflowY==='auto'||getComputedStyle(el).overflowY==='scroll'){el.style.overflowY='visible';el.style.height='auto';}});document.body.appendChild(clone);try{await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));const canvas=await html2canvas(clone,{scale:3,useCORS:true,backgroundColor:'#eaf4ff',logging:false,windowWidth:720,windowHeight:Math.max(1200,clone.scrollHeight+80),scrollX:0,scrollY:0});return await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.96));}finally{clone.remove();}}
  window.downloadSaImageReport=async function(){const status=$('saImageReportStatus');try{status.textContent='Menyiapkan gambar resolusi tinggi...';const blob=await makeBlob();if(!blob)throw new Error('Gambar gagal dibuat.');const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='MoraRepublic_Monitoring_SA_'+active+'_'+(selectedPrimaryDate||Date.now())+'.jpg';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);status.textContent='Gambar berhasil disiapkan untuk diunduh.';}catch(e){status.textContent=e.message||'Gagal membuat gambar.';}};
  window.shareSaImageReport=async function(){const status=$('saImageReportStatus');try{status.textContent='Menyiapkan gambar untuk WhatsApp...';const blob=await makeBlob();if(!blob)throw new Error('Gambar gagal dibuat.');const file=new File([blob],'MoraRepublic_Monitoring_SA_'+active+'.jpg',{type:'image/jpeg'});if(navigator.canShare&&navigator.canShare({files:[file]})&&navigator.share){await navigator.share({files:[file],title:'Monitoring SA MoraRepublic'});status.textContent='Menu berbagi dibuka. Pilih WhatsApp dan grup tujuan.';}else{await window.downloadSaImageReport();status.textContent='Browser tidak mendukung berbagi gambar langsung. JPG diunduh; lampirkan ke WhatsApp.';}}catch(e){if(e.name==='AbortError'){status.textContent='Berbagi dibatalkan.';}else status.textContent=e.message||'Gagal membagikan gambar.';}};
 })();
