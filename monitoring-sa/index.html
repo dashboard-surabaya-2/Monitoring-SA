@@ -1777,20 +1777,22 @@ body{
         return `<span class="font-mono text-slate-400 font-semibold">${idx + 1}</span>`;
       };
 
+      // Satu sumber data ranking untuk tabel dan report gambar:
+      // identitas AE berbasis kode, ASM efektif dari resolveCurrentASM,
+      // dan pembanding bulan lalu dipertahankan saat AE berpindah ASM.
+      const performanceRows = getAEPerformanceRows();
       const asmMap = {};
-      novData.forEach(r => {
-        const k = r.asm_name || 'Unknown ASM';
-        if (!asmMap[k]) asmMap[k] = { asm: k, branch: r.branch || '-', nov: 0, oct: 0 };
-        asmMap[k].nov++;
+      performanceRows.forEach(row => {
+        const name = row.asm || 'Unknown ASM';
+        const key = name.normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'').toLocaleLowerCase('id').replace(/[^a-z0-9]/g,'');
+        if (!key) return;
+        if (!asmMap[key]) asmMap[key] = { asm:name, nov:0, oct:0 };
+        asmMap[key].nov += Number(row.total) || 0;
+        asmMap[key].oct += Number(row.prevMonth) || 0;
       });
-      octData.forEach(r => {
-        const k = r.asm_name || 'Unknown ASM';
-        if (!asmMap[k]) asmMap[k] = { asm: k, branch: r.branch || '-', nov: 0, oct: 0 };
-        asmMap[k].oct++;
-      });
-      const asmRanks = Object.values(asmMap).sort((a, b) => b.nov - a.nov || b.oct - a.oct);
-      document.getElementById('rankASMBody').innerHTML = asmRanks.map((item, idx) => {
-        const g = formatGrowth(item.nov, item.oct);
+      const asmRanks = Object.values(asmMap).sort((a,b)=>b.nov-a.nov||b.oct-a.oct||a.asm.localeCompare(b.asm,'id'));
+      document.getElementById('rankASMBody').innerHTML = asmRanks.map((item,idx) => {
+        const g = formatGrowth(item.nov,item.oct);
         return `
           <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
             <td class="py-2.5 px-3 text-center">${getMedal(idx)}</td>
@@ -1799,32 +1801,19 @@ body{
             <td class="py-2.5 px-3 text-center font-mono text-slate-500 dark:text-slate-400">${item.oct}</td>
             <td class="py-2.5 px-3 text-center">${g.diffHtml}</td>
             <td class="py-2.5 px-3 text-right">${g.pctHtml}</td>
-          </tr>
-        `;
+          </tr>`;
       }).join('') || `<tr><td colspan="7" class="py-6 text-center text-slate-400">Belum ada data ASM.</td></tr>`;
 
-      // ⚠️ KETENTUAN UTAMA: HANYA MENAMPILKAN AE YANG AKTIF DI BULAN INI SAJA
-      const aeMap = {};
-      novData.forEach(r => {
-        const k = `${r.sales_agent_name || 'Unknown AE'}|||${r.asm_name || '-'}`;
-        if (!aeMap[k]) aeMap[k] = { ae: r.sales_agent_name || 'Unknown AE', aeCode: r.sales_agent_code || '-', asm: r.asm_name || '-', nov: 0, oct: 0 };
-        aeMap[k].nov++;
-      });
-      // Tarik data Oktober HANYA untuk AE yang sudah terdaftar aktif di November (tanpa memasukkan AE lama yang sudah keluar)
-      octData.forEach(r => {
-        const k = `${r.sales_agent_name || 'Unknown AE'}|||${r.asm_name || '-'}`;
-        if (aeMap[k]) {
-          aeMap[k].oct++;
-        }
-      });
-
+      // Ranking AE memakai identitas dan nilai yang sama dengan report gambar.
       const qAE = (document.getElementById('searchRankAE').value || '').toLowerCase();
-      const aeRanks = Object.values(aeMap)
+      const aeRanks = performanceRows
+        .filter(item => Number(item.total) > 0)
+        .map(item => ({ae:item.ae,aeCode:item.aeCode,asm:item.asm,nov:Number(item.total)||0,oct:Number(item.prevMonth)||0}))
         .filter(item => item.ae.toLowerCase().includes(qAE) || item.asm.toLowerCase().includes(qAE) || item.aeCode.toLowerCase().includes(qAE))
-        .sort((a, b) => b.nov - a.nov || b.oct - a.oct);
+        .sort((a,b)=>b.nov-a.nov||b.oct-a.oct||a.ae.localeCompare(b.ae,'id'));
 
-      document.getElementById('rankAEBody').innerHTML = aeRanks.map((item, idx) => {
-        const g = formatGrowth(item.nov, item.oct);
+      document.getElementById('rankAEBody').innerHTML = aeRanks.map((item,idx) => {
+        const g = formatGrowth(item.nov,item.oct);
         return `
           <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
             <td class="py-2.5 px-3 text-center">${getMedal(idx)}</td>
@@ -1836,8 +1825,7 @@ body{
             <td class="py-2.5 px-3 text-center font-mono text-slate-500 dark:text-slate-400">${item.oct}</td>
             <td class="py-2.5 px-3 text-center">${g.diffHtml}</td>
             <td class="py-2.5 px-3 text-right">${g.pctHtml}</td>
-          </tr>
-        `;
+          </tr>`;
       }).join('') || `<tr><td colspan="6" class="py-6 text-center text-slate-400">Belum ada data AE aktif bulan ini.</td></tr>`;
     }
 
