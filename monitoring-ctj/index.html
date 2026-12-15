@@ -2205,59 +2205,114 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
         });
     }
 
+    // Cache CSV agar data terakhir langsung tampil saat dashboard dibuka ulang.
+    const CTJ_DATA_CACHE_KEY = 'morarepublic_ctj_csv_cache_v1';
+
+    function loadCTJDataCache() {
+      try {
+        const cached = localStorage.getItem(CTJ_DATA_CACHE_KEY);
+        if (!cached) return false;
+        const payload = JSON.parse(cached);
+        if (!payload || !payload.csv || !payload.savedAt) return false;
+        const parsed = Papa.parse(payload.csv, { header: true, skipEmptyLines: true });
+        const normalized = normalizeRows(parsed.data);
+        if (!normalized.length) return false;
+
+        rawClusterData = normalized;
+        populateFilterDropdowns();
+        applyFilters();
+
+        const savedLabel = new Date(payload.savedAt).toLocaleString('id-ID', {
+          day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'
+        });
+        const badge = document.getElementById('data-source-badge');
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sky-500/20 text-sky-300 border border-sky-500/30';
+        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-sky-400"></span>Data tersimpan (${normalized.length} Cluster)`;
+        document.getElementById('footer-last-sync').textContent =
+          `Menampilkan cache terakhir: ${savedLabel}. Sedang memeriksa pembaruan Google Sheets...`;
+        return true;
+      } catch (err) {
+        console.warn('Cache CTJ tidak dapat dibaca:', err);
+        return false;
+      }
+    }
+
+    function saveCTJDataCache(csvText) {
+      try {
+        localStorage.setItem(CTJ_DATA_CACHE_KEY, JSON.stringify({
+          csv: csvText,
+          savedAt: Date.now()
+        }));
+      } catch (err) {
+        // Cache hanya optimasi. Kegagalan penyimpanan tidak boleh menggagalkan dashboard.
+        console.warn('Cache CTJ tidak dapat disimpan:', err);
+      }
+    }
+
+    // Fetch endpoint secara paralel dengan timeout. Endpoint tercepat yang
+    // mengembalikan CSV valid dipakai; satu endpoint yang menggantung tidak menahan dashboard.
+    async function fetchCTJEndpoint(url) {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 12000);
+      try {
+        const response = await fetch(url, { cache: 'no-store', signal: controller.signal });
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        const csvText = await response.text();
+        if (!csvText || csvText.trim().startsWith('<!DOCTYPE html')) {
+          throw new Error('Respons bukan CSV');
+        }
+        const parsed = Papa.parse(csvText, { header: true, skipEmptyLines: true });
+        const normalized = normalizeRows(parsed.data);
+        if (!normalized.length) throw new Error('CSV tidak berisi cluster valid');
+        return { csvText, normalized, url };
+      } finally {
+        clearTimeout(timeout);
+      }
+    }
+
     // Fetch Data Otomatis dari Google Sheets
     async function fetchGoogleSheetData(isManualRefresh = false) {
-      // Kosongkan detail cluster yang dipilih sebelumnya agar tidak menampilkan data lama saat sinkronisasi.
       clearCTJMapDetail();
       const refreshIcon = document.getElementById('refresh-icon');
       const badge = document.getElementById('data-source-badge');
       refreshIcon.classList.add('fa-spin');
 
       badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/30';
-      badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping"></span>Menyinkronkan Google Sheets...';
+      badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping"></span>Memperbarui Data...';
 
-      let loaded = false;
+      try {
+        const result = await Promise.any(SHEET_URLS.map(url => fetchCTJEndpoint(url)));
+        rawClusterData = result.normalized;
+        saveCTJDataCache(result.csvText);
 
-      for (const url of SHEET_URLS) {
-        try {
-          const response = await fetch(url, { cache: 'no-store' });
-          if (!response.ok) continue;
-          const csvText = await response.text();
-          if (!csvText || csvText.trim().startsWith('<!DOCTYPE html')) continue;
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>Live Google Sheets (${result.normalized.length} Cluster)`;
 
-          const parsed = Papa.parse(csvText, { header: true, skipEmptyLines: true });
-          const normalized = normalizeRows(parsed.data);
-
-          if (normalized.length > 0) {
-            rawClusterData = normalized;
-            loaded = true;
-            badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
-            badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>Live Google Sheets (${normalized.length} Cluster)`;
-
-            const nowStr = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-            document.getElementById('footer-last-sync').textContent = `Terakhir disinkronkan: Hari ini pukul ${nowStr} WIB (${normalized.length} baris data)`;
-            if (isManualRefresh) showToast(`Berhasil memuat ${normalized.length} cluster dari Google Sheets!`);
-            break;
-          }
-        } catch (err) {
-          console.warn('Gagal fetch endpoint:', url, err);
-        }
-      }
-
-      refreshIcon.classList.remove('fa-spin');
-
-      if (!loaded) {
-        // Fallback jika CORS / offline agar dashboard langsung jalan & interaktif
-        loadFallbackSampleData();
-        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sky-500/20 text-sky-300 border border-sky-500/30';
-        badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-sky-400"></span>Mode Pratinjau (Data Sampel)';
-        document.getElementById('footer-last-sync').textContent = 'Mode Pratinjau Aktif (Klik "Sumber / CSV" untuk unggah file CSV lokal jika akses Google Sheets terblokir CORS)';
-        if (isManualRefresh) {
-          showToast('Koneksi langsung diblokir browser/CORS, menampilkan data pratinjau.', true);
-        }
-      } else {
+        const nowStr = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        document.getElementById('footer-last-sync').textContent =
+          `Terakhir disinkronkan: Hari ini pukul ${nowStr} WIB (${result.normalized.length} baris data)`;
         populateFilterDropdowns();
         applyFilters();
+        if (isManualRefresh) showToast(`Berhasil memuat ${result.normalized.length} cluster dari Google Sheets!`);
+      } catch (err) {
+        console.warn('Semua endpoint Google Sheets gagal:', err);
+        if (rawClusterData.length) {
+          // Data cache/terakhir tetap dipertahankan. Jangan timpa dengan data sampel nol.
+          badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/30';
+          badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>Data tersimpan (${rawClusterData.length} Cluster) • koneksi terputus`;
+          document.getElementById('footer-last-sync').textContent =
+            'Koneksi Google Sheets belum berhasil. Data terakhir yang tersimpan tetap ditampilkan.';
+          if (isManualRefresh) showToast('Google Sheets belum merespons. Data terakhir tetap digunakan.', true);
+        } else {
+          loadFallbackSampleData();
+          badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sky-500/20 text-sky-300 border border-sky-500/30';
+          badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-sky-400"></span>Mode Pratinjau (Data Sampel)';
+          document.getElementById('footer-last-sync').textContent =
+            'Mode Pratinjau Aktif. Koneksi Google Sheets belum berhasil.';
+          if (isManualRefresh) showToast('Koneksi Google Sheets gagal. Menampilkan data pratinjau.', true);
+        }
+      } finally {
+        refreshIcon.classList.remove('fa-spin');
       }
     }
 
@@ -3508,6 +3563,7 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
         ctjMapHasEnteredViewport = true;
         renderCTJClusterMap();
       }
+      loadCTJDataCache(); // Tampilkan data terakhir seketika, lalu sinkronkan di belakang layar.
       fetchGoogleSheetData(false);
       let lastCalendarDate = new Date().toDateString();
       window.setInterval(() => {
