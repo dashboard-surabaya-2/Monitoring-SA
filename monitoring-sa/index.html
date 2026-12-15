@@ -1777,22 +1777,23 @@ body{
         return `<span class="font-mono text-slate-400 font-semibold">${idx + 1}</span>`;
       };
 
-      // Satu sumber data ranking untuk tabel dan report gambar:
-      // identitas AE berbasis kode, ASM efektif dari resolveCurrentASM,
-      // dan pembanding bulan lalu dipertahankan saat AE berpindah ASM.
-      const performanceRows = getAEPerformanceRows({ ignoreAsmAeFilters: true });
+      // Ranking ASM dashboard utama dikembalikan ke logika awal:
+      // agregasi langsung dari data SA bulan berjalan dan data pembanding.
+      // Jalur report gambar tetap memakai getAEPerformanceRows secara terpisah.
       const asmMap = {};
-      performanceRows.forEach(row => {
-        const name = row.asm || 'Unknown ASM';
-        const key = name.normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'').toLocaleLowerCase('id').replace(/[^a-z0-9]/g,'');
-        if (!key) return;
-        if (!asmMap[key]) asmMap[key] = { asm:name, nov:0, oct:0 };
-        asmMap[key].nov += Number(row.total) || 0;
-        asmMap[key].oct += Number(row.prevMonth) || 0;
+      novData.forEach(r => {
+        const k = r.asm_name || 'Unknown ASM';
+        if (!asmMap[k]) asmMap[k] = { asm: k, branch: r.branch || '-', nov: 0, oct: 0 };
+        asmMap[k].nov++;
       });
-      const asmRanks = Object.values(asmMap).sort((a,b)=>b.nov-a.nov||b.oct-a.oct||a.asm.localeCompare(b.asm,'id'));
-      document.getElementById('rankASMBody').innerHTML = asmRanks.map((item,idx) => {
-        const g = formatGrowth(item.nov,item.oct);
+      octData.forEach(r => {
+        const k = r.asm_name || 'Unknown ASM';
+        if (!asmMap[k]) asmMap[k] = { asm: k, branch: r.branch || '-', nov: 0, oct: 0 };
+        asmMap[k].oct++;
+      });
+      const asmRanks = Object.values(asmMap).sort((a, b) => b.nov - a.nov || b.oct - a.oct);
+      document.getElementById('rankASMBody').innerHTML = asmRanks.map((item, idx) => {
+        const g = formatGrowth(item.nov, item.oct);
         return `
           <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
             <td class="py-2.5 px-3 text-center">${getMedal(idx)}</td>
