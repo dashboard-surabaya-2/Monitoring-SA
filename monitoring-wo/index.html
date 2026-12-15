@@ -3520,9 +3520,10 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
                 const area = getEffectiveArea(wo) || 'Tidak diketahui';
                 areas[area] = (areas[area] || 0) + 1;
                 const rankName = String(wo.asmName || '').trim();
-                if (rankName && rankName !== '-') {
-                    if (!rankingKpis[rankName]) rankingKpis[rankName] = { total:0, completed:0, newCount:0, progress:0, unsuccessful:0, cancelled:0, other:0 };
-                    const item = rankingKpis[rankName]; item.total++;
+                const rankKey = normalizePersonKey(rankName);
+                if (rankName && rankName !== '-' && rankKey) {
+                    if (!rankingKpis[rankKey]) rankingKpis[rankKey] = { total:0, completed:0, newCount:0, progress:0, unsuccessful:0, cancelled:0, other:0 };
+                    const item = rankingKpis[rankKey]; item.total++;
                     if (st === 'Completed') item.completed++;
                     else if (st === 'New') item.newCount++;
                     else if (st === 'In Progress') item.progress++;
@@ -3551,7 +3552,8 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
                 asmRoster = asmRoster.filter(name => normalizePersonKey(name) === normalizePersonKey(selectedAsm));
             }
             asmRoster.forEach(name => {
-                if (!rankingKpis[name]) rankingKpis[name] = { total:0, completed:0, newCount:0, progress:0, unsuccessful:0, cancelled:0, other:0 };
+                const key = normalizePersonKey(name);
+                if (key && !rankingKpis[key]) rankingKpis[key] = { total:0, completed:0, newCount:0, progress:0, unsuccessful:0, cancelled:0, other:0 };
             });
             const asmCountForHeight = Math.max(1, asmRoster.length);
 
@@ -3865,7 +3867,7 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
 
             const rankRows = asmRoster
                 .map(name => {
-                    const k = rankingKpis[name] || {total:0,completed:0,newCount:0,progress:0,unsuccessful:0,cancelled:0,other:0};
+                    const k = rankingKpis[normalizePersonKey(name)] || {total:0,completed:0,newCount:0,progress:0,unsuccessful:0,cancelled:0,other:0};
                     return {name,...k,clean:k.completed+k.newCount+k.progress,successRate:k.total?(k.completed/k.total*100):0};
                 })
                 .sort((a,b)=>b.completed-a.completed || b.total-a.total || a.name.localeCompare(b.name,'id'));
