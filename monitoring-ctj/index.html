@@ -4009,7 +4009,9 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
   function checkCTJUploadStatus(){
     if(!currentUploadId || uploadPollInFlight) return;
     const id=currentUploadId;
-    const url=(endpoint().value.trim())+'?action=ctj_upload_status&uploadId='+encodeURIComponent(id)+'&callback=ctjReceiveUploadStatus&_='+Date.now();
+    const session=readCTJAdminSession();
+    if(!session){finish(false,'Sesi Admin berakhir. Silakan login kembali.');return;}
+    const url=(endpoint().value.trim())+'?action=ctj_upload_status&uploadId='+encodeURIComponent(id)+'&sessionToken='+encodeURIComponent(session.sessionToken)+'&callback=ctjReceiveUploadStatus&_='+Date.now();
     uploadPollInFlight=true;
     const script=document.createElement('script');
     let settled=false;
