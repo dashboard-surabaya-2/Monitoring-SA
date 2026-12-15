@@ -1780,7 +1780,7 @@ body{
       // Satu sumber data ranking untuk tabel dan report gambar:
       // identitas AE berbasis kode, ASM efektif dari resolveCurrentASM,
       // dan pembanding bulan lalu dipertahankan saat AE berpindah ASM.
-      const performanceRows = getAEPerformanceRows();
+      const performanceRows = getAEPerformanceRows({ ignoreAsmAeFilters: true });
       const asmMap = {};
       performanceRows.forEach(row => {
         const name = row.asm || 'Unknown ASM';
@@ -1837,7 +1837,7 @@ body{
       return IZZA_AE_CODES.has(code) ? IZZA_ASM_NAME : (row?.asm_name || '-');
     }
 
-    function getAEPerformanceRows() {
+    function getAEPerformanceRows(options = {}) {
       const TARGET_PER_AE = 15;
       const grouped = {};
       const identityOf = r => {
@@ -1893,6 +1893,9 @@ body{
 
       return Object.values(grouped)
         .filter(item => {
+          // Ranking eksekutif/report selalu mencakup seluruh ASM dan AE dalam BSM terpilih.
+          // Filter ASM/AE hanya membatasi tabel/detail yang memang diminta pengguna.
+          if (options.ignoreAsmAeFilters === true) return true;
           const asmFilter = document.getElementById('filterASM')?.value || 'ALL';
           const aeFilter = document.getElementById('filterAE')?.value || 'ALL';
           return (asmFilter === 'ALL' || item.asm === asmFilter) &&
@@ -3484,7 +3487,7 @@ window.addEventListener("load",()=>{
  function progress(label,value,total,color){const pct=total?Math.min(100,Math.round(value/total*100)):0;return '<div style="margin:12px 0"><div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;font-weight:800;color:#183d69"><span>'+esc(label)+'</span><span>'+fmt(value)+' SA</span></div><div style="height:10px;background:#dce9f7;border-radius:20px;overflow:hidden;margin-top:7px"><div style="height:100%;width:'+pct+'%;background:'+color+';border-radius:20px"></div></div></div>';}
  function section(title,body){return '<div style="background:rgba(255,255,255,.88);border:1px solid #d5e6f8;border-radius:20px;padding:17px;box-shadow:0 10px 26px rgba(20,77,140,.07)"><div style="font-size:16px;font-weight:900;color:#123d70;margin-bottom:12px">'+title+'</div>'+body+'</div>';}
  function currentMetrics(){
-  const now=getNovemberSA(),prev=getOctoberMTDSA(),total=now.length,prior=prev.length,aeRows=getAEPerformanceRows();
+  const now=getNovemberSA(),prev=getOctoberMTDSA(),total=now.length,prior=prev.length,aeRows=getAEPerformanceRows({ignoreAsmAeFilters:true});
   const selectedASM=$('filterASM')?.value||'ALL';
   const prevByAE={};
   prev.forEach(row=>{
