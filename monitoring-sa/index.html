@@ -1846,7 +1846,7 @@ body{
       const identityOf = r => {
         const code = String(r.sales_agent_code || '').trim();
         return code && code !== '-' ? 'CODE:' + code.toLocaleLowerCase('id') :
-          'NAME:' + String(r.sales_agent_name || '-').trim().replace(/\\s+/g,' ').toLocaleLowerCase('id');
+          'NAME:' + String(r.sales_agent_name || '-').trim().replace(/\s+/g,' ').toLocaleLowerCase('id');
       };
       const selectedBSM = document.getElementById('filterBSM')?.value || 'ALL';
       const normalizeBSM = value => normalizeSaBsmName(value);
@@ -2652,7 +2652,7 @@ body{
     function copyWAText(key) {
       const novData = getNovemberSA();
       const octData = getOctoberMTDSA();
-      const clean = value => String(value || '-').replace(/\\*/g, '').replace(/\\s*\\.\\s*$/, '').trim();
+      const clean = value => String(value || '-').replace(/\\*/g, '').replace(/\s*\\.\s*$/, '').trim();
       const growth = (nov, oct) => {
         const diff = nov - oct;
         const pct = oct > 0 ? Math.round(diff / oct * 100) : (nov > 0 ? 100 : 0);
@@ -3508,12 +3508,12 @@ window.addEventListener("load",()=>{
   const prevByAE={};
   prev.forEach(row=>{
     const code=String(row.sales_agent_code||'').trim();
-    const key=code&&code!=='-'?'CODE:'+code.toLocaleLowerCase('id'):'NAME:'+String(row.sales_agent_name||'-').trim().replace(/\\s+/g,' ').toLocaleLowerCase('id');
+    const key=code&&code!=='-'?'CODE:'+code.toLocaleLowerCase('id'):'NAME:'+String(row.sales_agent_name||'-').trim().replace(/\s+/g,' ').toLocaleLowerCase('id');
     prevByAE[key]=(prevByAE[key]||0)+1;
   });
   const aeRanking=aeRows.filter(row=>selectedASM==='ALL'||row.asm===selectedASM).map(row=>{
     const code=String(row.aeCode||'').trim();
-    const key=code&&code!=='-'?'CODE:'+code.toLocaleLowerCase('id'):'NAME:'+String(row.ae||'-').trim().replace(/\\s+/g,' ').toLocaleLowerCase('id');
+    const key=code&&code!=='-'?'CODE:'+code.toLocaleLowerCase('id'):'NAME:'+String(row.ae||'-').trim().replace(/\s+/g,' ').toLocaleLowerCase('id');
     return {...row,comparisonSA:prevByAE[key]||0,diffComparison:row.total-(prevByAE[key]||0),rankName:row.ae,rankGroup:row.asm};
   });
   let rankingRows,rankingTitle;
@@ -3528,15 +3528,15 @@ window.addEventListener("load",()=>{
     // belum memiliki AE/transaksi yang lolos agregasi performa.
     const asmSelect=$('filterASM');
     const asmRoster=[...(asmSelect?.options||[])].filter(option=>option.value&&option.value!=='ALL').map(option=>String(option.textContent||option.value).trim());
-    const asmKey=name=>String(name||'').normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'').toLocaleLowerCase('id').replace(/[^a-z0-9]/g,'');
-    asmRoster.forEach(name=>{const key=asmKey(name);if(key&&!grouped[key])grouped[key]={rankName:name.replace(/[\\s.,;:]+$/g,''),total:0,comparisonSA:0,target:0};});
+    const asmKey=name=>String(name||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('id').replace(/[^a-z0-9]/g,'');
+    asmRoster.forEach(name=>{const key=asmKey(name);if(key&&!grouped[key])grouped[key]={rankName:name.replace(/[\s.,;:]+$/g,''),total:0,comparisonSA:0,target:0};});
     aeRows.forEach(row=>{
       const name=String(row.asm||'-').trim();
       const key=asmKey(name);
       if(!key)return;
-      if(!grouped[key])grouped[key]={rankName:name.replace(/[\\s.,;:]+$/g,''),total:0,comparisonSA:0,target:0};
+      if(!grouped[key])grouped[key]={rankName:name.replace(/[\s.,;:]+$/g,''),total:0,comparisonSA:0,target:0};
       const code=String(row.aeCode||'').trim();
-      const aeKey=code&&code!=='-'?'CODE:'+code.toLocaleLowerCase('id'):'NAME:'+String(row.ae||'-').trim().replace(/\\s+/g,' ').toLocaleLowerCase('id');
+      const aeKey=code&&code!=='-'?'CODE:'+code.toLocaleLowerCase('id'):'NAME:'+String(row.ae||'-').trim().replace(/\s+/g,' ').toLocaleLowerCase('id');
       grouped[key].total+=Number(row.total)||0;
       grouped[key].comparisonSA+=Number(prevByAE[aeKey])||0;
       grouped[key].target+=Number(row.target)||0;
