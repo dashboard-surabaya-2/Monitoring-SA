@@ -2297,6 +2297,11 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
         if (!snapshot.previousCsv) {
           return { ready: false, reason: 'baseline-missing', rows: [] };
         }
+        // Jika isi file belum berubah sejak snapshot sebelumnya, upload harian belum dapat diverifikasi.
+        // Hindari menandai semua cluster sebagai tidak visit hanya karena dashboard dibuka sebelum upload baru.
+        if (String(snapshot.currentCsv).trim() === String(snapshot.previousCsv).trim()) {
+          return { ready: false, reason: 'no-new-data', rows: [] };
+        }
 
         const previousParsed = Papa.parse(snapshot.previousCsv, { header: true, skipEmptyLines: true });
         const previousRows = normalizeRows(previousParsed.data || []);
@@ -3496,7 +3501,9 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
       if (!yesterdayVisitCheck.ready) {
         const statusMessage = yesterdayVisitCheck.reason === 'baseline-missing'
           ? 'Snapshot pembanding belum tersedia. Sistem mulai membangun baseline; daftar akan aktif setelah ada upload CTJ pada hari berikutnya.'
-          : 'Snapshot CTJ hari ini belum tersedia. Muat ulang dashboard setelah data CTJ hari ini di-upload.';
+          : yesterdayVisitCheck.reason === 'no-new-data'
+            ? 'Belum terdeteksi perubahan data CTJ dari snapshot sebelumnya. Pastikan upload hasil visit kemarin sudah dilakukan, lalu muat ulang dashboard.'
+            : 'Snapshot CTJ hari ini belum tersedia. Muat ulang dashboard setelah data CTJ hari ini di-upload.';
         lines.push(`_${statusMessage}_`);
       } else if (!yesterdayVisitCheck.rows.length) {
         lines.push('_Tidak ada cluster yang memenuhi kriteria tidak visit kemarin pada filter aktif._');
