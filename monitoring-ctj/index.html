@@ -2251,83 +2251,26 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
 
     // Snapshot Visit MTD harian untuk membandingkan hasil upload hari ini dengan snapshot sebelumnya.
     // Snapshot disimpan per browser/perangkat; pada hari pertama fitur aktif sistem membangun baseline.
-    const CTJ_VISIT_SNAPSHOT_KEY = 'morarepublic_ctj_visit_snapshot_v1';
-
-    function ctjJakartaDateKey() {
-      return new Intl.DateTimeFormat('en-CA', {
-        timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit'
-      }).format(new Date());
-    }
-
-    function recordCTJVisitSnapshot(csvText) {
-      if (!csvText || !String(csvText).trim()) return;
-      try {
-        const today = ctjJakartaDateKey();
-        const periodKey = today.slice(0, 7);
-        let previous = null;
-        try {
-          previous = JSON.parse(localStorage.getItem(CTJ_VISIT_SNAPSHOT_KEY) || 'null');
-        } catch (_) {}
-
-        let previousCsv = null;
-        if (previous && previous.dateKey !== today && previous.periodKey === periodKey && previous.currentCsv) {
-          previousCsv = previous.currentCsv;
-        } else if (previous && previous.dateKey === today && previous.periodKey === periodKey) {
-          previousCsv = previous.previousCsv || null;
-        }
-
-        localStorage.setItem(CTJ_VISIT_SNAPSHOT_KEY, JSON.stringify({
-          dateKey: today,
-          periodKey,
-          previousCsv,
-          currentCsv: String(csvText),
-          savedAt: Date.now()
-        }));
-      } catch (err) {
-        console.warn('Snapshot Visit CTJ tidak dapat disimpan:', err);
-      }
-    }
-
     function getCTJYesterdayNotVisitedRows(currentRows) {
       try {
-        const snapshot = JSON.parse(localStorage.getItem(CTJ_VISIT_SNAPSHOT_KEY) || 'null');
-        if (!snapshot || snapshot.dateKey !== ctjJakartaDateKey() || !snapshot.currentCsv) {
-          return { ready: false, reason: 'today-data-missing', rows: [] };
-        }
-        if (!snapshot.previousCsv) {
-          return { ready: false, reason: 'baseline-missing', rows: [] };
-        }
-        // Jika isi file belum berubah sejak snapshot sebelumnya, upload harian belum dapat diverifikasi.
-        // Hindari menandai semua cluster sebagai tidak visit hanya karena dashboard dibuka sebelum upload baru.
-        if (String(snapshot.currentCsv).trim() === String(snapshot.previousCsv).trim()) {
-          return { ready: false, reason: 'no-new-data', rows: [] };
-        }
-
+        const snapshot = window.__ctjSharedVisitSnapshot;
+        const today = ctjJakartaDateKey();
+        if (!snapshot || snapshot.dateKey !== today) return { ready: false, reason: 'today-data-missing', rows: [] };
+        if (!snapshot.previousCsv) return { ready: false, reason: 'baseline-missing', rows: [] };
         const previousParsed = Papa.parse(snapshot.previousCsv, { header: true, skipEmptyLines: true });
         const previousRows = normalizeRows(previousParsed.data || []);
         if (!previousRows.length) return { ready: false, reason: 'previous-invalid', rows: [] };
-
         const previousById = new Map();
-        previousRows.forEach(row => {
-          const id = String(row.clusterId || '').trim().toUpperCase();
-          if (id) previousById.set(id, row);
-        });
-
+        previousRows.forEach(row => { const id = String(row.clusterId || '').trim().toUpperCase(); if (id) previousById.set(id, row); });
         const result = (Array.isArray(currentRows) ? currentRows : []).filter(row => {
           const id = String(row.clusterId || '').trim().toUpperCase();
           const oldRow = previousById.get(id);
           const currentVisit = Number(row.visitMTD || 0);
           const previousVisit = oldRow ? Number(oldRow.visitMTD || 0) : null;
-          // Hanya angka yang tetap sama yang dianggap tidak tercatat visit kemarin.
-          // Cluster yang sudah mencapai target 20 Visit MTD tidak lagi dibandingkan.
           return !!oldRow && currentVisit < 20 && currentVisit === previousVisit;
         });
-
         return { ready: true, reason: '', rows: result };
-      } catch (err) {
-        console.warn('Perbandingan Visit CTJ gagal:', err);
-        return { ready: false, reason: 'comparison-error', rows: [] };
-      }
+      } catch (err) { console.warn('Perbandingan Visit CTJ gagal:', err); return { ready: false, reason: 'comparison-error', rows: [] }; }
     }
 
     // Fetch endpoint secara paralel dengan timeout. Endpoint tercepat yang
@@ -2364,7 +2307,8 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
       try {
         const result = await Promise.any(SHEET_URLS.map(url => fetchCTJEndpoint(url)));
         rawClusterData = result.normalized;
-        recordCTJVisitSnapshot(result.csvText);
+        if (window.syncCTJVisitSnapshotToShared) window.syncCTJVisitSnapshotToShared(result.csvText);
+        if (window.loadCTJSharedVisitSnapshot) window.loadCTJSharedVisitSnapshot();
         saveCTJDataCache(result.csvText);
 
         badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
@@ -2410,7 +2354,6 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
           const normalized = normalizeRows(results.data);
           if (normalized.length > 0) {
             rawClusterData = normalized;
-            recordCTJVisitSnapshot(Papa.unparse(results.data));
             initialDefaultApplied = false;
             populateFilterDropdowns();
             applyFilters();
@@ -4093,6 +4036,7 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
   </section>
 </div>
 <iframe id="ctj-gsheet-upload-frame" name="ctjGSheetUploadFrame" title="Status upload Google Sheets" class="hidden"></iframe>
+<iframe id="ctj-visit-snapshot-frame" name="ctjVisitSnapshotFrame" title="Sinkronisasi snapshot CTJ bersama" class="hidden"></iframe>
 <script>
 (function(){
   const ENDPOINT_KEY = 'mora_ctj_gsheet_webapp_url';
@@ -4108,6 +4052,46 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
   let currentUploadId = null;
   let ctjAdminSession = null;
   const ADMIN_SESSION_KEY = 'moraAdminDailySession';
+  const SHARED_CTJ_API_URL = 'https://script.google.com/macros/s/AKfycbwAKKYAKdhb2TZljvT1ACtqW34uI--xlrAeoXmriKZyc4KIH0B_rWvb6MEXWJKCzgPV/exec';
+  let sharedSnapshotReadInFlight = false;
+  let sharedSnapshotSyncInFlight = false;
+  window.__ctjSharedVisitSnapshot = null;
+  window.loadCTJSharedVisitSnapshot = function(){
+    if(sharedSnapshotReadInFlight)return;
+    sharedSnapshotReadInFlight=true;
+    const script=document.createElement('script'); let settled=false;
+    const finishRead=()=>{sharedSnapshotReadInFlight=false;script.remove();};
+    window.ctjReceiveSharedVisitSnapshot=function(result){
+      if(settled)return; settled=true; finishRead();
+      window.__ctjSharedVisitSnapshot=(result&&result.ok&&result.dataset==='ctj_visit_snapshot'&&result.ready)?result:null;
+      const modal=document.getElementById('modal-wa');
+      if(modal&&!modal.classList.contains('hidden')&&typeof generateWhatsAppText==='function')generateWhatsAppText();
+    };
+    script.onerror=()=>{if(!settled){settled=true;finishRead();}};
+    script.src=SHARED_CTJ_API_URL+'?action=ctj_visit_snapshot&callback=ctjReceiveSharedVisitSnapshot&_='+Date.now();
+    document.body.appendChild(script);
+    setTimeout(()=>{if(!settled){settled=true;finishRead();}},12000);
+  };
+  window.syncCTJVisitSnapshotToShared = function(csvText){
+    const session=readCTJAdminSession();
+    if(!session||!csvText||sharedSnapshotSyncInFlight)return;
+    sharedSnapshotSyncInFlight=true;
+    const frame=document.getElementById('ctj-visit-snapshot-frame');
+    if(!frame){sharedSnapshotSyncInFlight=false;return;}
+    const form=document.createElement('form'); form.method='POST'; form.action=SHARED_CTJ_API_URL; form.target=frame.name; form.style.display='none';
+    const field=document.createElement('textarea'); field.name='payload';
+    field.value=JSON.stringify({action:'ctj_visit_snapshot_sync',sessionToken:session.sessionToken,csv:String(csvText),sourceUpdatedAt:new Date().toISOString()});
+    form.appendChild(field); document.body.appendChild(form);
+    try{form.submit();}catch(error){sharedSnapshotSyncInFlight=false;console.warn('Sinkronisasi snapshot CTJ gagal dimulai:',error);}
+    setTimeout(()=>form.remove(),2000);
+  };
+  window.addEventListener('message',function(event){
+    const frame=document.getElementById('ctj-visit-snapshot-frame'); if(!frame||event.source!==frame.contentWindow)return;
+    const message=event.data||{}; if(message.type!=='CTJ_SHARED_SNAPSHOT_SYNC')return;
+    sharedSnapshotSyncInFlight=false;
+    if(message.result&&message.result.ok)window.loadCTJSharedVisitSnapshot();
+    else console.warn('Snapshot CTJ bersama belum tersimpan:',message.result&&message.result.message);
+  });
   function jakartaDateKey(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}
   function readCTJAdminSession(){
     try{const raw=localStorage.getItem(ADMIN_SESSION_KEY);if(!raw)return null;const v=JSON.parse(raw);if(!v||!v.sessionToken||v.dateJakarta!==jakartaDateKey()||Number(v.expiresAt||0)<=Date.now())return null;return v;}catch(e){return null;}
@@ -4266,6 +4250,7 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
     finish(!!data.ok, data.message || (data.ok ? 'Upload berhasil.' : 'Upload gagal.'));
   });
   updateCTJAdminUploadUI();
+  window.loadCTJSharedVisitSnapshot();
   window.addEventListener('storage',function(e){if(e.key===ADMIN_SESSION_KEY)updateCTJAdminUploadUI();});
   setInterval(updateCTJAdminUploadUI,15000);
   if(window.parent!==window)window.parent.postMessage({type:'MORA_DASHBOARD_READY'},window.location.origin);
