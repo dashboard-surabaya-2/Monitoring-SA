@@ -2249,6 +2249,36 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
       }
     }
 
+    // Snapshot Visit MTD harian untuk membandingkan hasil upload hari ini dengan snapshot sebelumnya.
+    // Snapshot disimpan per browser/perangkat; pada hari pertama fitur aktif sistem membangun baseline.
+    function ctjJakartaDateKey() {
+      return new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit'
+      }).format(new Date());
+    }
+
+    function getCTJYesterdayNotVisitedRows(currentRows) {
+      try {
+        const snapshot = window.__ctjSharedVisitSnapshot;
+        const today = ctjJakartaDateKey();
+        if (!snapshot || snapshot.dateKey !== today) return { ready: false, reason: 'today-data-missing', rows: [] };
+        if (!snapshot.previousCsv) return { ready: false, reason: 'baseline-missing', rows: [] };
+        const previousParsed = Papa.parse(snapshot.previousCsv, { header: true, skipEmptyLines: true });
+        const previousRows = normalizeRows(previousParsed.data || []);
+        if (!previousRows.length) return { ready: false, reason: 'previous-invalid', rows: [] };
+        const previousById = new Map();
+        previousRows.forEach(row => { const id = String(row.clusterId || '').trim().toUpperCase(); if (id) previousById.set(id, row); });
+        const result = (Array.isArray(currentRows) ? currentRows : []).filter(row => {
+          const id = String(row.clusterId || '').trim().toUpperCase();
+          const oldRow = previousById.get(id);
+          const currentVisit = Number(row.visitMTD || 0);
+          const previousVisit = oldRow ? Number(oldRow.visitMTD || 0) : null;
+          return !!oldRow && currentVisit < 20 && currentVisit === previousVisit;
+        });
+        return { ready: true, reason: '', rows: result };
+      } catch (err) { console.warn('Perbandingan Visit CTJ gagal:', err); return { ready: false, reason: 'comparison-error', rows: [] }; }
+    }
+
     // Fetch endpoint secara paralel dengan timeout. Endpoint tercepat yang
     // mengembalikan CSV valid dipakai; satu endpoint yang menggantung tidak menahan dashboard.
     async function fetchCTJEndpoint(url) {
@@ -2283,6 +2313,8 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
       try {
         const result = await Promise.any(SHEET_URLS.map(url => fetchCTJEndpoint(url)));
         rawClusterData = result.normalized;
+        if (window.syncCTJVisitSnapshotToShared) window.syncCTJVisitSnapshotToShared(result.csvText);
+        if (window.loadCTJSharedVisitSnapshot) window.loadCTJSharedVisitSnapshot();
         saveCTJDataCache(result.csvText);
 
         badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
@@ -3410,6 +3442,48 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
       lines.push(`   - Kritis (>1x/Hari): *${criticalList.length}*`);
       lines.push(`• Visit On-Target (>=${targetVisit}): *${onTargetCount}*`);
 
+      // Highlight cluster yang Visit MTD-nya tidak bertambah pada snapshot upload hari ini.
+      // Mengikuti filter BM/ASM/AE/Kota/RFS aktif melalui filteredClusterData.
+      const yesterdayVisitCheck = getCTJYesterdayNotVisitedRows(filteredClusterData);
+      lines.push('');
+      lines.push(`🚩 *CLUSTER TIDAK VISIT / MARK IN KEMARIN (Visit MTD <20)*`);
+      if (!yesterdayVisitCheck.ready) {
+        const statusMessage = yesterdayVisitCheck.reason === 'baseline-missing'
+          ? 'Snapshot pembanding belum tersedia. Sistem mulai membangun baseline; daftar akan aktif setelah ada upload CTJ pada hari berikutnya.'
+          : yesterdayVisitCheck.reason === 'no-new-data'
+            ? 'Belum terdeteksi perubahan data CTJ dari snapshot sebelumnya. Pastikan upload hasil visit kemarin sudah dilakukan, lalu muat ulang dashboard.'
+            : 'Snapshot CTJ hari ini belum tersedia. Muat ulang dashboard setelah data CTJ hari ini di-upload.';
+        lines.push(`_${statusMessage}_`);
+      } else if (!yesterdayVisitCheck.rows.length) {
+        lines.push('_Tidak ada cluster yang memenuhi kriteria tidak visit kemarin pada filter aktif._');
+      } else {
+        const asmGroups = new Map();
+        yesterdayVisitCheck.rows.forEach(d => {
+          const asmName = String(d.asm || '').trim() || 'ASM BELUM TERDATA';
+          if (!asmGroups.has(asmName)) asmGroups.set(asmName, []);
+          asmGroups.get(asmName).push(d);
+        });
+        const sortedASMGroups = [...asmGroups.entries()].sort((a, b) =>
+          a[0].localeCompare(b[0], 'id', { sensitivity: 'base' })
+        );
+        let noVisitTotal = 0;
+        sortedASMGroups.forEach(([asmName, clusters]) => {
+          clusters.sort((a, b) =>
+            (Number(a.visitMTD || 0) - Number(b.visitMTD || 0)) ||
+            String(a.clusterName || '').localeCompare(String(b.clusterName || ''), 'id')
+          );
+          noVisitTotal += clusters.length;
+          lines.push('');
+          lines.push(`👤 *ASM: ${asmName}* — ${clusters.length} cluster`);
+          clusters.forEach((d, idx) => {
+            const clusterLabel = d.clusterName && d.clusterName !== '-' ? d.clusterName : d.clusterId;
+            const aeName = d.ae && d.ae !== '-' ? d.ae : 'AE BELUM TERDATA';
+            lines.push(`${idx + 1}. *${clusterLabel}* (${d.clusterId}) | Visit MTD: *${formatNumber(d.visitMTD)}* | AE: *${aeName}*`);
+          });
+        });
+        lines.push(`*Total cluster tidak visit/Mark In kemarin: ${noVisitTotal}*`);
+      }
+
       if (includeRFS) {
         const rfsSummary = computeRFSSummary(filteredClusterData, targetVisit);
         lines.push(``);
@@ -3968,6 +4042,7 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
   </section>
 </div>
 <iframe id="ctj-gsheet-upload-frame" name="ctjGSheetUploadFrame" title="Status upload Google Sheets" class="hidden"></iframe>
+<iframe id="ctj-visit-snapshot-frame" name="ctjVisitSnapshotFrame" title="Sinkronisasi snapshot CTJ bersama" class="hidden"></iframe>
 <script>
 (function(){
   const ENDPOINT_KEY = 'mora_ctj_gsheet_webapp_url';
@@ -3983,6 +4058,46 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
   let currentUploadId = null;
   let ctjAdminSession = null;
   const ADMIN_SESSION_KEY = 'moraAdminDailySession';
+  const SHARED_CTJ_API_URL = 'https://script.google.com/macros/s/AKfycbwAKKYAKdhb2TZljvT1ACtqW34uI--xlrAeoXmriKZyc4KIH0B_rWvb6MEXWJKCzgPV/exec';
+  let sharedSnapshotReadInFlight = false;
+  let sharedSnapshotSyncInFlight = false;
+  window.__ctjSharedVisitSnapshot = null;
+  window.loadCTJSharedVisitSnapshot = function(){
+    if(sharedSnapshotReadInFlight)return;
+    sharedSnapshotReadInFlight=true;
+    const script=document.createElement('script'); let settled=false;
+    const finishRead=()=>{sharedSnapshotReadInFlight=false;script.remove();};
+    window.ctjReceiveSharedVisitSnapshot=function(result){
+      if(settled)return; settled=true; finishRead();
+      window.__ctjSharedVisitSnapshot=(result&&result.ok&&result.dataset==='ctj_visit_snapshot'&&result.ready)?result:null;
+      const modal=document.getElementById('modal-wa');
+      if(modal&&!modal.classList.contains('hidden')&&typeof generateWhatsAppText==='function')generateWhatsAppText();
+    };
+    script.onerror=()=>{if(!settled){settled=true;finishRead();}};
+    script.src=SHARED_CTJ_API_URL+'?action=ctj_visit_snapshot&callback=ctjReceiveSharedVisitSnapshot&_='+Date.now();
+    document.body.appendChild(script);
+    setTimeout(()=>{if(!settled){settled=true;finishRead();}},12000);
+  };
+  window.syncCTJVisitSnapshotToShared = function(csvText){
+    const session=readCTJAdminSession();
+    if(!session||!csvText||sharedSnapshotSyncInFlight)return;
+    sharedSnapshotSyncInFlight=true;
+    const frame=document.getElementById('ctj-visit-snapshot-frame');
+    if(!frame){sharedSnapshotSyncInFlight=false;return;}
+    const form=document.createElement('form'); form.method='POST'; form.action=SHARED_CTJ_API_URL; form.target=frame.name; form.style.display='none';
+    const field=document.createElement('textarea'); field.name='payload';
+    field.value=JSON.stringify({action:'ctj_visit_snapshot_sync',sessionToken:session.sessionToken,csv:String(csvText),sourceUpdatedAt:new Date().toISOString()});
+    form.appendChild(field); document.body.appendChild(form);
+    try{form.submit();}catch(error){sharedSnapshotSyncInFlight=false;console.warn('Sinkronisasi snapshot CTJ gagal dimulai:',error);}
+    setTimeout(()=>form.remove(),2000);
+  };
+  window.addEventListener('message',function(event){
+    const frame=document.getElementById('ctj-visit-snapshot-frame'); if(!frame||event.source!==frame.contentWindow)return;
+    const message=event.data||{}; if(message.type!=='CTJ_SHARED_SNAPSHOT_SYNC')return;
+    sharedSnapshotSyncInFlight=false;
+    if(message.result&&message.result.ok)window.loadCTJSharedVisitSnapshot();
+    else console.warn('Snapshot CTJ bersama belum tersimpan:',message.result&&message.result.message);
+  });
   function jakartaDateKey(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}
   function readCTJAdminSession(){
     try{const raw=localStorage.getItem(ADMIN_SESSION_KEY);if(!raw)return null;const v=JSON.parse(raw);if(!v||!v.sessionToken||v.dateJakarta!==jakartaDateKey()||Number(v.expiresAt||0)<=Date.now())return null;return v;}catch(e){return null;}
@@ -4141,6 +4256,7 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
     finish(!!data.ok, data.message || (data.ok ? 'Upload berhasil.' : 'Upload gagal.'));
   });
   updateCTJAdminUploadUI();
+  window.loadCTJSharedVisitSnapshot();
   window.addEventListener('storage',function(e){if(e.key===ADMIN_SESSION_KEY)updateCTJAdminUploadUI();});
   setInterval(updateCTJAdminUploadUI,15000);
   if(window.parent!==window)window.parent.postMessage({type:'MORA_DASHBOARD_READY'},window.location.origin);
