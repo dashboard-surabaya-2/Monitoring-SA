@@ -2251,6 +2251,12 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
 
     // Snapshot Visit MTD harian untuk membandingkan hasil upload hari ini dengan snapshot sebelumnya.
     // Snapshot disimpan per browser/perangkat; pada hari pertama fitur aktif sistem membangun baseline.
+    function ctjJakartaDateKey() {
+      return new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit'
+      }).format(new Date());
+    }
+
     function getCTJYesterdayNotVisitedRows(currentRows) {
       try {
         const snapshot = window.__ctjSharedVisitSnapshot;
