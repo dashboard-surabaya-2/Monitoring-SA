@@ -35,6 +35,8 @@ const UPLOAD_META_PREFIX = "MORA_RESUMABLE_UPLOAD_";
 const UPLOAD_MAX_CHUNKS = 500;
 const UPLOAD_CHUNK_MAX_CHARS = 550000;
 const UPLOAD_CLEANUP_DATE_PROP = "MORA_UPLOAD_CLEANUP_DATE";
+const CTJ_VISIT_SNAPSHOT_FOLDER_PROP = "MORA_CTJ_VISIT_SNAPSHOT_FOLDER_ID";
+const CTJ_VISIT_SNAPSHOT_FILE_PROP = "MORA_CTJ_VISIT_SNAPSHOT_FILE_ID";
 
 function setupBackend() {
   let folderId = PROP.getProperty(FOLDER_PROP);
@@ -61,6 +63,12 @@ function setupBackend() {
   Logger.log("Folder SO Drive ID=" + folderId);
   Logger.log("Folder SA Drive ID=" + saFolderId);
   Logger.log("Folder WO Drive ID=" + woFolderId);
+  let ctjSnapshotFolderId = PROP.getProperty(CTJ_VISIT_SNAPSHOT_FOLDER_PROP);
+  if (!ctjSnapshotFolderId) {
+    ctjSnapshotFolderId = DriveApp.createFolder("MoraRepublic CTJ Shared Visit Snapshots").getId();
+    PROP.setProperty(CTJ_VISIT_SNAPSHOT_FOLDER_PROP, ctjSnapshotFolderId);
+  }
+  Logger.log("Folder CTJ Visit Snapshot Drive ID=" + ctjSnapshotFolderId);
   return "Setup selesai. Folder penyimpanan cloud SO, SA, dan WO siap.";
 }
 
@@ -70,6 +78,25 @@ function doGet(e) {
     return ContentService.createTextOutput("Callback JSONP tidak valid.").setMimeType(ContentService.MimeType.TEXT);
   }
   const action = String((e && e.parameter && e.parameter.action) || "").toLowerCase();
+  if (action === "ctj_visit_snapshot") {
+    try {
+      const fileId = PROP.getProperty(CTJ_VISIT_SNAPSHOT_FILE_PROP);
+      if (!fileId) return jsonp_(callback, {ok:true, dataset:"ctj_visit_snapshot", ready:false, reason:"baseline-missing"});
+      const file = DriveApp.getFileById(fileId);
+      const snapshot = JSON.parse(file.getBlob().getDataAsString("UTF-8") || "{}");
+      return jsonp_(callback, {
+        ok:true, dataset:"ctj_visit_snapshot",
+        ready:!!(snapshot && snapshot.dateKey && snapshot.currentCsv),
+        dateKey:snapshot.dateKey || "",
+        periodKey:snapshot.periodKey || "",
+        previousCsv:snapshot.previousCsv || "",
+        syncedAt:snapshot.syncedAt || "",
+        version:snapshot.version || ""
+      });
+    } catch (snapshotReadError) {
+      return jsonp_(callback, {ok:false, dataset:"ctj_visit_snapshot", message:String(snapshotReadError.message||snapshotReadError)});
+    }
+  }
   if (action === "upload_status") {
     try {
       verifyDailyAdminSession_(String(e.parameter.sessionToken || ""));
@@ -156,6 +183,70 @@ function doGet(e) {
   } catch(err) { return jsonp_(callback,{ok:false,message:"Gagal membaca dataset: "+err.message}); }
 }
 
+
+// Simpan snapshot Visit MTD CTJ terpusat agar semua pengguna membaca pembanding yang sama.
+// Snapshot harian sebelumnya dipertahankan; upload berikutnya pada tanggal yang sama hanya memperbarui data hari ini.
+function handleCTJVisitSnapshotSync_(body) {
+  let result = {ok:false, message:"Snapshot CTJ gagal disimpan."};
+  try {
+    verifyDailyAdminSession_(String(body.sessionToken || ""));
+    const csv = String(body.csv || "");
+    if (!csv.trim()) throw new Error("Data CTJ kosong.");
+    if (Utilities.newBlob(csv, "text/csv").getBytes().length > MAX_CSV_BYTES) throw new Error("Ukuran data CTJ melebihi batas 40 MB.");
+
+    const lock = LockService.getScriptLock();
+    lock.waitLock(30000);
+    try {
+      let folderId = PROP.getProperty(CTJ_VISIT_SNAPSHOT_FOLDER_PROP);
+      if (!folderId) {
+        folderId = DriveApp.createFolder("MoraRepublic CTJ Shared Visit Snapshots").getId();
+        PROP.setProperty(CTJ_VISIT_SNAPSHOT_FOLDER_PROP, folderId);
+      }
+      const fileId = PROP.getProperty(CTJ_VISIT_SNAPSHOT_FILE_PROP);
+      let oldSnapshot = null;
+      let file = null;
+      if (fileId) {
+        file = DriveApp.getFileById(fileId);
+        try { oldSnapshot = JSON.parse(file.getBlob().getDataAsString("UTF-8") || "null"); } catch (ignore) {}
+      }
+
+      const today = Utilities.formatDate(new Date(), ADMIN_TIME_ZONE, "yyyy-MM-dd");
+      const periodKey = today.slice(0, 7);
+      let previousCsv = "";
+      if (oldSnapshot && oldSnapshot.periodKey === periodKey) {
+        if (oldSnapshot.dateKey === today) previousCsv = String(oldSnapshot.previousCsv || "");
+        else previousCsv = String(oldSnapshot.currentCsv || "");
+      }
+      const snapshot = {
+        dateKey: today,
+        periodKey: periodKey,
+        previousCsv: previousCsv,
+        currentCsv: csv,
+        syncedAt: new Date().toISOString(),
+        sourceUpdatedAt: String(body.sourceUpdatedAt || ""),
+        version: Utilities.getUuid()
+      };
+      const json = JSON.stringify(snapshot);
+      if (file) file.setContent(json);
+      else {
+        file = DriveApp.getFolderById(folderId).createFile(Utilities.newBlob(json, "application/json", "ctj-visit-snapshot.json"));
+        PROP.setProperty(CTJ_VISIT_SNAPSHOT_FILE_PROP, file.getId());
+      }
+      result = {ok:true, message:"Snapshot CTJ bersama berhasil diperbarui.", dateKey:today, syncedAt:snapshot.syncedAt};
+    } finally {
+      lock.releaseLock();
+    }
+  } catch (err) {
+    result = {ok:false, message:String(err && err.message || err).slice(0,240)};
+  }
+
+  const payload = JSON.stringify({type:"CTJ_SHARED_SNAPSHOT_SYNC", result:result});
+  return HtmlService.createHtmlOutput(
+    '<!doctype html><html><head><meta charset="utf-8"></head><body><script>window.top.postMessage(' +
+    payload + ', "*");</script></body></html>'
+  ).setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+
 function verifyAdminGoogleCredential_(credential) {
   if (!credential || typeof credential!=="string") throw new Error("Login Google admin diperlukan.");
   const response=UrlFetchApp.fetch("https://oauth2.googleapis.com/tokeninfo?id_token="+encodeURIComponent(credential),{muteHttpExceptions:true});
@@ -182,7 +273,9 @@ function verifyDailyAdminSession_(sessionToken) {
 function doPost(e) {
   let datasetKey="so";
   try {
-    const body=JSON.parse((e&&e.postData&&e.postData.contents)||"{}");
+    const rawBody = (e&&e.postData&&e.postData.contents) || (e&&e.parameter&&e.parameter.payload) || "{}";
+    const body=JSON.parse(rawBody);
+    if (body.action==="ctj_visit_snapshot_sync") return handleCTJVisitSnapshotSync_(body);
     if (body.action==="chunk_init") return handleChunkInit_(body);
     if (body.action==="chunk_part") return handleChunkPart_(body);
     if (body.action==="chunk_finalize") return handleChunkFinalize_(body);
