@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#102b4e">
+<title>Radar Cuaca | MoraRepublic Surabaya 2</title>
+<link rel="icon" href="../favicon-morarepublic.png">
+<style>
+:root{color-scheme:light;--navy:#102b4e;--blue:#1769aa;--bg:#f3f6fa;--line:#dce5ef;--muted:#60748a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font:14px/1.5 Inter,system-ui,-apple-system,Segoe UI,Arial,sans-serif;color:#172b42}
+header{background:linear-gradient(120deg,#102b4e,#145b91);color:#fff;padding:18px clamp(14px,3vw,32px);display:flex;align-items:center;justify-content:space-between;gap:16px}
+.brand{display:flex;align-items:center;gap:12px}.brand img{width:42px;height:42px;object-fit:contain;background:#fff;border-radius:10px;padding:4px}.brand strong{display:block;font-size:16px;letter-spacing:.04em}.brand small{color:#c7d8e8}
+main{max-width:1500px;margin:0 auto;padding:18px clamp(12px,2vw,24px) 32px}
+h1{font-size:clamp(21px,3vw,30px);margin:0 0 3px}.sub{color:var(--muted);margin:0 0 16px}
+.grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(300px,.8fr);gap:16px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:0 4px 18px #173a5a0a}
+.cardhead{padding:13px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:10px}
+.cardhead h2{font-size:15px;margin:0}.pill{font-size:11px;font-weight:700;padding:4px 8px;border-radius:99px;background:#e8f3ff;color:#155b92}
+.framewrap{height:min(70vh,760px);min-height:440px;background:#e7edf4}.framewrap iframe{width:100%;height:100%;border:0;background:#e7edf4}
+.actions{display:flex;gap:8px;flex-wrap:wrap;padding:12px 16px}.btn{border:0;border-radius:9px;padding:9px 12px;font-weight:650;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;background:var(--blue);color:white}.btn.secondary{background:#eaf1f7;color:#174c76}
+.note{padding:0 16px 14px;color:var(--muted);font-size:12px}
+.status{padding:14px 16px}.status p{margin:0 0 8px;color:var(--muted);font-size:12px}
+.summary{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.stat{background:#f4f8fc;border:1px solid var(--line);border-radius:10px;padding:9px 11px;min-width:112px;flex:1}.stat b{display:block;font-size:20px}.stat span{font-size:11px;color:var(--muted)}
+.tablewrap{max-height:460px;overflow:auto}table{width:100%;border-collapse:collapse;font-size:12px}th,td{text-align:left;padding:9px 12px;border-bottom:1px solid #edf1f5}th{position:sticky;top:0;background:#f7f9fc;color:#52677c;z-index:1}
+.state{font-weight:700;color:#687b8e}.state.alert{color:#b45309}.foot{margin-top:14px;font-size:11px;color:var(--muted)}
+.warning{background:#fff8e8;border:1px solid #f3dfae;color:#79551a;padding:10px 12px;border-radius:10px;font-size:12px;margin:12px 0}
+@media(max-width:900px){.grid{grid-template-columns:1fr}.framewrap{height:65vh;min-height:400px}}
+@media(max-width:520px){header{align-items:flex-start}.brand strong{font-size:13px}.framewrap{min-height:360px;height:58vh}.cardhead{align-items:flex-start}}
+</style>
+</head>
+<body>
+<header>
+ <div class="brand"><img src="../favicon-morarepublic.png" alt="MoraRepublic"><div><strong>MORA REPUBLIC • SURABAYA 2</strong><small>Weather Monitoring</small></div></div>
+ <a class="btn secondary" href="https://stamet-juanda.bmkg.go.id/radar/" target="_blank" rel="noopener">Buka BMKG</a>
+</header>
+<main>
+ <h1>Radar Cuaca & Peringatan Kecamatan</h1>
+ <p class="sub">Pantauan radar BMKG Juanda untuk Surabaya dan Sidoarjo. Halaman ini berdiri terpisah dari aplikasi Monitoring SA, SO, WO, dan CTJ.</p>
+ <div class="grid">
+  <section class="card">
+   <div class="cardhead"><h2>Radar BMKG Juanda • WOFI</h2><span class="pill">SUMBER RESMI BMKG</span></div>
+   <div class="framewrap"><iframe id="radarFrame" title="Radar cuaca BMKG Juanda" src="https://stamet-juanda.bmkg.go.id/radar/" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="fullscreen"></iframe></div>
+   <div class="actions">
+    <button class="btn" id="reloadRadar" type="button">Muat ulang radar</button>
+    <a class="btn secondary" href="https://stamet-juanda.bmkg.go.id/radar/" target="_blank" rel="noopener">Buka radar penuh</a>
+   </div>
+   <div class="note">Gunakan pilihan CMAX dan Loop pada radar BMKG. Aktifkan layer Kecamatan untuk melihat batas administrasi. Waktu scan dan intensitas dBZ mengikuti data yang ditampilkan BMKG.</div>
+  </section>
+  <aside class="card">
+   <div class="cardhead"><h2>Peringatan dini per kecamatan</h2><span class="pill">BMKG CAP</span></div>
+   <div class="status">
+    <p id="alertUpdated">Mengambil peringatan aktif BMKG…</p>
+    <div class="summary">
+     <div class="stat"><b id="alertCount">—</b><span>Kecamatan dengan peringatan</span></div>
+     <div class="stat"><b id="alertStatus">Memuat</b><span>Status data CAP</span></div>
+    </div>
+    <div class="warning">Daftar ini menunjukkan kecamatan yang masuk peringatan dini resmi BMKG. Tidak adanya peringatan bukan berarti dipastikan tidak hujan. Kondisi hujan aktual tetap dilihat pada peta radar.</div>
+   </div>
+   <div class="tablewrap">
+    <table><thead><tr><th>Kecamatan</th><th>Wilayah</th><th>Status peringatan</th></tr></thead><tbody id="districtRows"><tr><td colspan="3">Sedang memuat data…</td></tr></tbody></table>
+   </div>
+   <div class="actions"><button class="btn" id="refreshAlerts" type="button">Perbarui peringatan</button><a class="btn secondary" href="https://www.bmkg.go.id/data/cap" target="_blank" rel="noopener">Info data BMKG</a></div>
+   <div class="note">Sumber: BMKG • Data peringatan dini cuaca (CAP), cakupan hingga kecamatan.</div>
+  </aside>
+ </div>
+ <p class="foot">Catatan teknis: klasifikasi intensitas hujan otomatis per kecamatan dari piksel radar belum ditampilkan pada versi ini karena memerlukan akses data radar mentah/georeferensi yang dapat diverifikasi. Halaman tidak mengarang status hujan. Radar live ditampilkan dari situs BMKG; panel kecamatan memakai peringatan resmi BMKG.</p>
+</main>
+<script>
+const districts = [
+ ['Asemrowo','Surabaya'],['Benowo','Surabaya'],['Bubutan','Surabaya'],['Bulak','Surabaya'],['Dukuh Pakis','Surabaya'],['Gayungan','Surabaya'],['Genteng','Surabaya'],['Gubeng','Surabaya'],['Gunung Anyar','Surabaya'],['Jambangan','Surabaya'],['Karang Pilang','Surabaya'],['Kenjeran','Surabaya'],['Krembangan','Surabaya'],['Lakarsantri','Surabaya'],['Mulyorejo','Surabaya'],['Pabean Cantian','Surabaya'],['Pakal','Surabaya'],['Rungkut','Surabaya'],['Sambikerep','Surabaya'],['Sawahan','Surabaya'],['Semampir','Surabaya'],['Simokerto','Surabaya'],['Sukolilo','Surabaya'],['Sukomanunggal','Surabaya'],['Tambaksari','Surabaya'],['Tandes','Surabaya'],['Tegalsari','Surabaya'],['Tenggilis Mejoyo','Surabaya'],['Wiyung','Surabaya'],['Wonocolo','Surabaya'],['Wonokromo','Surabaya'],
+ ['Balongbendo','Sidoarjo'],['Buduran','Sidoarjo'],['Candi','Sidoarjo'],['Gedangan','Sidoarjo'],['Jabon','Sidoarjo'],['Krembung','Sidoarjo'],['Krian','Sidoarjo'],['Prambon','Sidoarjo'],['Porong','Sidoarjo'],['Sedati','Sidoarjo'],['Sidoarjo','Sidoarjo'],['Sukodono','Sidoarjo'],['Taman','Sidoarjo'],['Tanggulangin','Sidoarjo'],['Tarik','Sidoarjo'],['Tulangan','Sidoarjo'],['Waru','Sidoarjo'],['Wonoayu','Sidoarjo']
+];
+const norm = s => (s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+const rows = document.getElementById('districtRows');
+function render(active, statusText, updateText){
+ const activeSet = new Set(active.map(norm));
+ rows.innerHTML = districts.map(([name,city])=>{
+  const hit = [...activeSet].some(a => a === norm(name) || a.includes(norm(name)) || norm(name).includes(a));
+  return '<tr><td>'+name+'</td><td>'+city+'</td><td class="state '+(hit?'alert':'')+'">'+(hit?'Ada peringatan aktif':'Tidak tercantum')+'</td></tr>';
+ }).join('');
+ document.getElementById('alertCount').textContent = districts.filter(([n])=>[...activeSet].some(a=>a===norm(n)||a.includes(norm(n))||norm(n).includes(a))).length;
+ document.getElementById('alertStatus').textContent = statusText;
+ document.getElementById('alertUpdated').textContent = updateText;
+}
+async function loadAlerts(){
+ document.getElementById('alertUpdated').textContent='Memperbarui data peringatan BMKG…';
+ try{
+  const rss=await fetch('https://www.bmkg.go.id/alerts/nowcast/id',{cache:'no-store'});
+  if(!rss.ok) throw new Error('HTTP '+rss.status);
+  const xml=new DOMParser().parseFromString(await rss.text(),'text/xml');
+  const items=[...xml.querySelectorAll('item')];
+  const jatim=items.filter(i=>/jawa timur/i.test((i.querySelector('title')?.textContent||'')+' '+(i.querySelector('description')?.textContent||'')));
+  const found=[];
+  for(const item of jatim){
+   const link=item.querySelector('link')?.textContent?.trim();
+   if(!link) continue;
+   const res=await fetch(link,{cache:'no-store'}); if(!res.ok) continue;
+   const cap=new DOMParser().parseFromString(await res.text(),'text/xml');
+   cap.querySelectorAll('areaDesc').forEach(n=>{ if(n.textContent) found.push(...n.textContent.split(/[;,]/).map(x=>x.trim()).filter(Boolean)); });
+  }
+  render(found,'Terhubung', 'Data BMKG diperbarui: '+new Date().toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}));
+ }catch(e){
+  rows.innerHTML='<tr><td colspan="3">Data CAP tidak dapat dimuat otomatis dari browser. Silakan buka sumber BMKG.</td></tr>';
+  document.getElementById('alertCount').textContent='—';
+  document.getElementById('alertStatus').textContent='Tidak tersedia';
+  document.getElementById('alertUpdated').textContent='Gagal mengambil data: '+e.message;
+ }
+}
+document.getElementById('refreshAlerts').addEventListener('click',loadAlerts);
+document.getElementById('reloadRadar').addEventListener('click',()=>{
+ const f=document.getElementById('radarFrame'); f.src='https://stamet-juanda.bmkg.go.id/radar/';
+});
+loadAlerts();
+setInterval(loadAlerts,5*60*1000);
+</script>
+</body></html>
