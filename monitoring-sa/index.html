@@ -3523,9 +3523,16 @@ window.addEventListener("load",()=>{
     // termasuk AE/ASM dengan 0 SA bulan berjalan. Tidak membaca roster dari
     // transaksi saja dan tidak menambahkan nama ASM secara hard-code.
     const grouped={};
+    // Gunakan roster ASM pada dropdown yang sudah dibangun dari gabungan CSV bulan lalu + berjalan
+    // setelah BSM terpilih. Dengan demikian ASM tetap dibuat sebagai baris ranking meskipun
+    // belum memiliki AE/transaksi yang lolos agregasi performa.
+    const asmSelect=$('filterASM');
+    const asmRoster=[...(asmSelect?.options||[])].filter(option=>option.value&&option.value!=='ALL').map(option=>String(option.textContent||option.value).trim());
+    const asmKey=name=>String(name||'').normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'').toLocaleLowerCase('id').replace(/[^a-z0-9]/g,'');
+    asmRoster.forEach(name=>{const key=asmKey(name);if(key&&!grouped[key])grouped[key]={rankName:name.replace(/[\\s.,;:]+$/g,''),total:0,comparisonSA:0,target:0};});
     aeRows.forEach(row=>{
       const name=String(row.asm||'-').trim();
-      const key=name.normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'').toLocaleLowerCase('id').replace(/[^a-z0-9]/g,'');
+      const key=asmKey(name);
       if(!key)return;
       if(!grouped[key])grouped[key]={rankName:name.replace(/[\\s.,;:]+$/g,''),total:0,comparisonSA:0,target:0};
       const code=String(row.aeCode||'').trim();
