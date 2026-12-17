@@ -2417,7 +2417,7 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
       // Default BM selalu dikunci ke BENNY HADIAWAN setiap dropdown data dibangun ulang.
       // Ini mencegah nilai "Semua BM" tertinggal ketika data/asinkron CSV selesai dimuat.
       const bennyMatch = uniqueBMs.find(bm =>
-        String(bm).trim().toUpperCase().replace(/\\s+/g, ' ').includes('BENNY HADIAWAN')
+        String(bm).trim().toUpperCase().replace(/\s+/g, ' ').includes('BENNY HADIAWAN')
       );
       bmSelect.value = bennyMatch || 'ALL';
       initialDefaultApplied = true;
