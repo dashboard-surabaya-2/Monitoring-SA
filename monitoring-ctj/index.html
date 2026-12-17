@@ -2414,14 +2414,13 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
         bmSelect.appendChild(opt);
       });
 
-      // Default BM: BENNY HADIAWAN
-      if (!initialDefaultApplied) {
-        const bennyMatch = uniqueBMs.find(bm => bm.toUpperCase().includes('BENNY HADIAWAN'));
-        if (bennyMatch) {
-          bmSelect.value = bennyMatch;
-        }
-        initialDefaultApplied = true;
-      }
+      // Default BM selalu dikunci ke BENNY HADIAWAN setiap dropdown data dibangun ulang.
+      // Ini mencegah nilai "Semua BM" tertinggal ketika data/asinkron CSV selesai dimuat.
+      const bennyMatch = uniqueBMs.find(bm =>
+        String(bm).trim().toUpperCase().replace(/\\s+/g, ' ').includes('BENNY HADIAWAN')
+      );
+      bmSelect.value = bennyMatch || 'ALL';
+      initialDefaultApplied = true;
 
       updateDependentDropdowns();
     }
