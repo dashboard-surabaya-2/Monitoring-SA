@@ -3125,6 +3125,10 @@ function saAdminLogout(){notifySoAdminSession({type:"MORA_ADMIN_LOGOUT"});notify
 function enforceDailyAdminExpiry(){if(saAdminCredential&&!readDailyAdminSession()){saAdminCredential="";updateSaAdminUi(false);notifySoAdminSession({type:"MORA_ADMIN_LOGOUT"});notifyWoAdminSession({type:"MORA_ADMIN_LOGOUT"});notifyCTJAdminSession({type:"MORA_ADMIN_LOGOUT"});showToast("Sesi admin berakhir karena pergantian hari. Silakan login kembali.","info");}}
 window.addEventListener("storage",e=>{if(e.key===SA_ADMIN_SESSION_KEY)enforceDailyAdminExpiry();});
 setInterval(enforceDailyAdminExpiry,15000);
+const SA_PREVIOUS_CACHE_DB="mora-sa-cache-v1";
+function openSaPreviousCacheDb(){return new Promise((resolve,reject)=>{if(!window.indexedDB){reject(new Error("IndexedDB tidak tersedia"));return;}const request=indexedDB.open(SA_PREVIOUS_CACHE_DB,1);request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains("datasets"))request.result.createObjectStore("datasets");};request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error||new Error("Cache SA gagal dibuka"));});}
+async function readSaPreviousCache(){const db=await openSaPreviousCacheDb();return new Promise((resolve,reject)=>{const tx=db.transaction("datasets","readonly"),request=tx.objectStore("datasets").get("previous");request.onsuccess=()=>{db.close();resolve(request.result||null);};request.onerror=()=>{db.close();reject(request.error||new Error("Cache SA gagal dibaca"));};});}
+async function writeSaPreviousCache(version,csv){if(!version||!csv)return;const db=await openSaPreviousCacheDb();return new Promise((resolve,reject)=>{const tx=db.transaction("datasets","readwrite");tx.objectStore("datasets").put({version:String(version),csv:String(csv)},"previous");tx.oncomplete=()=>{db.close();resolve(true);};tx.onerror=()=>{db.close();reject(tx.error||new Error("Cache SA gagal disimpan"));};});}
 function parseSaCsv(csv,label){if(!String(csv||"").trim())return [];const p=Papa.parse(csv,{header:true,skipEmptyLines:true});const rows=normalizeRows(p.data||[]);if(!rows.length)throw new Error("CSV "+label+" kosong atau header tidak sesuai format SA.");return rows;}
 function setSaCloudStatus(msg,error){const e=document.getElementById("saCloudStatus");if(e){e.textContent=msg;e.className="text-[10px] font-semibold "+(error?"text-rose-500":"text-slate-500 dark:text-slate-400");}}
 function loadSaCloudData(manual){
@@ -3133,7 +3137,7 @@ function loadSaCloudData(manual){
   const id=++saCloudRequestNo;
   const callbackName="__moraSaCloudCallback_"+id;
   const script=document.createElement("script");
-  let done=false,callbackReceived=false;
+  let done=false,callbackReceived=false,cachedPrevious=null;
   setSaCloudStatus("Menghubungkan ke Cloud SA...",false);
   const finish=()=>{
     if(done)return;
@@ -3160,13 +3164,19 @@ function loadSaCloudData(manual){
       return;
     }
     try{
-      saPreviousRows=payload.previousCsv?parseSaCsv(payload.previousCsv,"bulan lalu"):[];
+      const previousVersion=String(payload.previousVersion||"");
+      if(payload.previousCsv){
+        saPreviousRows=parseSaCsv(payload.previousCsv,"bulan lalu");
+        writeSaPreviousCache(previousVersion,payload.previousCsv).catch(()=>{});
+      }else if(cachedPrevious&&String(cachedPrevious.version)===previousVersion){
+        saPreviousRows=parseSaCsv(cachedPrevious.csv,"bulan lalu");
+      }else{
+        throw new Error("Cache data bulan lalu tidak cocok dan Cloud tidak mengirim ulang data pembanding. Muat ulang dashboard.");
+      }
       saCurrentRows=payload.currentCsv?parseSaCsv(payload.currentCsv,"bulan berjalan"):[];
       saCloudVersion=String(payload.version||[payload.previousUpdatedAt||"",payload.currentUpdatedAt||""].join("|"));
       rawData=saPreviousRows.concat(saCurrentRows);
       setDefaultPeriodFromData(saCurrentRows.length?saCurrentRows:saPreviousRows);
-      // populateFilterDropdowns already sets the default BSM and rebuilds ASM/AE once.
-      // Avoid rebuilding the same dropdowns again during the initial cloud load.
       populateFilterDropdowns();
       applyFilters(false);
       const sheetStatus=payload.sheetSyncStatus;
@@ -3183,7 +3193,6 @@ function loadSaCloudData(manual){
     fail("Tidak dapat menghubungi Apps Script Cloud SA. Periksa URL deployment dan izin Web App (Anyone).");
   };
   script.onload=()=>{
-    // Apps Script can load a page/permission screen successfully without executing JSONP.
     setTimeout(()=>{
       if(!done&&!callbackReceived){
         clearTimeout(timer);
@@ -3191,8 +3200,14 @@ function loadSaCloudData(manual){
       }
     },5000);
   };
-  script.src=SA_CLOUD_API_URL+"?dataset=sa&callback="+encodeURIComponent(callbackName)+"&_refresh="+Date.now()+"_"+id;
-  document.head.appendChild(script);
+  const fetchWithCache=async()=>{
+    try{cachedPrevious=await readSaPreviousCache();}catch(e){cachedPrevious=null;}
+    if(done)return;
+    const cachedVersion=cachedPrevious&&cachedPrevious.version?String(cachedPrevious.version):"";
+    script.src=SA_CLOUD_API_URL+"?dataset=sa&previousVersion="+encodeURIComponent(cachedVersion)+"&callback="+encodeURIComponent(callbackName)+"&_refresh="+Date.now()+"_"+id;
+    document.head.appendChild(script);
+  };
+  fetchWithCache();
 }
 function checkSaCloudVersion(){
   if(saMetaCheckInProgress||saCloudLoading||getSavedMainDashboard()!=="sa")return;
