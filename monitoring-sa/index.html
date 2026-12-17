@@ -3165,9 +3165,10 @@ function loadSaCloudData(manual){
       saCloudVersion=String(payload.version||[payload.previousUpdatedAt||"",payload.currentUpdatedAt||""].join("|"));
       rawData=saPreviousRows.concat(saCurrentRows);
       setDefaultPeriodFromData(saCurrentRows.length?saCurrentRows:saPreviousRows);
+      // populateFilterDropdowns already sets the default BSM and rebuilds ASM/AE once.
+      // Avoid rebuilding the same dropdowns again during the initial cloud load.
       populateFilterDropdowns();
-      setDefaultSaBsmFilter();
-      applyFilters();
+      applyFilters(false);
       const sheetStatus=payload.sheetSyncStatus;
       const sheetLabel=sheetStatus?(sheetStatus.ok?" • Google Sheets: sukses ("+Number(sheetStatus.rowCount||0).toLocaleString("id-ID")+" baris)":" • Google Sheets: gagal — "+(sheetStatus.message||"periksa Apps Script")):"";
       setSaCloudStatus("Cloud SA • Lalu: "+(payload.previousFileName||"belum di-upload")+" • Berjalan: "+(payload.currentFileName||"belum di-upload")+sheetLabel,false);
@@ -3382,10 +3383,10 @@ function uploadSaCsvToCloud(file,key){
   reader.readAsText(file,"UTF-8");
 }
 
-function applyFilters(){
-  // Rebuild child dropdowns on every filter change: BSM -> ASM -> AE.
-  // This is the active applyFilters implementation used by the CSV dashboard.
-  rebuildDependentSaFilters();
+function applyFilters(rebuildDropdowns=true){
+  // Rebuild child dropdowns on user filter changes: BSM -> ASM -> AE.
+  // Initial cloud load passes false because populateFilterDropdowns already did this.
+  if(rebuildDropdowns)rebuildDependentSaFilters();
   const bsm=document.getElementById("filterBSM").value;
   const asm=document.getElementById("filterASM").value;
   const ae=document.getElementById("filterAE").value;
