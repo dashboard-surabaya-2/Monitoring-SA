@@ -8,6 +8,7 @@ const DATA_FILE_PROP = "MORA_SO_DATA_FILE_ID";
 const FOLDER_PROP = "MORA_SO_FOLDER_ID";
 const SA_FOLDER_PROP = "MORA_SA_FOLDER_ID";
 const SA_PREVIOUS_FILE_PROP = "MORA_SA_PREVIOUS_FILE_ID";
+const SA_PREVIOUS_VERSION_PROP = "MORA_SA_PREVIOUS_VERSION";
 const SA_CURRENT_FILE_PROP = "MORA_SA_CURRENT_FILE_ID";
 const WO_FOLDER_PROP = "MORA_WO_FOLDER_ID";
 const WO_LATEST_FILE_PROP = "MORA_WO_LATEST_FILE_ID";
@@ -103,10 +104,16 @@ function doGet(e) {
       }
       const previousId=PROP.getProperty(SA_PREVIOUS_FILE_PROP), currentId=PROP.getProperty(SA_CURRENT_FILE_PROP);
       const previousFile=previousId?DriveApp.getFileById(previousId):null, currentFile=currentId?DriveApp.getFileById(currentId):null;
+      let previousVersion=PROP.getProperty(SA_PREVIOUS_VERSION_PROP);
+      if(!previousVersion){
+        previousVersion=previousFile?String(previousFile.getLastUpdated().getTime()):"none";
+        PROP.setProperty(SA_PREVIOUS_VERSION_PROP,previousVersion);
+      }
       const version=getSaSyncVersion_(previousFile,currentFile);
-      if (String(e.parameter.meta || "") === "1") return jsonp_(callback,{ok:true,dataset:"sa",version:version,updatedAt:version,lastUploadStatus:getLastUploadStatus_(),sheetSyncStatus:getSASheetSyncStatus_()});
-      return jsonp_(callback,{ok:true,dataset:"sa",version:version,
-        previousCsv:previousFile?previousFile.getBlob().getDataAsString("UTF-8"):"",
+      if (String(e.parameter.meta || "") === "1") return jsonp_(callback,{ok:true,dataset:"sa",version:version,previousVersion:previousVersion,updatedAt:version,lastUploadStatus:getLastUploadStatus_(),sheetSyncStatus:getSASheetSyncStatus_()});
+      const sendPreviousCsv=String(e.parameter.previousVersion||"")!==previousVersion;
+      return jsonp_(callback,{ok:true,dataset:"sa",version:version,previousVersion:previousVersion,
+        previousCsv:sendPreviousCsv&&previousFile?previousFile.getBlob().getDataAsString("UTF-8"):"",
         currentCsv:currentFile?currentFile.getBlob().getDataAsString("UTF-8"):"",
         previousFileName:previousFile?previousFile.getName():"",currentFileName:currentFile?currentFile.getName():"",
         previousUpdatedAt:previousFile?previousFile.getLastUpdated().toISOString():"",
@@ -195,6 +202,7 @@ function doPost(e) {
     datasetKey=String(body.datasetKey||"so").toLowerCase();
 
     if (datasetKey==="sa_previous" || datasetKey==="sa_current") {
+      if(datasetKey==="sa_previous" && isSaPreviousUploadLocked_()) throw new Error("Upload data bulan lalu ditutup mulai tanggal 12 sampai akhir bulan. Data bulan lalu sudah final.");
       const folderId=PROP.getProperty(SA_FOLDER_PROP);
       if (!folderId) throw new Error("Folder SA belum dibuat. Jalankan setupBackend().");
       const folder=DriveApp.getFolderById(folderId);
@@ -204,7 +212,9 @@ function doPost(e) {
       try {
         newFile=folder.createFile(Utilities.newBlob(csv,"text/csv",name));
         const prop=datasetKey==="sa_previous"?SA_PREVIOUS_FILE_PROP:SA_CURRENT_FILE_PROP;
-        const oldId=PROP.getProperty(prop); PROP.setProperty(prop,newFile.getId()); PROP.setProperty(SA_SYNC_VERSION_PROP,makeSyncVersion_());
+        const oldId=PROP.getProperty(prop); PROP.setProperty(prop,newFile.getId());
+        if(datasetKey==="sa_previous") PROP.setProperty(SA_PREVIOUS_VERSION_PROP,makeSyncVersion_());
+        PROP.setProperty(SA_SYNC_VERSION_PROP,makeSyncVersion_());
         if (oldId && oldId!==newFile.getId()) { try { DriveApp.getFileById(oldId).setTrashed(true); } catch(cleanupError) { Logger.log(cleanupError.message); } }
       } finally { lock.releaseLock(); }
       let sheetSyncStatus=null;
@@ -403,6 +413,7 @@ function cleanupWORetention_() {
   }
   PROP.setProperty(WO_LAST_CLEANUP_DATE_PROP,Utilities.formatDate(new Date(),ADMIN_TIME_ZONE,"yyyy-MM-dd"));
 }
+function isSaPreviousUploadLocked_(){return Number(Utilities.formatDate(new Date(),ADMIN_TIME_ZONE,"d"))>=12;}
 function makeSyncVersion_(){return String(Date.now())+"-"+Utilities.getUuid();}
 function getDatasetSyncVersion_(propertyKey,fallback){return PROP.getProperty(propertyKey)||String(fallback||"");}
 function getSaSyncVersion_(previousFile,currentFile){
@@ -452,6 +463,7 @@ function handleChunkInit_(body) {
   const datasetKey=String(body.datasetKey||"").toLowerCase();
   const allowed=["sa_previous","sa_current","so","wo"];
   if(allowed.indexOf(datasetKey)<0) throw new Error("Jenis dataset tidak mendukung upload bertahap.");
+  if(datasetKey==="sa_previous" && isSaPreviousUploadLocked_()) throw new Error("Upload data bulan lalu ditutup mulai tanggal 12 sampai akhir bulan. Data bulan lalu sudah final.");
   const totalChunks=Number(body.totalChunks), totalBytes=Number(body.totalBytes);
   if(!Number.isInteger(totalChunks)||totalChunks<1||totalChunks>UPLOAD_MAX_CHUNKS) throw new Error("Jumlah bagian upload tidak valid.");
   if(!Number.isFinite(totalBytes)||totalBytes<1||totalBytes>MAX_CSV_BYTES) throw new Error("Ukuran CSV melebihi batas 40 MB.");
