@@ -3170,6 +3170,8 @@ function loadSaCloudData(manual){
         writeSaPreviousCache(previousVersion,payload.previousCsv).catch(()=>{});
       }else if(cachedPrevious&&String(cachedPrevious.version)===previousVersion){
         saPreviousRows=parseSaCsv(cachedPrevious.csv,"bulan lalu");
+      }else if(previousVersion==="none"){
+        saPreviousRows=[];
       }else{
         throw new Error("Cache data bulan lalu tidak cocok dan Cloud tidak mengirim ulang data pembanding. Muat ulang dashboard.");
       }
