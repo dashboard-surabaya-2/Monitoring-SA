@@ -3383,6 +3383,9 @@ function uploadSaCsvToCloud(file,key){
 }
 
 function applyFilters(){
+  // Rebuild child dropdowns on every filter change: BSM -> ASM -> AE.
+  // This is the active applyFilters implementation used by the CSV dashboard.
+  rebuildDependentSaFilters();
   const bsm=document.getElementById("filterBSM").value;
   const asm=document.getElementById("filterASM").value;
   const ae=document.getElementById("filterAE").value;
@@ -3396,7 +3399,8 @@ function applyFilters(){
         if(!(actual.includes("benny")&&actual.includes("hadiawan")))return false;
       }else if(actual!==selected)return false;
     }
-    if(asm!=="ALL"&&row.asm_name!==asm)return false;
+    const effectiveAsm=typeof resolveCurrentASM==="function"?resolveCurrentASM(row):row.asm_name;
+    if(asm!=="ALL"&&effectiveAsm!==asm)return false;
     if(ae!=="ALL"&&row.sales_agent_name!==ae)return false;
     if(plan!=="ALL"&&row.plan!==plan)return false;
     return true;
