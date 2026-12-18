@@ -2446,7 +2446,7 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
                 const item = stats.get(normalizePersonKey(wo.bsmName || ""));
                 if (!item) return;
                 item.total++;
-                const status = normalizeStatus(wo.appointmentStatus || wo.statusWO || "");
+                const status = getKPIWorkOrderStatus(wo);
                 if (status === "Completed") item.completed++;
                 else if (status === "In Progress") item.progress++;
                 else if (status === "New") item.newCount++;
