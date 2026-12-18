@@ -669,6 +669,30 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
       </div>
     </section>
 
+    <!-- KPI Tambahan: Home Pass & Subscribe sesuai filter aktif -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-4" aria-label="KPI Home Pass dan Subscribe">
+      <div class="bg-white rounded-2xl p-5 shadow-card border border-indigo-100">
+        <p class="text-xs font-bold uppercase tracking-wider text-indigo-500">Total Home Pass</p>
+        <h3 id="kpi-homepass-total" class="font-display text-3xl font-extrabold text-slate-900 mt-2">0</h3>
+        <p class="text-[11px] text-slate-400 mt-2">Akumulasi HP Total sesuai filter aktif</p>
+      </div>
+      <div class="bg-white rounded-2xl p-5 shadow-card border border-emerald-100">
+        <p class="text-xs font-bold uppercase tracking-wider text-emerald-600">Total Subscribe</p>
+        <h3 id="kpi-subscribe-total" class="font-display text-3xl font-extrabold text-slate-900 mt-2">0</h3>
+        <p class="text-[11px] text-slate-400 mt-2">Akumulasi pelanggan berlangganan</p>
+      </div>
+      <div class="bg-white rounded-2xl p-5 shadow-card border border-amber-100">
+        <p class="text-xs font-bold uppercase tracking-wider text-amber-600">Home Pass Available</p>
+        <h3 id="kpi-homepass-available" class="font-display text-3xl font-extrabold text-slate-900 mt-2">0</h3>
+        <p class="text-[11px] text-slate-400 mt-2">Akumulasi HP yang masih tersedia</p>
+      </div>
+      <div class="bg-white rounded-2xl p-5 shadow-card border border-violet-100">
+        <p class="text-xs font-bold uppercase tracking-wider text-violet-600">Penetrasi</p>
+        <h3 id="kpi-penetration-total" class="font-display text-3xl font-extrabold text-slate-900 mt-2">0,00%</h3>
+        <p class="text-[11px] text-slate-400 mt-2">Total Subscribe ÷ Total Home Pass</p>
+      </div>
+    </section>
+
     <!-- 4 KPI Cards Utama -->
     <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
       <!-- KPI 1: Total Cluster CTJ -->
@@ -2832,6 +2856,14 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
     function updateKPICards(selectedBM) {
       const total = filteredClusterData.length;
       const totalHP = filteredClusterData.reduce((acc, d) => acc + d.hpTotal, 0);
+      const totalSubscribe = filteredClusterData.reduce((acc, d) => acc + d.totalSubs, 0);
+      const totalHPAvailable = filteredClusterData.reduce((acc, d) => acc + d.hpAvailable, 0);
+      const totalPenetration = totalHP > 0 ? (totalSubscribe / totalHP) * 100 : 0;
+
+      document.getElementById('kpi-homepass-total').textContent = formatNumber(totalHP);
+      document.getElementById('kpi-subscribe-total').textContent = formatNumber(totalSubscribe);
+      document.getElementById('kpi-homepass-available').textContent = formatNumber(totalHPAvailable);
+      document.getElementById('kpi-penetration-total').textContent = totalPenetration.toFixed(2).replace('.', ',') + '%';
 
       const zonkClusters = filteredClusterData.filter(d => d.isZonkSA);
       const zonkCount = zonkClusters.length;
