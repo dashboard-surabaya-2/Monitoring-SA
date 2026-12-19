@@ -297,6 +297,14 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
 
   /* Matrix SA: header tanggal jelas di HP, tanpa tabrakan sticky TOTAL MTD */
   @media(max-width:767px){
+    #bsmMatrixTableWrap.block{display:block!important;width:100%!important;max-width:100%!important;overflow-x:auto!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;position:relative}
+    #bsmDailyMatrixTable{width:max-content!important;min-width:max-content!important;table-layout:auto!important}
+    #bsmDailyMatrixHead th{white-space:nowrap!important}
+    #bsmDailyMatrixHead tr:first-child th[colspan="3"]{min-width:126px!important;height:36px!important;padding-top:8px!important;padding-bottom:8px!important}
+    #bsmDailyMatrixHead tr:nth-child(2) th{top:36px!important;min-width:42px!important;height:28px!important}
+    #bsmDailyMatrixHead th.sticky.left-0{z-index:40!important}
+  }
+  @media(max-width:767px){
     #asmMatrixTableWrap.block{
       display:block!important;
       width:100%!important;
@@ -845,6 +853,24 @@ body{
           </div>
         </div>
 
+        <div class="p-5 rounded-2xl glass-card bg-white dark:bg-slate-900/75 border border-slate-200/80 dark:border-slate-800 min-w-0">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+            <div>
+              <h3 id="bsmDailyMatrixTitle" class="text-sm font-bold">Matrix SA Harian per BSM</h3>
+              <p id="bsmDailyMatrixSubtitle" class="text-xs text-slate-500 dark:text-slate-400">Benny Hadiawan • Dharmawan Efendi • Kaleb Finney Sitinjak</p>
+            </div>
+            <span id="bsmMatrixPeriod" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-blue-500/10 text-blue-500 border border-blue-500/20">Perbandingan bulan berjalan</span>
+          </div>
+          <div id="bsmMatrixMobileSummary" class="md:hidden space-y-2"></div>
+          <div id="bsmMatrixTableWrap" class="hidden md:block overflow-auto max-h-[420px] rounded-xl border border-slate-200 dark:border-slate-800 custom-scrollbar">
+            <table id="bsmDailyMatrixTable" class="min-w-max w-full border-collapse text-xs">
+              <thead id="bsmDailyMatrixHead" class="sticky top-0 z-20"></thead>
+              <tbody id="bsmDailyMatrixBody"></tbody>
+              <tfoot id="bsmDailyMatrixFoot" class="sticky bottom-0 z-10"></tfoot>
+            </table>
+          </div>
+          <p class="mt-2 text-[10px] text-slate-500 dark:text-slate-400">Matrix BSM menampilkan ketiga BSM tetap, tidak berubah mengikuti filter BSM/ASM/AE. Angka mengikuti periode dan tanggal pembanding yang dipilih.</p>
+        </div>
         <div class="p-5 rounded-2xl glass-card bg-white dark:bg-slate-900/75 border border-slate-200/80 dark:border-slate-800 min-w-0">
           <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
             <div>
@@ -1590,6 +1616,76 @@ body{
       }
     }
 
+    function renderBSMDailyMatrix() {
+      const currentPeriod = monthParts(selectedPrimaryMonth);
+      const previousPeriod = monthParts(selectedComparisonMonth);
+      const daysInMonth = currentPeriod.days;
+      const currentCutoff = Math.min(dayFromDateKey(selectedPrimaryDate), daysInMonth);
+      const previousCutoff = Math.min(dayFromDateKey(selectedComparisonDate), previousPeriod.days);
+      const targets = [
+        { label: 'Benny Hadiawan', match: n => n.includes('benny') && n.includes('hadiawan') },
+        { label: 'Dharmawan Efendi', match: n => n.includes('dharmawan') && (n.includes('efendi') || n.includes('efendy')) },
+        { label: 'Kaleb Finney Sitinjak', match: n => n.includes('kaleb') && n.includes('finney') && n.includes('sitinjak') }
+      ];
+      const currentRows = saCurrentRows.filter(row => rowMatchesMonth(row, selectedPrimaryMonth));
+      const previousRows = saPreviousRows.filter(row => rowMatchesMonth(row, selectedComparisonMonth));
+      const countByBsm = (rows, cutoff) => {
+        const counts = new Map(targets.map(t => [t.label, Array(daysInMonth).fill(0)]));
+        rows.forEach(row => {
+          const info = parseDateInfo(row.service_activation_date);
+          const normalized = normalizeSaBsmName(row.bsm_name);
+          const target = targets.find(t => t.match(normalized));
+          if (!target || !info || info.day < 1 || info.day > daysInMonth || info.day > cutoff) return;
+          counts.get(target.label)[info.day - 1]++;
+        });
+        return counts;
+      };
+      const currentCounts = countByBsm(currentRows, currentCutoff);
+      const previousCounts = countByBsm(previousRows, previousCutoff);
+      const totalTo = (arr, cutoff) => arr.slice(0, cutoff).reduce((sum, n) => sum + n, 0);
+      const head = document.getElementById('bsmDailyMatrixHead');
+      const body = document.getElementById('bsmDailyMatrixBody');
+      const foot = document.getElementById('bsmDailyMatrixFoot');
+      const mobile = document.getElementById('bsmMatrixMobileSummary');
+      if (!head || !body || !foot) return;
+      const fmt = n => Number(n || 0).toLocaleString('id-ID');
+      const cell = (value, available, delta = false, zeroAlert = false) => {
+        if (!available) return '<td class="px-2 py-2 text-center border-b border-slate-100 dark:border-slate-800 text-slate-300 dark:text-slate-700">—</td>';
+        const zero = zeroAlert && !delta && Number(value) === 0;
+        const tone = zero ? 'text-white' : (delta ? (value > 0 ? 'text-emerald-600 dark:text-emerald-400' : value < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-400') : (value > 0 ? 'text-cyan-600 dark:text-cyan-300' : 'text-slate-400 dark:text-slate-500'));
+        const style = zero ? ' style="background-color:#dc2626;color:#ffffff;border-radius:6px;"' : '';
+        return '<td' + style + ' class="px-2 py-2 text-center border-b border-slate-100 dark:border-slate-800 font-mono font-semibold ' + tone + '">' + (delta && value > 0 ? '+' : '') + fmt(value) + '</td>';
+      };
+      const dayCurrentTotals = Array(daysInMonth).fill(0);
+      const dayPreviousTotals = Array(daysInMonth).fill(0);
+      let grandCurrent = 0, grandPrevious = 0;
+      const dayHeaders = Array.from({length:daysInMonth},(_,i)=>'<th colspan="3" class="sticky top-0 z-20 px-2 py-2 text-center min-w-[126px] border-b border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-950 text-cyan-700 dark:text-cyan-300 font-extrabold">TGL '+String(i+1).padStart(2,'0')+'</th>').join('');
+      const subHeaders = Array.from({length:daysInMonth},()=>'<th class="sticky top-[34px] z-20 px-2 py-1 text-center min-w-[42px] bg-slate-50 dark:bg-slate-900 text-cyan-600 dark:text-cyan-300">'+MONTH_NAMES_ID[currentPeriod.month-1].slice(0,3).toUpperCase()+'</th><th class="sticky top-[34px] z-20 px-2 py-1 text-center min-w-[42px] bg-slate-50 dark:bg-slate-900 text-indigo-600 dark:text-indigo-300">'+MONTH_NAMES_ID[previousPeriod.month-1].slice(0,3).toUpperCase()+'</th><th class="sticky top-[34px] z-20 px-2 py-1 text-center bg-slate-50 dark:bg-slate-900">Δ</th>').join('');
+      head.innerHTML = '<tr class="bg-slate-100 dark:bg-slate-950 text-slate-600 dark:text-slate-300"><th rowspan="2" class="sticky left-0 z-30 text-left px-3 py-2 min-w-[190px] bg-slate-100 dark:bg-slate-950 border-b border-r border-slate-200 dark:border-slate-700">Nama BSM</th>'+dayHeaders+'<th colspan="3" class="z-20 px-3 py-2 text-center min-w-[150px] bg-slate-100 dark:bg-slate-950 border-b border-l border-slate-200 dark:border-slate-700">TOTAL MTD</th></tr><tr class="bg-slate-50 dark:bg-slate-900 text-[10px] text-slate-500">'+subHeaders+'<th class="z-20 px-2 py-1 text-center text-cyan-600 dark:text-cyan-300 bg-slate-50 dark:bg-slate-900">Bulan ini</th><th class="z-20 px-2 py-1 text-center text-indigo-600 dark:text-indigo-300 bg-slate-50 dark:bg-slate-900">Bulan lalu</th><th class="z-20 px-2 py-1 text-center bg-slate-50 dark:bg-slate-900">Δ</th></tr>';
+      const mobileRows = [];
+      body.innerHTML = targets.map(target => {
+        const current = currentCounts.get(target.label), previous = previousCounts.get(target.label);
+        const ct = totalTo(current,currentCutoff), pt = totalTo(previous,previousCutoff), diff = ct-pt;
+        grandCurrent += ct; grandPrevious += pt;
+        const cells = Array.from({length:daysInMonth},(_,i)=>{
+          const ca=i<currentCutoff, pa=i<previousCutoff&&i<previousPeriod.days;
+          if(ca)dayCurrentTotals[i]+=current[i]; if(pa)dayPreviousTotals[i]+=previous[i];
+          return cell(current[i],ca,false,true)+cell(previous[i],pa,false,true)+cell(current[i]-previous[i],ca&&pa,true);
+        }).join('');
+        mobileRows.push('<div class="rounded-xl border border-slate-200 dark:border-slate-700 bg-white/70 dark:bg-slate-900/70 p-3"><div class="font-bold text-xs mb-2 text-slate-800 dark:text-slate-100">'+target.label+'</div><div class="grid grid-cols-3 gap-2 text-center"><div class="rounded-lg bg-cyan-500/10 p-2"><div class="text-[9px] uppercase text-cyan-600 dark:text-cyan-300 font-bold">'+MONTH_NAMES_ID[currentPeriod.month-1].slice(0,3)+'</div><div class="text-lg font-extrabold text-cyan-600 dark:text-cyan-300 tabular-nums">'+fmt(ct)+'</div></div><div class="rounded-lg bg-indigo-500/10 p-2"><div class="text-[9px] uppercase text-indigo-600 dark:text-indigo-300 font-bold">'+MONTH_NAMES_ID[previousPeriod.month-1].slice(0,3)+'</div><div class="text-lg font-extrabold text-indigo-600 dark:text-indigo-300 tabular-nums">'+fmt(pt)+'</div></div><div class="rounded-lg bg-slate-500/10 p-2"><div class="text-[9px] uppercase text-slate-500 font-bold">Selisih</div><div class="text-lg font-extrabold '+(diff>0?'text-emerald-500':diff<0?'text-rose-500':'text-slate-400')+' tabular-nums">'+(diff>0?'+':'')+fmt(diff)+'</div></div></div></div>');
+        return '<tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40"><th class="sticky left-0 z-10 text-left px-2 md:px-3 py-2 border-b border-r border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 font-semibold align-middle min-w-[190px]">'+target.label+'</th>'+cells+cell(ct,true)+cell(pt,true)+cell(diff,true,true)+'</tr>';
+      }).join('');
+      const footerCells=Array.from({length:daysInMonth},(_,i)=>{const ca=i<currentCutoff,pa=i<previousCutoff&&i<previousPeriod.days;return cell(dayCurrentTotals[i],ca,false,true)+cell(dayPreviousTotals[i],pa,false,true)+cell(dayCurrentTotals[i]-dayPreviousTotals[i],ca&&pa,true);}).join('');
+      foot.innerHTML='<tr class="bg-slate-100 dark:bg-slate-950 font-extrabold"><th class="sticky left-0 z-10 text-left px-3 py-2 border-t border-r border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-950">TOTAL SA</th>'+footerCells+cell(grandCurrent,true)+cell(grandPrevious,true)+cell(grandCurrent-grandPrevious,true,true)+'</tr>';
+      if(mobile)mobile.innerHTML=mobileRows.join()+'<div class="rounded-xl bg-slate-900 text-white p-3"><div class="font-extrabold text-xs mb-2">TOTAL SA • 3 BSM</div><div class="grid grid-cols-3 gap-2 text-center"><div><div class="text-[9px] opacity-70">'+MONTH_NAMES_ID[currentPeriod.month-1].slice(0,3)+'</div><div class="text-lg font-extrabold text-cyan-300">'+fmt(grandCurrent)+'</div></div><div><div class="text-[9px] opacity-70">'+MONTH_NAMES_ID[previousPeriod.month-1].slice(0,3)+'</div><div class="text-lg font-extrabold text-indigo-300">'+fmt(grandPrevious)+'</div></div><div><div class="text-[9px] opacity-70">Selisih</div><div class="text-lg font-extrabold">'+(grandCurrent-grandPrevious>0?'+':'')+fmt(grandCurrent-grandPrevious)+'</div></div></div></div>';
+      const title=document.getElementById('bsmDailyMatrixTitle');
+      const subtitle=document.getElementById('bsmDailyMatrixSubtitle');
+      const badge=document.getElementById('bsmMatrixPeriod');
+      if(title)title.textContent='Matrix SA Harian per BSM';
+      if(subtitle)subtitle.textContent=targets.map(t=>t.label).join(' • ')+' • '+currentCutoff+' hari berjalan';
+      if(badge)badge.textContent=MONTH_NAMES_ID[currentPeriod.month-1]+' '+currentPeriod.year+' vs '+MONTH_NAMES_ID[previousPeriod.month-1]+' '+previousPeriod.year;
+    }
+
     function renderASMDailyMatrix() {
       const currentPeriod = monthParts(selectedPrimaryMonth);
       const previousPeriod = monthParts(selectedComparisonMonth);
@@ -1753,6 +1849,7 @@ body{
           }
         }
       });
+      renderBSMDailyMatrix();
       renderASMDailyMatrix();
     }
 
