@@ -861,6 +861,10 @@ body{
             </div>
             <span id="bsmMatrixPeriod" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-blue-500/10 text-blue-500 border border-blue-500/20">Perbandingan bulan berjalan</span>
           </div>
+          <div class="md:hidden mb-3 grid grid-cols-2 gap-2">
+            <button id="bsmMatrixSummaryBtn" onclick="setBSMatrixMobileMode('summary')" class="px-3 py-2 rounded-lg text-xs font-bold bg-blue-600 text-white">Ringkasan MTD</button>
+            <button id="bsmMatrixDetailBtn" onclick="setBSMatrixMobileMode('detail')" class="px-3 py-2 rounded-lg text-xs font-bold bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Detail Harian</button>
+          </div>
           <div id="bsmMatrixMobileSummary" class="md:hidden space-y-2"></div>
           <div id="bsmMatrixTableWrap" class="hidden md:block overflow-auto max-h-[420px] rounded-xl border border-slate-200 dark:border-slate-800 custom-scrollbar">
             <table id="bsmDailyMatrixTable" class="min-w-max w-full border-collapse text-xs">
@@ -1684,6 +1688,19 @@ body{
       if(title)title.textContent='Matrix SA Harian per BSM';
       if(subtitle)subtitle.textContent=targets.map(t=>t.label).join(' • ')+' • '+currentCutoff+' hari berjalan';
       if(badge)badge.textContent=MONTH_NAMES_ID[currentPeriod.month-1]+' '+currentPeriod.year+' vs '+MONTH_NAMES_ID[previousPeriod.month-1]+' '+previousPeriod.year;
+    }
+
+    function setBSMatrixMobileMode(mode) {
+      const summary=document.getElementById('bsmMatrixMobileSummary'), table=document.getElementById('bsmMatrixTableWrap');
+      const a=document.getElementById('bsmMatrixSummaryBtn'), b=document.getElementById('bsmMatrixDetailBtn');
+      if(!summary||!table)return;
+      const showSummary=mode!=='detail';
+      summary.classList.toggle('hidden',!showSummary);
+      table.classList.toggle('hidden',showSummary);
+      table.classList.toggle('block',!showSummary);
+      if(!showSummary){ requestAnimationFrame(()=>{ table.scrollLeft=0; }); }
+      if(a)a.className='px-3 py-2 rounded-lg text-xs font-bold '+(showSummary?'bg-blue-600 text-white':'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300');
+      if(b)b.className='px-3 py-2 rounded-lg text-xs font-bold '+(!showSummary?'bg-blue-600 text-white':'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300');
     }
 
     function renderASMDailyMatrix() {
