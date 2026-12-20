@@ -2298,8 +2298,7 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
                                     (index + 1) + ') *' + valueOrDash(wo.workOrderNumber) + '* | CID: ' + valueOrDash(wo.customerId),
                                     'ASM: ' + valueOrDash(wo.asmName),
                                     'AE: ' + valueOrDash(wo.salesName),
-                                    'Appointment: ' + valueOrDash(normalizeAppointmentDate(wo.appointmentDate)) +
-                                        ' | Terlambat: ' + formatLateDuration(Number(wo._lateMinutes) || 0)
+                                    'Appointment: ' + valueOrDash(normalizeAppointmentDate(wo.appointmentDate))
                                 );
                             });
                             lines.push('');
