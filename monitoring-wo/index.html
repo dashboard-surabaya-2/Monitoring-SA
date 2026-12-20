@@ -905,6 +905,26 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
                     <span id="kpi-unsucc-pct" class="font-bold text-rose-700 bg-rose-50 px-2 py-0.5 rounded-md shrink-0">0.0%</span>
                 </div>
             </div>
+
+            <!-- KPI TAMBAHAN: WO KEMARIN BERDASARKAN APPOINTMENT DATE -->
+            <div class="bg-gradient-to-br from-violet-50/80 via-white to-indigo-50/60 rounded-2xl border border-violet-200/90 p-5 shadow-xs hover:shadow-md transition">
+                <div class="flex items-start justify-between">
+                    <div>
+                        <p class="text-xs font-bold text-violet-800 uppercase tracking-wider">WO Kemarin</p>
+                        <button type="button" onclick="openKPIPreviewWA('WO_YESTERDAY')" title="Klik untuk melihat detail WO dengan Appointment Date kemarin" class="text-left group mt-1.5 flex items-baseline gap-1.5">
+                            <span id="kpi-wo-yesterday" class="text-3xl font-extrabold text-violet-700 group-hover:text-violet-900 underline decoration-dotted decoration-violet-400 underline-offset-4 transition">0</span>
+                            <i data-lucide="message-square-text" class="w-4 h-4 text-violet-500 group-hover:text-violet-800 transition"></i>
+                        </button>
+                    </div>
+                    <div class="w-11 h-11 rounded-xl bg-violet-100 text-violet-700 flex items-center justify-center shrink-0">
+                        <i data-lucide="calendar-check" class="w-5 h-5"></i>
+                    </div>
+                </div>
+                <div class="mt-4 pt-3 border-t border-violet-100 flex items-center justify-between text-xs">
+                    <span class="text-slate-500">Appointment Date:</span>
+                    <span id="kpi-wo-yesterday-date" class="font-bold text-violet-800 bg-violet-100 px-2 py-0.5 rounded-md">-</span>
+                </div>
+            </div>
         </section>
 
         <!-- 3. TABEL KLASIFIKASI BERDASARKAN SLOT TIME -->
@@ -1621,6 +1641,16 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
             const year = now.getFullYear();
             const month = String(now.getMonth() + 1).padStart(2, '0');
             const day = String(now.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        function getYesterdayISODate() {
+            const yesterday = new Date();
+            yesterday.setHours(12, 0, 0, 0);
+            yesterday.setDate(yesterday.getDate() - 1);
+            const year = yesterday.getFullYear();
+            const month = String(yesterday.getMonth() + 1).padStart(2, '0');
+            const day = String(yesterday.getDate()).padStart(2, '0');
             return `${year}-${month}-${day}`;
         }
 
@@ -2353,6 +2383,8 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
         function renderKPICards() {
             const total = filteredWorkOrders.length;
             const todayISO = getTodayISODate();
+            const yesterdayISO = getYesterdayISODate();
+            const yesterdayAppointmentCount = filteredWorkOrders.filter(wo => normalizeAppointmentDate(wo.appointmentDate) === yesterdayISO).length;
             const todayAppointmentCount = filteredWorkOrders.filter(wo => normalizeAppointmentDate(wo.appointmentDate) === todayISO).length;
             let cNew = 0;
             let cProg = 0;
@@ -2387,6 +2419,8 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
             };
 
             setText('kpi-total', total.toLocaleString('id-ID'));
+            setText('kpi-wo-yesterday', yesterdayAppointmentCount.toLocaleString('id-ID'));
+            setText('kpi-wo-yesterday-date', new Date(yesterdayISO + 'T12:00:00').toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }));
             setText('kpi-today-appointment', todayAppointmentCount.toLocaleString('id-ID'));
             setText('kpi-today-date', new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }));
             setText('kpi-avg-rep', `${avgRep}x`);
@@ -3035,6 +3069,7 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
         // ============================================================================
         function matchesMetricType(wo, metricType) {
             const st = normalizeStatus(wo.appointmentStatus);
+            if (metricType === 'WO_YESTERDAY') return normalizeAppointmentDate(wo.appointmentDate) === getYesterdayISODate();
             if (!metricType || metricType === 'TOTAL') return true;
             if (metricType === 'WO_BERSIH') return ['Completed', 'New', 'In Progress'].includes(st);
             if (metricType === 'COMPLETED') return st === 'Completed';
@@ -3048,6 +3083,7 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
         function getMetricTitle(metricType) {
             const labels = {
                 TOTAL: 'Total WO',
+                WO_YESTERDAY: 'WO Kemarin (Appointment Date)',
                 WO_BERSIH: 'WO Bersih (Completed + New + In Progress)',
                 COMPLETED: 'Completed / Successful',
                 NEW: 'New',
