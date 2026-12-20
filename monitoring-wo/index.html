@@ -1766,6 +1766,17 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
             return true;
         }
 
+        // WO Kemarin memakai Appointment Date kemarin, tanpa terpengaruh filter tanggal aktif.
+        // Filter non-tanggal (BSM, ASM, AE, area, IKR, slot, pencarian) tetap diterapkan.
+        function getYesterdayFilteredWorkOrders() {
+            const crit = { ...getFilterCriteria(), appointmentFrom: '', appointmentTo: '' };
+            const yesterdayISO = getYesterdayISODate();
+            return rawWorkOrders.filter(wo =>
+                normalizeAppointmentDate(wo.appointmentDate) === yesterdayISO &&
+                matchesCriteria(wo, crit, false)
+            );
+        }
+
         // Semua dropdown bersifat saling-terkait: opsi setiap filter dihitung
         // dari data yang memenuhi seluruh filter LAINNYA (termasuk tanggal, slot, dan pencarian).
         function refreshDependentFilterOptions() {
@@ -2384,7 +2395,7 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
             const total = filteredWorkOrders.length;
             const todayISO = getTodayISODate();
             const yesterdayISO = getYesterdayISODate();
-            const yesterdayAppointmentCount = filteredWorkOrders.filter(wo => normalizeAppointmentDate(wo.appointmentDate) === yesterdayISO).length;
+            const yesterdayAppointmentCount = getYesterdayFilteredWorkOrders().length;
             const todayAppointmentCount = filteredWorkOrders.filter(wo => normalizeAppointmentDate(wo.appointmentDate) === todayISO).length;
             let cNew = 0;
             let cProg = 0;
@@ -3094,7 +3105,7 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
             return labels[metricType] || metricType;
         }
 
-        function formatFilterSummary(extra = '') {
+        function formatFilterSummary(extra = '', excludeAppointmentDate = false) {
             const crit = getFilterCriteria();
             const parts = [];
             if (crit.bsm !== 'ALL') parts.push(`BSM: ${crit.bsm}`);
@@ -3103,18 +3114,22 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
             if (crit.area !== 'ALL') parts.push(`Area: ${crit.area}`);
             if (crit.contractor !== 'ALL') parts.push(`IKR: ${crit.contractor}`);
             if (crit.search) parts.push(`Cari: "${crit.search}"`);
-            if (crit.appointmentFrom || crit.appointmentTo) parts.push('Appointment Date: ' + (crit.appointmentFrom || 'Awal') + ' s/d ' + (crit.appointmentTo || 'Akhir'));
+            if (!excludeAppointmentDate && (crit.appointmentFrom || crit.appointmentTo)) parts.push('Appointment Date: ' + (crit.appointmentFrom || 'Awal') + ' s/d ' + (crit.appointmentTo || 'Akhir'));
             if (extra) parts.unshift(extra);
             return parts.length ? parts.join(' • ') : 'Semua Data';
         }
 
         function openKPIPreviewWA(metricType) {
-            const matched = filteredWorkOrders.filter(wo => matchesMetricType(wo, metricType));
+            const matched = metricType === 'WO_YESTERDAY'
+                ? getYesterdayFilteredWorkOrders()
+                : filteredWorkOrders.filter(wo => matchesMetricType(wo, metricType));
             const label = getMetricTitle(metricType);
             openPreviewWAModal({
                 title: `KPI: ${label}`,
                 subtitle: `Pratinjau ${matched.length} Work Order & Generator Laporan WhatsApp`,
-                filterSummary: formatFilterSummary(`Metrik: ${label}`),
+                filterSummary: metricType === 'WO_YESTERDAY'
+                    ? formatFilterSummary(`Metrik: ${label} • Appointment Date: ${getYesterdayISODate()}`, true)
+                    : formatFilterSummary(`Metrik: ${label}`),
                 metricType,
                 records: matched
             });
