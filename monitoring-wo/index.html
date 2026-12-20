@@ -2232,26 +2232,90 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
                 'Filter: mengikuti filter aktif pada dashboard',
                 ''
             ];
+
             if (!rows.length) {
                 lines.push('Tidak ada WO NEW terlambat pada filter aktif.');
             } else {
-                rows.forEach((wo, index) => {
+                const groups = new Map();
+                const valueOrDash = value => String(value == null || value === '' ? '-' : value).trim() || '-';
+                const sortText = value => String(value || '').localeCompare(String(value || ''), 'id', { sensitivity: 'base' });
+                const slotStartMinutes = value => {
+                    const match = String(value || '').match(/(\\d{1,2})[:.](\\d{2})/);
+                    return match ? Number(match[1]) * 60 + Number(match[2]) : Number.MAX_SAFE_INTEGER;
+                };
+
+                rows.forEach(wo => {
+                    const area = valueOrDash(getEffectiveArea(wo));
+                    const slot = valueOrDash(wo.slotTime);
+                    const ikr = valueOrDash(wo.contractorName);
+                    if (!groups.has(area)) groups.set(area, new Map());
+                    const slotGroups = groups.get(area);
+                    if (!slotGroups.has(slot)) slotGroups.set(slot, new Map());
+                    const ikrGroups = slotGroups.get(slot);
+                    if (!ikrGroups.has(ikr)) ikrGroups.set(ikr, []);
+                    ikrGroups.get(ikr).push(wo);
+                });
+
+                const areas = Array.from(groups.keys()).sort(sortText);
+                areas.forEach((area, areaIndex) => {
+                    const slotGroups = groups.get(area);
+                    const slots = Array.from(slotGroups.keys()).sort((a, b) =>
+                        slotStartMinutes(a) - slotStartMinutes(b) || sortText(a, b)
+                    );
+                    const areaTotal = Array.from(slotGroups.values())
+                        .reduce((sum, ikrGroups) => sum + Array.from(ikrGroups.values()).reduce((n, list) => n + list.length, 0), 0);
+
                     lines.push(
-                        '*' + (index + 1) + '. ' + (wo.workOrderNumber || '-') + '*',
-                        'CID: ' + (wo.customerId || '-'),
-                        'Pelanggan: ' + (wo.endUserName || '-'),
-                        'ASM: ' + (wo.asmName || '-'),
-                        'AE: ' + (wo.salesName || '-'),
-                        'Area: ' + (getEffectiveArea(wo) || '-'),
-                        'IKR: ' + (wo.contractorName || '-'),
-                        'Appointment: ' + (normalizeAppointmentDate(wo.appointmentDate) || '-') ,
-                        'Slot: ' + (wo.slotTime || '-'),
-                        'Terlambat: ' + formatLateDuration(wo._lateMinutes),
+                        '📍 *AREA ' + area.toLocaleUpperCase('id-ID') + '*',
+                        'Total: *' + areaTotal + ' WO*',
                         ''
                     );
+
+                    slots.forEach((slot, slotIndex) => {
+                        const ikrGroups = slotGroups.get(slot);
+                        const slotTotal = Array.from(ikrGroups.values()).reduce((sum, list) => sum + list.length, 0);
+                        const maxLate = Array.from(ikrGroups.values()).flat()
+                            .reduce((max, wo) => Math.max(max, Number(wo._lateMinutes) || 0), 0);
+
+                        lines.push(
+                            '⏰ *SLOT ' + slot + '*',
+                            'Total: *' + slotTotal + ' WO*' + (maxLate ? ' | Terlambat hingga: ' + formatLateDuration(maxLate) : ''),
+                            ''
+                        );
+
+                        const ikrNames = Array.from(ikrGroups.keys()).sort(sortText);
+                        ikrNames.forEach((ikr, ikrIndex) => {
+                            const ikrRows = ikrGroups.get(ikr).slice().sort((a, b) =>
+                                sortText(a.workOrderNumber, b.workOrderNumber)
+                            );
+                            lines.push(
+                                '*' + (ikrIndex + 1) + '. ' + ikr.toLocaleUpperCase('id-ID') + '*',
+                                'Total: *' + ikrRows.length + ' WO*'
+                            );
+
+                            ikrRows.forEach((wo, index) => {
+                                lines.push(
+                                    (index + 1) + ') *' + valueOrDash(wo.workOrderNumber) + '* | CID: ' + valueOrDash(wo.customerId),
+                                    'ASM: ' + valueOrDash(wo.asmName),
+                                    'AE: ' + valueOrDash(wo.salesName),
+                                    'Appointment: ' + valueOrDash(normalizeAppointmentDate(wo.appointmentDate)) +
+                                        ' | Terlambat: ' + formatLateDuration(Number(wo._lateMinutes) || 0)
+                                );
+                            });
+                            lines.push('');
+                        });
+                        if (slotIndex < slots.length - 1) lines.push('━━━━━━━━━━━━━━━━━━', '');
+                    });
+                    if (areaIndex < areas.length - 1) lines.push('━━━━━━━━━━━━━━━━━━', '');
                 });
             }
-            lines.push('Mohon tindak lanjut WO yang melewati slot appointment.');
+
+            lines.push(
+                '━━━━━━━━━━━━━━━━━━',
+                'Mohon masing-masing IKR segera berkoordinasi dengan ASM dan AE terkait untuk memastikan status dan penyelesaian WO yang telah melewati slot appointment.',
+                '',
+                '*MORA REPUBLIC • SURABAYA 2*'
+            );
             return lines.join('\\n');
         }
 
