@@ -2238,7 +2238,7 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
             } else {
                 const groups = new Map();
                 const valueOrDash = value => String(value == null || value === '' ? '-' : value).trim() || '-';
-                const sortText = value => String(value || '').localeCompare(String(value || ''), 'id', { sensitivity: 'base' });
+                const sortText = (a, b) => String(a || '').localeCompare(String(b || ''), 'id', { sensitivity: 'base' });
                 const slotStartMinutes = value => {
                     const match = String(value || '').match(/(\\d{1,2})[:.](\\d{2})/);
                     return match ? Number(match[1]) * 60 + Number(match[2]) : Number.MAX_SAFE_INTEGER;
