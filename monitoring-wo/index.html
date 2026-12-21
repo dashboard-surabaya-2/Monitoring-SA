@@ -4796,7 +4796,8 @@ async function moraChunkUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
  const key='moraRepublic:theme';
  function apply(v){const dark=v==='dark';document.documentElement.classList.toggle('dark',dark);const i=document.getElementById('sharedThemeIcon'),l=document.getElementById('sharedThemeLabel');if(i)i.textContent=dark?'☀️':'🌙';if(l)l.textContent=dark?'Light Mode':'Dark Mode';}
  window.toggleSharedTheme=function(){const next=document.documentElement.classList.contains('dark')?'light':'dark';try{localStorage.setItem(key,next)}catch(e){}apply(next)};
- // Dashboard WO dan CTJ selalu dibuka dalam Light Mode; pengguna tetap bisa mengaktifkan Dark Mode secara manual.
+ // Light Mode menjadi tema default setiap kali dashboard dibuka; Dark Mode tetap bisa dipilih manual.
+ try{localStorage.setItem(key,'light')}catch(e){}
  apply('light');
 })();;
 </script>
