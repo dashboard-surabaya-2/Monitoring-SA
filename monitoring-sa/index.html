@@ -1663,7 +1663,7 @@ body{
         if (!available) return '<td class="px-2 py-2 text-center border-b border-slate-100 dark:border-slate-800 text-slate-300 dark:text-slate-700">—</td>';
         const zero = zeroAlert && !delta && Number(value) === 0;
         const tone = zero ? 'text-white' : (delta ? (value > 0 ? 'text-emerald-600 dark:text-emerald-400' : value < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-400') : (value > 0 ? 'text-cyan-600 dark:text-cyan-300' : 'text-slate-400 dark:text-slate-500'));
-        const style = zero ? ' style="background-color:#dc2626;color:#ffffff;border-radius:6px;"' : '';
+        const style = zero ? ' style="background-color:#F8CDD2;color:#7F1D1D;border-radius:6px;"' : '';
         return '<td' + style + ' class="px-2 py-2 text-center border-b border-slate-100 dark:border-slate-800 font-mono font-semibold ' + tone + '">' + (delta && value > 0 ? '+' : '') + fmt(value) + '</td>';
       };
       const dayCurrentTotals = Array(daysInMonth).fill(0);
@@ -1766,7 +1766,7 @@ body{
         if (!available) return '<td class="px-2 py-2 text-center border-b border-slate-100 dark:border-slate-800 text-slate-300 dark:text-slate-700">—</td>';
         const isZeroAlert = highlightZero && !delta && Number(value) === 0;
         const tone = isZeroAlert ? 'text-white' : (delta ? (value > 0 ? 'text-emerald-600 dark:text-emerald-400' : value < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-400') : (value > 0 ? 'text-cyan-600 dark:text-cyan-300' : 'text-slate-400 dark:text-slate-500'));
-        const alertStyle = isZeroAlert ? ' style="background-color:#dc2626;color:#ffffff;border-radius:6px;"' : '';
+        const alertStyle = isZeroAlert ? ' style="background-color:#F8CDD2;color:#7F1D1D;border-radius:6px;"' : '';
         return '<td' + alertStyle + ' class="px-2 py-2 text-center border-b border-slate-100 dark:border-slate-800 font-mono font-semibold ' + tone + '">' + (delta && value > 0 ? '+' : '') + value + '</td>';
       };
       const dayHeaders = Array.from({length: daysInMonth}, (_, i) =>
