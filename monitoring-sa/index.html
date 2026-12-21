@@ -3809,20 +3809,66 @@ window.addEventListener("load",()=>{
     document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
   }
   window.downloadRankingCardImage = async function(cardId){
-    const card=document.getElementById(cardId);
-    if(!card) throw new Error('Tabel ranking tidak ditemukan.');
+    const source=document.getElementById(cardId);
+    if(!source) throw new Error('Tabel ranking tidak ditemukan.');
     if(!window.html2canvas) throw new Error('Library gambar belum termuat. Muat ulang halaman lalu coba lagi.');
-    const canvas=await html2canvas(card,{
-      scale:2,useCORS:true,backgroundColor:'#ffffff',logging:false,
-      ignoreElements:el=>!!(el.classList&&el.classList.contains('no-print'))
+
+    // Buat salinan khusus ekspor agar semua baris ikut tertangkap,
+    // termasuk baris yang berada di bawah area scroll tabel pada layar.
+    const rect=source.getBoundingClientRect();
+    const clone=source.cloneNode(true);
+    clone.removeAttribute('id');
+    clone.style.setProperty('position','fixed','important');
+    clone.style.setProperty('left','-20000px','important');
+    clone.style.setProperty('top','0','important');
+    clone.style.setProperty('width',Math.max(320,Math.ceil(rect.width))+'px','important');
+    clone.style.setProperty('max-width','none','important');
+    clone.style.setProperty('height','auto','important');
+    clone.style.setProperty('max-height','none','important');
+    clone.style.setProperty('overflow','visible','important');
+    clone.style.setProperty('transform','none','important');
+    clone.style.setProperty('margin','0','important');
+
+    // Hilangkan toolbar aksi dan input pencarian dari gambar, bukan dari halaman.
+    clone.querySelectorAll('.no-print,button').forEach(el=>el.remove());
+    clone.querySelectorAll('input').forEach(el=>{
+      const span=document.createElement('span');
+      span.textContent=el.value||'';
+      el.replaceWith(span);
     });
-    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
-    if(!blob) throw new Error('Gagal membuat gambar ranking.');
-    const url=URL.createObjectURL(blob),a=document.createElement('a');
-    a.href=url;
-    a.download='MoraRepublic_Ranking_'+(cardId==='reportCardRankASM'?'ASM':'AE')+'_'+new Date().toISOString().slice(0,10)+'.png';
-    document.body.appendChild(a);a.click();a.remove();
-    setTimeout(()=>URL.revokeObjectURL(url),1500);
+
+    // Buka seluruh area scroll dan lepaskan batas tinggi max-h-96.
+    clone.querySelectorAll('*').forEach(el=>{
+      el.style.setProperty('max-height','none','important');
+      el.style.setProperty('height','auto','important');
+      el.style.setProperty('overflow','visible','important');
+      el.style.setProperty('overflow-y','visible','important');
+      el.style.setProperty('overflow-x','visible','important');
+      if(getComputedStyle(el).position==='sticky') el.style.setProperty('position','static','important');
+    });
+
+    document.body.appendChild(clone);
+    try{
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      const fullHeight=Math.max(clone.scrollHeight,clone.getBoundingClientRect().height);
+      const fullWidth=Math.max(clone.scrollWidth,clone.getBoundingClientRect().width);
+      const canvas=await html2canvas(clone,{
+        scale:2,useCORS:true,backgroundColor:'#ffffff',logging:false,
+        width:fullWidth,height:fullHeight,
+        windowWidth:Math.max(document.documentElement.clientWidth,fullWidth+100),
+        windowHeight:Math.max(document.documentElement.clientHeight,fullHeight+100),
+        scrollX:0,scrollY:0
+      });
+      const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+      if(!blob) throw new Error('Gagal membuat gambar ranking lengkap.');
+      const url=URL.createObjectURL(blob),a=document.createElement('a');
+      a.href=url;
+      a.download='MoraRepublic_Ranking_'+(cardId==='reportCardRankASM'?'ASM':'AE')+'_Lengkap_'+new Date().toISOString().slice(0,10)+'.png';
+      document.body.appendChild(a);a.click();a.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),1500);
+    }finally{
+      clone.remove();
+    }
   };
   async function downloadImage(panel,id){
     if(id==='saImageReportModal' && typeof window.downloadSaImageReport==='function'){
