@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id" class="dark">
+<html lang="id">
 <head>
   <link rel="icon" type="image/png" href="../favicon-morarepublic.png?v=20261208">
   <link rel="shortcut icon" type="image/png" href="../favicon-morarepublic.png?v=20261208">
@@ -18,7 +18,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
   <script>
     window.MORA_DAILY_POSTER_POPUP_ENABLED = false; // HOLD sementara; ubah ke true untuk mengaktifkan kembali.
-    try { if (localStorage.getItem('moraRepublic:theme') === 'dark') document.documentElement.classList.add('dark'); } catch (error) {}
+    try { localStorage.setItem('moraRepublic:theme', 'light'); document.documentElement.classList.remove('dark'); } catch (error) { document.documentElement.classList.remove('dark'); }
     const MAIN_DASHBOARD_STORAGE_KEY = 'moraRepublic:lastMainDashboard';
     (function(){ const d=new URLSearchParams(location.search).get('dashboard'); const r={so:'../monitoring-so/',wo:'../monitoring-wo/',ctj:'../monitoring-ctj/'}; if(r[d]) location.replace(r[d]); else if(d==='sa') history.replaceState(null,'',location.pathname); })();
 
