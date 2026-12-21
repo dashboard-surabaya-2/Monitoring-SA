@@ -1218,11 +1218,17 @@ body{
         <button onclick="closeWAModal()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 transition">
           Tutup
         </button>
-        <a id="waDirectLink" href="#" target="_blank" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-green-600 hover:bg-green-500 text-white transition">
-          Buka WhatsApp Web / App
+        <a id="waDirectLink" href="#" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-green-600 hover:bg-green-500 text-white transition">
+          Kirim WhatsApp
         </a>
-        <button onclick="reCopyWABox()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition">
-          📋 Salin Ulang Teks
+        <button onclick="reCopyWABox()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition">
+          📋 Salin Teks
+        </button>
+        <button onclick="downloadWAPreviewText()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white transition">
+          Download TXT
+        </button>
+        <button onclick="downloadWAPreviewImage()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-violet-600 hover:bg-violet-500 text-white transition">
+          Download PNG
         </button>
       </div>
     </div>
@@ -2761,7 +2767,52 @@ body{
     }
 
     function closeWAModal() { document.getElementById('waModal').classList.add('hidden'); document.getElementById('waModal').classList.remove('flex'); }
-    function reCopyWABox() { const ta = document.getElementById('waPreviewText'); ta.select(); navigator.clipboard.writeText(ta.value).then(() => showWAToast('Teks disalin ulang!')); }
+    function reCopyWABox() {
+      const ta = document.getElementById('waPreviewText');
+      if (!ta) return;
+      ta.select();
+      const copyPromise = navigator.clipboard?.writeText
+        ? navigator.clipboard.writeText(ta.value)
+        : Promise.reject(new Error('Clipboard tidak tersedia di browser ini.'));
+      copyPromise.then(() => showWAToast('Teks berhasil disalin!'))
+        .catch(() => showWAToast('Gagal menyalin. Silakan pilih dan salin teks secara manual.'));
+    }
+    function downloadWAPreviewText() {
+      const ta = document.getElementById('waPreviewText');
+      if (!ta) return;
+      const blob = new Blob([ta.value + '\n'], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'MoraRepublic_Report_WA_' + new Date().toISOString().slice(0, 10) + '.txt';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }
+    async function downloadWAPreviewImage() {
+      const modal = document.getElementById('waModal');
+      const panel = modal?.firstElementChild;
+      if (!panel) return;
+      if (!window.html2canvas) {
+        showWAToast('Fitur gambar belum termuat. Silakan reload dashboard.');
+        return;
+      }
+      try {
+        const canvas = await html2canvas(panel, {
+          scale: 2, useCORS: true, backgroundColor: null, logging: false,
+          ignoreElements: el => el.tagName === 'BUTTON' || el.id === 'waDirectLink'
+        });
+        const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+        if (!blob) throw new Error('Gagal membuat gambar report.');
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'MoraRepublic_Report_WA_' + new Date().toISOString().slice(0, 10) + '.png';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+      } catch (error) {
+        showWAToast(error.message || 'Gagal mengunduh gambar report.');
+      }
+    }
 
     function copyWAText(key) {
       const novData = getNovemberSA();
@@ -3730,7 +3781,7 @@ window.addEventListener("load",()=>{
 <!-- Standardized popup report actions: WhatsApp, TXT, PNG -->
 <script>
 (function(){
-  const CONFIG={"ids":["saDetailModal","waModal","saImageReportModal","posterModalOverlay"],"saDetailModal":{"panel":":scope > div"},"waModal":{"panel":":scope > div"},"saImageReportModal":{"panel":":scope > div"},"posterModalOverlay":{"panel":"#posterModalCard"}}
+  const CONFIG={"ids":["saDetailModal","saImageReportModal","posterModalOverlay"],"saDetailModal":{"panel":":scope > div"},"waModal":{"panel":":scope > div"},"saImageReportModal":{"panel":":scope > div"},"posterModalOverlay":{"panel":"#posterModalCard"}}
   const $=id=>document.getElementById(id);
   function isVisible(el){if(!el)return false;const s=getComputedStyle(el);return s.display!=='none'&&s.visibility!=='hidden'&&!el.hidden;}
   function reportText(id,panel){
