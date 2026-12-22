@@ -40,40 +40,76 @@
     if(page==='sa')return 'Total SA bulan berjalan '+(currentKpi('kpiTotalSA')||currentKpi('kpi-total-sa')||'lihat kartu dashboard')+'.';
     return 'Ringkasan SO tersedia pada dashboard. Silakan lihat kartu KPI yang sedang tampil.';
   }
+  function pickOption(id, spoken){
+    const el=$(id); if(!el) return null;
+    const q=norm(spoken);
+    const opts=[...el.options].filter(o=>o.value && !/^(all|semua|)$/i.test(o.value));
+    return opts.find(o=>norm(o.textContent)===q || norm(o.value)===q) ||
+      opts.find(o=>{const n=norm(o.textContent);return n && (n.includes(q)||q.includes(n));}) || null;
+  }
+  function setOption(id, spoken){
+    const el=$(id), opt=pickOption(id,spoken); if(!el||!opt)return false;
+    el.value=opt.value;el.dispatchEvent(new Event('change',{bubbles:true}));return true;
+  }
+  function todayLocal(){
+    const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+  }
+  function hasAny(q, words){return words.some(w=>q.includes(w));}
+  function extractPerson(raw, id, prefixes){
+    const q=norm(raw);
+    const opt=[...($(id)?.options||[])].filter(o=>o.value && !/^(all|semua)$/i.test(o.value));
+    const found=opt.map(o=>({o,n: norm(o.textContent)})).filter(x=>x.n && (q.includes(x.n)||x.n.split(' ').filter(Boolean).length>1 && x.n.split(' ').filter(Boolean).every(w=>q.includes(w))));
+    if(found.length)return found.sort((a,b)=>b.n.length-a.n.length)[0].o.textContent.trim();
+    let cleaned=q;
+    prefixes.forEach(p=>{cleaned=cleaned.replace(new RegExp(p,'gi'),' ');});
+    return cleaned.replace(/\b(tolong|dong|ya|deh|coba|lihatkan|tampilkan|lihat|filter|pilih|yang|punya|milik|data|untuk|saja|aja|bsm|asm|ae|orangnya)\b/g,' ').replace(/\s+/g,' ').trim();
+  }
   function runCommand(raw){
     const q=norm(raw);let msg='';
-    if(/^(buka|pindah|masuk) monitoring (sa|so|wo)$/.test(q)){
-      const target=q.slice(-2);const link=findNav(target.toUpperCase());
-      if(link){link.click();msg='Membuka Monitoring '+target.toUpperCase()+'.';}
-      else {const paths={sa:'../monitoring-sa/',so:'../monitoring-so/',wo:'../monitoring-wo/'};location.href=paths[target];return;}
-    } else if(page==='wo' && (q.includes('filter bsm')||q.includes('bsm '))){
-      const name=raw.replace(/.*?\bBSM\b/i,'').trim();
-      if(setSelect('filter-bsm',name))msg='Filter BSM diubah ke '+name+'.';else msg='Nama BSM '+name+' belum ditemukan pada pilihan filter.';
-    } else if(page==='wo' && (q.includes('area sidoarjo')||q.includes('pindah ke sidoarjo'))){
-      msg=setSelect('filter-area','Sidoarjo')?'Filter area Sidoarjo diterapkan.':'Pilihan area Sidoarjo tidak ditemukan.';
-    } else if(page==='wo' && (q.includes('area surabaya')||q.includes('pindah ke surabaya'))){
-      msg=setSelect('filter-area','Surabaya')?'Filter area Surabaya diterapkan.':'Pilihan area Surabaya tidak ditemukan.';
-    } else if(page==='wo' && (q.includes('reset semua filter')||q==='reset filter')){
+    if(!q)return;
+    // Navigation: tolerate everyday phrases, not just one fixed sentence.
+    if(hasAny(q,['monitoring sa','dashboard sa','data sa','performa sa','monitoring sales activation']) || /^(buka|masuk|lihat|pindah).*\bsa\b/.test(q)){
+      if(page==='sa'){msg='Kita sudah berada di Monitoring SA.';}
+      else {location.href='../monitoring-sa/';return;}
+    } else if(hasAny(q,['monitoring so','dashboard so','data so','sales order']) || /^(buka|masuk|lihat|pindah).*\bso\b/.test(q)){
+      if(page==='so'){msg='Kita sudah berada di Monitoring SO.';}
+      else {location.href='../monitoring-so/';return;}
+    } else if(hasAny(q,['monitoring wo','dashboard wo','data wo','work order']) || /^(buka|masuk|lihat|pindah).*\bwo\b/.test(q)){
+      if(page==='wo'){msg='Kita sudah berada di Monitoring WO.';}
+      else {location.href='../monitoring-wo/';return;}
+    // Apply area before generic KPI requests.
+    } else if(page==='wo' && hasAny(q,['sidoarjo','area sido','wilayah sido'])){
+      msg=setOption('filter-area','Sidoarjo')?'Baik, sekarang fokus area Sidoarjo.':'Pilihan area Sidoarjo tidak ditemukan.';
+    } else if(page==='wo' && hasAny(q,['surabaya','area sby','wilayah surabaya'])){
+      msg=setOption('filter-area','Surabaya')?'Baik, sekarang fokus area Surabaya.':'Pilihan area Surabaya tidak ditemukan.';
+    } else if(page==='wo' && hasAny(q,['reset filter','hapus filter','bersihkan filter','tampilkan semua','kembali semua','semua data'])){
       ['filter-bsm','filter-asm','filter-ae','filter-area','filter-contractor','filter-slottime'].forEach(id=>{const el=$(id);if(el){el.value='ALL';el.dispatchEvent(new Event('change',{bubbles:true}));}});
       ['filter-appointment-from','filter-appointment-to','filter-search'].forEach(id=>{const el=$(id);if(el){el.value='';el.dispatchEvent(new Event('change',{bubbles:true}));}});
-      msg='Filter Monitoring WO direset.';
-    } else if(page==='sa' && q.includes('filter bsm')){
-      const name=raw.replace(/.*?\bBSM\b/i,'').trim();
-      msg=setSelect('filterBSM',name)?'Filter BSM diubah ke '+name+'.':'Nama BSM tidak ditemukan.';
-    } else if(page==='sa' && q.includes('ranking asm')){
-      const el=$('filterASM');if(el){el.value='ALL';el.dispatchEvent(new Event('change',{bubbles:true}));msg='Ranking ASM ditampilkan.';}else msg='Kontrol ranking ASM tidak ditemukan.';
-    } else if(page==='so' && q.includes('ranking asm')){
-      const el=$('filterAsm');if(el){el.value='';el.dispatchEvent(new Event('change',{bubbles:true}));msg='Ranking ASM ditampilkan.';}else msg='Kontrol ranking ASM tidak ditemukan.';
-    } else if(q.includes('berapa')||q.includes('total')||q.includes('ringkasan')||q.includes('jumlah')){
+      if(typeof window.applyFilters==='function')window.applyFilters();
+      msg='Baik, filter WO sudah dikembalikan ke semua data.';
+    } else if(page==='wo' && hasAny(q,['bsm','punya','milik']) && pickOption('filter-bsm',extractPerson(raw,'filter-bsm',['tolong','dong','ya','deh','coba','lihatkan','tampilkan','lihat','filter','pilih','yang','punya','milik','data','untuk','saja','aja','bsm']))){
+      const name=pickOption('filter-bsm',extractPerson(raw,'filter-bsm',['tolong','dong','ya','deh','coba','lihatkan','tampilkan','lihat','filter','pilih','yang','punya','milik','data','untuk','saja','aja','bsm'])).textContent.trim();
+      setOption('filter-bsm',name);msg='Siap, saya tampilkan pekerjaan '+name+'.';
+    } else if(page==='sa' && (hasAny(q,['bsm','punya','milik']) || pickOption('filterBSM',extractPerson(raw,'filterBSM',['tolong','dong','ya','deh','coba','lihatkan','tampilkan','lihat','filter','pilih','yang','punya','milik','data','untuk','saja','aja','bsm'])))){
+      const name=extractPerson(raw,'filterBSM',['tolong','dong','ya','deh','coba','lihatkan','tampilkan','lihat','filter','pilih','yang','punya','milik','data','untuk','saja','aja','bsm']);
+      if(setOption('filterBSM',name))msg='Siap, data SA untuk '+name+' sudah dipilih.';
+      else msg='Saya belum menemukan nama BSM yang dimaksud. Sebutkan nama lengkapnya, ya.';
+    } else if(page==='so' && hasAny(q,['asm','punya','milik'])){
+      const name=extractPerson(raw,'filterAsm',['tolong','dong','ya','deh','coba','lihatkan','tampilkan','lihat','filter','pilih','yang','punya','milik','data','untuk','saja','aja','asm']);
+      if(setOption('filterAsm',name))msg='Baik, saya tampilkan SO untuk '+name+'.';
+      else msg='Nama ASM belum cocok dengan pilihan. Bisa sebutkan nama lengkapnya?';
+    } else if(page==='wo' && hasAny(q,['hari ini','sekarang','today']) && hasAny(q,['new','baru','belum dikerjakan','belum dikerjakan','wo'])){
+      const t=todayLocal();
+      ['filter-appointment-from','filter-appointment-to'].forEach(id=>{const el=$(id);if(el)el.value=t;});
+      if(typeof window.applyFilters==='function')window.applyFilters();
+      msg='Untuk WO hari ini, jumlah NEW yang tampil '+currentKpi('kpi-new-progress')+' dari total '+currentKpi('kpi-total')+'.';
+    } else if(hasAny(q,['ringkasan','rekap','pencapaian','kondisi','berapa','jumlah','total','bacakan','gimana','bagaimana','ada berapa'])){
       msg=answerData();
-    } else if(q.includes('wo new') && page==='wo'){
-      if(q.includes('hari ini')){const today=new Date().toLocaleDateString('sv-SE');['filter-appointment-from','filter-appointment-to'].forEach(id=>{const el=$(id);if(el)el.value=today;});if(typeof window.applyFilters==='function')window.applyFilters();}
-      msg='Jumlah WO New pada filter tanggal aktif adalah '+currentKpi('kpi-new-progress')+'. Total WO '+currentKpi('kpi-total')+'.';
-    } else if(q.includes('bandingkan sa') && page==='sa'){
-      msg='Kartu perbandingan SA bulan ini dengan bulan lalu tersedia di bagian KPI Performa SA. '+answerData();
-    } else if(q.includes('reset') && page!=='wo'){
-      msg='Perintah reset untuk dashboard ini belum diaktifkan agar filter tidak berubah secara tidak sengaja.';
-    } else msg='Maaf, perintah belum dikenali. Coba perintah yang lebih singkat.';
+    } else if(page==='sa' && hasAny(q,['bandingkan','dibanding','selisih','bulan lalu'])){
+      msg='Ringkasan SA bulan berjalan '+(currentKpi('kpiTotalSA')||'belum tersedia')+'. Selisih dan pembanding dapat dilihat pada kartu perbandingan di dashboard.';
+    } else {
+      msg='Saya menangkap perintah: '+raw+'. Tapi maksudnya belum jelas. Bisa jelaskan apakah ingin membuka dashboard, mengganti filter, atau meminta ringkasan data?';
+    }
     status(msg);speak(msg);
   }
   function start(){
