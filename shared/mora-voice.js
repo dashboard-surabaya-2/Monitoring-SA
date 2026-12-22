@@ -67,7 +67,8 @@
     } else if(q.includes('berapa')||q.includes('total')||q.includes('ringkasan')||q.includes('jumlah')){
       msg=answerData();
     } else if(q.includes('wo new') && page==='wo'){
-      msg='Jumlah WO New pada filter aktif adalah '+currentKpi('kpi-new-progress')+'. Total WO '+currentKpi('kpi-total')+'.';
+      if(q.includes('hari ini')){const today=new Date().toLocaleDateString('sv-SE');['filter-appointment-from','filter-appointment-to'].forEach(id=>{const el=$(id);if(el)el.value=today;});if(typeof window.applyFilters==='function')window.applyFilters();}
+      msg='Jumlah WO New pada filter tanggal aktif adalah '+currentKpi('kpi-new-progress')+'. Total WO '+currentKpi('kpi-total')+'.';
     } else if(q.includes('bandingkan sa') && page==='sa'){
       msg='Kartu perbandingan SA bulan ini dengan bulan lalu tersedia di bagian KPI Performa SA. '+answerData();
     } else if(q.includes('reset') && page!=='wo'){
