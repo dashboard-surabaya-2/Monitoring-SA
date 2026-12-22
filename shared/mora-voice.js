@@ -87,7 +87,7 @@
       ['filter-appointment-from','filter-appointment-to','filter-search'].forEach(id=>{const el=$(id);if(el){el.value='';el.dispatchEvent(new Event('change',{bubbles:true}));}});
       if(typeof window.applyFilters==='function')window.applyFilters();
       msg='Baik, filter WO sudah dikembalikan ke semua data.';
-    } else if(page==='wo' && hasAny(q,['bsm','punya','milik']) && pickOption('filter-bsm',extractPerson(raw,'filter-bsm',['tolong','dong','ya','deh','coba','lihatkan','tampilkan','lihat','filter','pilih','yang','punya','milik','data','untuk','saja','aja','bsm']))){
+    } else if(page==='wo' && pickOption('filter-bsm',extractPerson(raw,'filter-bsm',['tolong','dong','ya','deh','coba','lihatkan','tampilkan','lihat','filter','pilih','yang','punya','milik','data','untuk','saja','aja','bsm']))){
       const name=pickOption('filter-bsm',extractPerson(raw,'filter-bsm',['tolong','dong','ya','deh','coba','lihatkan','tampilkan','lihat','filter','pilih','yang','punya','milik','data','untuk','saja','aja','bsm'])).textContent.trim();
       setOption('filter-bsm',name);msg='Siap, saya tampilkan pekerjaan '+name+'.';
     } else if(page==='sa' && (hasAny(q,['bsm','punya','milik']) || pickOption('filterBSM',extractPerson(raw,'filterBSM',['tolong','dong','ya','deh','coba','lihatkan','tampilkan','lihat','filter','pilih','yang','punya','milik','data','untuk','saja','aja','bsm'])))){
