@@ -3817,14 +3817,65 @@ window.addEventListener("load",()=>{
     const clone=source.cloneNode(true);
     clone.removeAttribute('id');
     clone.querySelectorAll('.no-print,button').forEach(el=>el.remove());
-    clone.querySelectorAll('input').forEach(el=>{
-      const span=document.createElement('span');
-      span.textContent=el.value||'';
-      el.replaceWith(span);
-    });
+    clone.querySelectorAll('input').forEach(el=>el.remove());
 
-    // Ekspor memakai ukuran konten intrinsik, bukan lebar kartu/viewport HP.
-    clone.style.cssText += ';position:absolute!important;left:-30000px!important;top:0!important;width:max-content!important;min-width:max-content!important;max-width:none!important;height:auto!important;max-height:none!important;overflow:visible!important;transform:none!important;margin:0!important;box-sizing:border-box!important;background:#fff!important;';
+    const title=clone.querySelector('h3')?.textContent?.trim() || 'Ranking Pencapaian SA';
+    const subtitle=clone.querySelector('p')?.textContent?.trim() || '';
+    const table=clone.querySelector('table');
+    const tbody=table?.querySelector('tbody');
+    if(!table||!tbody) throw new Error('Struktur tabel ranking tidak ditemukan.');
+
+    // Hitung rekap dari baris yang benar-benar dimasukkan ke report.
+    const rows=Array.from(tbody.querySelectorAll('tr')).filter(tr=>{
+      const cells=tr.querySelectorAll('td');
+      return cells.length>=6 && Number.isFinite(parseInt(cells[2]?.textContent.replace(/[^0-9-]/g,''),10));
+    });
+    const sumColumn=index=>rows.reduce((sum,tr)=>{
+      const raw=tr.querySelectorAll('td')[index]?.textContent||'0';
+      return sum+(parseInt(raw.replace(/[^0-9-]/g,''),10)||0);
+    },0);
+    const currentTotal=sumColumn(2);
+    const previousTotal=sumColumn(3);
+    const difference=currentTotal-previousTotal;
+    const count=rows.length;
+    const kind=cardId==='reportCardRankASM'?'ASM':'AE';
+    const fmt=n=>new Intl.NumberFormat('id-ID').format(n);
+    const pct=previousTotal>0?Math.round(difference/previousTotal*100):(currentTotal>0?100:0);
+
+    // Ubah hasil menjadi report, bukan sekadar screenshot kartu dashboard.
+    const reportHeader=document.createElement('div');
+    reportHeader.style.cssText='padding:24px 26px 18px;background:#ffffff;color:#0f172a;border-bottom:1px solid #dbe4ef;font-family:Arial,sans-serif;';
+    reportHeader.innerHTML=
+      '<div style="font-size:11px;font-weight:800;letter-spacing:1.8px;color:#2563eb;margin-bottom:8px;">MORA REPUBLIC • SURABAYA 2</div>'+
+      '<div style="font-size:25px;line-height:1.25;font-weight:800;color:#0f172a;">'+title.replace(/</g,'&lt;').replace(/>/g,'&gt;')+'</div>'+
+      '<div style="font-size:13px;color:#475569;margin-top:6px;">'+subtitle.replace(/</g,'&lt;').replace(/>/g,'&gt;')+'</div>'+
+      '<div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:18px;">'+
+        '<div style="flex:1;min-width:150px;padding:12px 15px;border:1px solid #dbeafe;border-radius:12px;background:#eff6ff;"><div style="font-size:11px;color:#475569;font-weight:700;">TOTAL '+kind+'</div><div style="font-size:23px;font-weight:800;color:#1d4ed8;margin-top:3px;">'+fmt(count)+'</div></div>'+
+        '<div style="flex:1;min-width:150px;padding:12px 15px;border:1px solid #cffafe;border-radius:12px;background:#ecfeff;"><div style="font-size:11px;color:#475569;font-weight:700;">TOTAL SA BULAN BERJALAN</div><div style="font-size:23px;font-weight:800;color:#0891b2;margin-top:3px;">'+fmt(currentTotal)+'</div></div>'+
+        '<div style="flex:1;min-width:150px;padding:12px 15px;border:1px solid #e2e8f0;border-radius:12px;background:#f8fafc;"><div style="font-size:11px;color:#475569;font-weight:700;">TOTAL SA PEMBANDING</div><div style="font-size:23px;font-weight:800;color:#475569;margin-top:3px;">'+fmt(previousTotal)+'</div></div>'+
+        '<div style="flex:1;min-width:150px;padding:12px 15px;border:1px solid '+(difference>=0?'#a7f3d0':'#fecdd3')+';border-radius:12px;background:'+(difference>=0?'#ecfdf5':'#fff1f2')+';"><div style="font-size:11px;color:#475569;font-weight:700;">SELISIH TOTAL</div><div style="font-size:23px;font-weight:800;color:'+(difference>=0?'#059669':'#e11d48')+';margin-top:3px;">'+(difference>0?'+':'')+fmt(difference)+' <span style="font-size:13px;">('+ (pct>0?'+':'')+pct+'%)</span></div></div>'+
+      '</div>';
+    clone.insertBefore(reportHeader,clone.firstChild);
+
+    const tfoot=document.createElement('tfoot');
+    const totalRow=document.createElement('tr');
+    totalRow.style.cssText='background:#eaf2fb;border-top:2px solid #94a3b8;font-weight:800;color:#0f172a;';
+    totalRow.innerHTML=
+      '<td colspan="2" style="padding:14px 12px;text-align:left;">GRAND TOTAL • '+fmt(count)+' '+kind+'</td>'+
+      '<td style="padding:14px 12px;text-align:center;color:#0891b2;">'+fmt(currentTotal)+'</td>'+
+      '<td style="padding:14px 12px;text-align:center;color:#475569;">'+fmt(previousTotal)+'</td>'+
+      '<td style="padding:14px 12px;text-align:center;color:'+(difference>=0?'#059669':'#e11d48')+';">'+(difference>0?'+':'')+fmt(difference)+'</td>'+
+      '<td style="padding:14px 12px;text-align:right;color:'+(difference>=0?'#059669':'#e11d48')+';">'+(pct>0?'+':'')+pct+'%</td>';
+    tfoot.appendChild(totalRow);
+    table.appendChild(tfoot);
+
+    const note=document.createElement('div');
+    note.textContent='Sumber: Dashboard Monitoring SA • Total dihitung dari seluruh baris ranking yang ditampilkan pada report ini.';
+    note.style.cssText='padding:14px 26px 20px;font:11px Arial,sans-serif;color:#64748b;background:#fff;';
+    clone.appendChild(note);
+
+    // Bentuk kanvas lepas dari batas scroll layar HP.
+    clone.style.cssText+=';position:absolute!important;left:-30000px!important;top:0!important;width:max-content!important;min-width:max-content!important;max-width:none!important;height:auto!important;max-height:none!important;overflow:visible!important;transform:none!important;margin:0!important;box-sizing:border-box!important;background:#fff!important;border-radius:0!important;';
     clone.querySelectorAll('*').forEach(el=>{
       const cs=getComputedStyle(el);
       el.style.setProperty('max-height','none','important');
@@ -3833,29 +3884,25 @@ window.addEventListener("load",()=>{
       el.style.setProperty('overflow-x','visible','important');
       el.style.setProperty('overflow-y','visible','important');
       if(cs.position==='sticky') el.style.setProperty('position','static','important');
-      // Elemen pembungkus scroll harus mengikuti lebar konten di dalamnya.
       if(/auto|scroll/.test(cs.overflowX+' '+cs.overflowY)){
         el.style.setProperty('width','max-content','important');
         el.style.setProperty('min-width','max-content','important');
         el.style.setProperty('max-width','none','important');
       }
     });
-    clone.querySelectorAll('table').forEach(table=>{
-      table.style.setProperty('display','table','important');
-      table.style.setProperty('width','max-content','important');
-      table.style.setProperty('min-width','max-content','important');
-      table.style.setProperty('max-width','none','important');
-      table.style.setProperty('table-layout','auto','important');
-    });
+    table.style.setProperty('display','table','important');
+    table.style.setProperty('width','max-content','important');
+    table.style.setProperty('min-width','100%','important');
+    table.style.setProperty('max-width','none','important');
+    table.style.setProperty('table-layout','auto','important');
 
     document.body.appendChild(clone);
     try{
       await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
       const rect=clone.getBoundingClientRect();
-      const fullWidth=Math.ceil(Math.max(clone.scrollWidth,rect.width,clone.querySelector('table')?.scrollWidth||0));
+      const fullWidth=Math.ceil(Math.max(clone.scrollWidth,rect.width,table.scrollWidth));
       const fullHeight=Math.ceil(Math.max(clone.scrollHeight,rect.height));
-      if(!fullWidth||!fullHeight) throw new Error('Ukuran tabel tidak terbaca. Coba unduh kembali.');
-
+      if(!fullWidth||!fullHeight) throw new Error('Ukuran report tidak terbaca. Coba unduh kembali.');
       const canvas=await html2canvas(clone,{
         scale:2,useCORS:true,backgroundColor:'#ffffff',logging:false,
         width:fullWidth,height:fullHeight,
@@ -3864,10 +3911,10 @@ window.addEventListener("load",()=>{
         scrollX:0,scrollY:0
       });
       const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
-      if(!blob) throw new Error('Gagal membuat gambar ranking lengkap.');
+      if(!blob) throw new Error('Gagal membuat report gambar ranking.');
       const url=URL.createObjectURL(blob),a=document.createElement('a');
       a.href=url;
-      a.download='MoraRepublic_Ranking_'+(cardId==='reportCardRankASM'?'ASM':'AE')+'_Lengkap_'+new Date().toISOString().slice(0,10)+'.png';
+      a.download='MoraRepublic_Report_Ranking_'+kind+'_'+new Date().toISOString().slice(0,10)+'.png';
       document.body.appendChild(a);a.click();a.remove();
       setTimeout(()=>URL.revokeObjectURL(url),1500);
     }finally{clone.remove();}
