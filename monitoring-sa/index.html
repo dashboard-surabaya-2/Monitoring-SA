@@ -3812,38 +3812,10 @@ window.addEventListener("load",()=>{
     const source=document.getElementById(cardId);
     if(!source) throw new Error('Tabel ranking tidak ditemukan.');
     if(!window.html2canvas) throw new Error('Library gambar belum termuat. Muat ulang halaman lalu coba lagi.');
-
     await (document.fonts?.ready || Promise.resolve());
-
-    // Ukur kebutuhan lebar sebelum clone agar kolom yang berada di balik
-    // horizontal scroll juga masuk ke gambar.
-    const sourceRect=source.getBoundingClientRect();
-    const sourceTables=Array.from(source.querySelectorAll('table'));
-    const measuredWidths=[
-      sourceRect.width,
-      source.scrollWidth,
-      ...sourceTables.map(table=>Math.max(table.scrollWidth,table.offsetWidth,table.getBoundingClientRect().width))
-    ];
-    const exportWidth=Math.ceil(Math.max(320,...measuredWidths));
 
     const clone=source.cloneNode(true);
     clone.removeAttribute('id');
-    clone.style.setProperty('position','absolute','important');
-    clone.style.setProperty('left','0','important');
-    clone.style.setProperty('top',(window.scrollY+window.innerHeight+32)+'px','important');
-    clone.style.setProperty('width',exportWidth+'px','important');
-    clone.style.setProperty('min-width',exportWidth+'px','important');
-    clone.style.setProperty('max-width','none','important');
-    clone.style.setProperty('height','auto','important');
-    clone.style.setProperty('max-height','none','important');
-    clone.style.setProperty('overflow','visible','important');
-    clone.style.setProperty('transform','none','important');
-    clone.style.setProperty('margin','0','important');
-    clone.style.setProperty('box-sizing','border-box','important');
-    clone.style.setProperty('background','#ffffff','important');
-    clone.style.setProperty('z-index','-1','important');
-
-    // Hapus kontrol, tetapi pertahankan judul dan seluruh isi tabel.
     clone.querySelectorAll('.no-print,button').forEach(el=>el.remove());
     clone.querySelectorAll('input').forEach(el=>{
       const span=document.createElement('span');
@@ -3851,18 +3823,27 @@ window.addEventListener("load",()=>{
       el.replaceWith(span);
     });
 
-    // Lepaskan seluruh batas scroll pada salinan ekspor saja.
+    // Ekspor memakai ukuran konten intrinsik, bukan lebar kartu/viewport HP.
+    clone.style.cssText += ';position:absolute!important;left:-30000px!important;top:0!important;width:max-content!important;min-width:max-content!important;max-width:none!important;height:auto!important;max-height:none!important;overflow:visible!important;transform:none!important;margin:0!important;box-sizing:border-box!important;background:#fff!important;';
     clone.querySelectorAll('*').forEach(el=>{
+      const cs=getComputedStyle(el);
       el.style.setProperty('max-height','none','important');
       el.style.setProperty('height','auto','important');
       el.style.setProperty('overflow','visible','important');
-      el.style.setProperty('overflow-y','visible','important');
       el.style.setProperty('overflow-x','visible','important');
-      if(getComputedStyle(el).position==='sticky') el.style.setProperty('position','static','important');
+      el.style.setProperty('overflow-y','visible','important');
+      if(cs.position==='sticky') el.style.setProperty('position','static','important');
+      // Elemen pembungkus scroll harus mengikuti lebar konten di dalamnya.
+      if(/auto|scroll/.test(cs.overflowX+' '+cs.overflowY)){
+        el.style.setProperty('width','max-content','important');
+        el.style.setProperty('min-width','max-content','important');
+        el.style.setProperty('max-width','none','important');
+      }
     });
     clone.querySelectorAll('table').forEach(table=>{
+      table.style.setProperty('display','table','important');
       table.style.setProperty('width','max-content','important');
-      table.style.setProperty('min-width','100%','important');
+      table.style.setProperty('min-width','max-content','important');
       table.style.setProperty('max-width','none','important');
       table.style.setProperty('table-layout','auto','important');
     });
@@ -3870,34 +3851,26 @@ window.addEventListener("load",()=>{
     document.body.appendChild(clone);
     try{
       await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-      const fullHeight=Math.ceil(Math.max(clone.scrollHeight,clone.getBoundingClientRect().height));
-      const fullWidth=Math.ceil(Math.max(exportWidth,clone.scrollWidth,clone.getBoundingClientRect().width));
-      if(!fullHeight || !fullWidth) throw new Error('Ukuran tabel tidak terbaca. Coba unduh kembali.');
+      const rect=clone.getBoundingClientRect();
+      const fullWidth=Math.ceil(Math.max(clone.scrollWidth,rect.width,clone.querySelector('table')?.scrollWidth||0));
+      const fullHeight=Math.ceil(Math.max(clone.scrollHeight,rect.height));
+      if(!fullWidth||!fullHeight) throw new Error('Ukuran tabel tidak terbaca. Coba unduh kembali.');
 
       const canvas=await html2canvas(clone,{
-        scale:2,
-        useCORS:true,
-        backgroundColor:'#ffffff',
-        logging:false,
-        width:fullWidth,
-        height:fullHeight,
-        windowWidth:Math.max(document.documentElement.clientWidth,fullWidth+64),
-        windowHeight:Math.max(document.documentElement.clientHeight,window.scrollY+window.innerHeight+fullHeight+64),
-        scrollX:0,
-        scrollY:0
+        scale:2,useCORS:true,backgroundColor:'#ffffff',logging:false,
+        width:fullWidth,height:fullHeight,
+        windowWidth:Math.max(document.documentElement.clientWidth,fullWidth+128),
+        windowHeight:Math.max(document.documentElement.clientHeight,fullHeight+128),
+        scrollX:0,scrollY:0
       });
       const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
       if(!blob) throw new Error('Gagal membuat gambar ranking lengkap.');
       const url=URL.createObjectURL(blob),a=document.createElement('a');
       a.href=url;
       a.download='MoraRepublic_Ranking_'+(cardId==='reportCardRankASM'?'ASM':'AE')+'_Lengkap_'+new Date().toISOString().slice(0,10)+'.png';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
+      document.body.appendChild(a);a.click();a.remove();
       setTimeout(()=>URL.revokeObjectURL(url),1500);
-    }finally{
-      clone.remove();
-    }
+    }finally{clone.remove();}
   };
   async function downloadImage(panel,id){
     if(id==='saImageReportModal' && typeof window.downloadSaImageReport==='function'){
