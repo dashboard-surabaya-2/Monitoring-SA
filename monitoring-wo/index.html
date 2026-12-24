@@ -4136,7 +4136,7 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
                 window.lucide.createIcons();
             }
 
-            setTimeout(() => {
+            if (!window.__moraUploadBusy) setTimeout(() => {
                 toast.style.opacity = '0';
                 toast.style.transform = 'translateY(6px)';
                 toast.style.transition = 'all 0.25s ease';
@@ -4472,6 +4472,7 @@ async function moraChunkUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
 
         async function handleWOCSVUpload(event) {
             const input=event?.target,file=input?.files?.[0];if(!file)return;
+            window.__moraUploadBusy=true;
             try {
                 const session=readWOAdminSession();
                 if(!session) throw new Error('Login admin harian diperlukan. Login melalui Monitoring SA terlebih dahulu.');
@@ -4501,8 +4502,11 @@ async function moraChunkUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
                 try { await writeWOCloudCache({csv:textData,fileName:meta.fileName,updatedAt:meta.updatedAt}); }
                 catch(cacheError) { console.warn('Gagal menyimpan cache WO:',cacheError); }
                 updateWOUploadProgress(file,1,1,'complete','Upload terverifikasi. '+mapped.length.toLocaleString('id-ID')+' WO siap ditampilkan.');
-                showToast('Upload WO terverifikasi. '+mapped.length.toLocaleString('id-ID')+' WO siap ditampilkan.', 'success');
+                window.__moraUploadBusy=false;
+                const toastContainer=document.getElementById('toast-container');if(toastContainer)toastContainer.replaceChildren();
+                const progressPanel=document.getElementById('wo-upload-progress');if(progressPanel)progressPanel.classList.add('hidden');
             } catch(err) {
+                window.__moraUploadBusy=false;
                 console.error('Upload CSV WO gagal:',err);
                 updateWOUploadProgress(file,0,1,'error',err.message+' Pilih kembali file yang sama untuk melanjutkan upload.');
                 showToast('Upload CSV gagal: '+err.message,'error');

@@ -3277,7 +3277,7 @@ body{
   })();
 </script>
 <script>
-function showToast(message,type){let el=document.getElementById("saToastNotice");if(!el){el=document.createElement("div");el.id="saToastNotice";el.style.cssText="position:fixed;z-index:99999;left:50%;bottom:22px;transform:translateX(-50%);max-width:calc(100vw - 28px);padding:12px 16px;border-radius:12px;font:600 13px Inter, sans-serif;box-shadow:0 8px 28px rgba(0,0,0,.35);text-align:center";document.body.appendChild(el);}el.style.background=type==="error"?"#7f1d1d":type==="success"?"#065f46":"#1e3a8a";el.style.color="#fff";el.textContent=String(message||"");el.style.display="block";clearTimeout(window.__saToastTimer);window.__saToastTimer=setTimeout(()=>{el.style.display="none";},4000);}
+function showToast(message,type){let el=document.getElementById("saToastNotice");if(!el){el=document.createElement("div");el.id="saToastNotice";el.style.cssText="position:fixed;z-index:99999;left:50%;bottom:22px;transform:translateX(-50%);max-width:calc(100vw - 28px);padding:12px 16px;border-radius:12px;font:600 13px Inter, sans-serif;box-shadow:0 8px 28px rgba(0,0,0,.35);text-align:center";document.body.appendChild(el);}el.style.background=type==="error"?"#7f1d1d":type==="success"?"#065f46":"#1e3a8a";el.style.color="#fff";el.textContent=String(message||"");el.style.display="block";clearTimeout(window.__saToastTimer);if(!window.__moraUploadBusy)window.__saToastTimer=setTimeout(()=>{el.style.display="none";},4000);}
 function jakartaDateKey(){return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Jakarta",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());}
 function readDailyAdminSession(){try{const raw=localStorage.getItem(SA_ADMIN_SESSION_KEY);if(!raw)return null;const v=JSON.parse(raw);if(!v||!v.sessionToken||v.dateJakarta!==jakartaDateKey()||Number(v.expiresAt||0)<=Date.now()){localStorage.removeItem(SA_ADMIN_SESSION_KEY);return null;}return v;}catch(e){localStorage.removeItem(SA_ADMIN_SESSION_KEY);return null;}}
 function applySaAdminSession(session,msg){const v=typeof session==="string"?{sessionToken:session,dateJakarta:jakartaDateKey(),expiresAt:Date.now()+86400000,email:SA_ADMIN_EMAIL}:session;if(!v||!v.sessionToken||v.dateJakarta!==jakartaDateKey()||Number(v.expiresAt||0)<=Date.now()){saAdminCredential="";localStorage.removeItem(SA_ADMIN_SESSION_KEY);updateSaAdminUi(false);if(msg)showToast("Sesi admin harian tidak valid. Silakan login Google kembali.","error");return false;}saAdminCredential=v.sessionToken;localStorage.setItem(SA_ADMIN_SESSION_KEY,JSON.stringify(v));updateSaAdminUi(true);notifySoAdminSession({type:"MORA_ADMIN_AUTH",session:v});notifyWoAdminSession({type:"MORA_ADMIN_AUTH",session:v});notifyCTJAdminSession({type:"MORA_ADMIN_AUTH",session:v});if(msg)showToast("Login admin berhasil. Akses SA dan SO aktif sampai pukul 00.00 WIB.","success");return true;}
@@ -3545,22 +3545,26 @@ function uploadSaCsvToCloud(file,key){
   const reader=new FileReader();
   reader.onload=async ev=>{
     const csv=String(ev.target.result||"");
+    window.__moraUploadBusy=true;
     try{parseSaCsv(csv,key==="sa_previous"?"bulan lalu":"bulan berjalan");}
-    catch(error){showToast(error.message||"Format CSV tidak valid.","error");return;}
+    catch(error){window.__moraUploadBusy=false;showToast(error.message||"Format CSV tidak valid.","error");return;}
     setSaCloudStatus("Menyiapkan upload otomatis ke Cloud SA...",false);
     try{
       const result=await moraResumableUpload(file,key,saAdminCredential,SA_CLOUD_API_URL,(done,total)=>{
         setSaCloudStatus("Upload SA: "+done.toLocaleString("id-ID")+"/"+total.toLocaleString("id-ID")+" bagian diterima server...",false);
       });
-      showToast("CSV SA berhasil disimpan: "+file.name,"success");
       setSaCloudStatus("Upload SA selesai. Memperbarui data dashboard...",false);
       await loadSaCloudData(true);
+      window.__moraUploadBusy=false;
+      const notice=document.getElementById("saToastNotice");if(notice)notice.style.display="none";
+      setSaCloudStatus("",false);
     }catch(error){
+      window.__moraUploadBusy=false;
       setSaCloudStatus("Upload belum selesai. "+(error.message||error),true);
       showToast("Upload SA: "+(error.message||error),"error");
     }
   };
-  reader.onerror=()=>{setSaCloudStatus("File CSV gagal dibaca browser.",true);showToast("File CSV gagal dibaca.","error");};
+  reader.onerror=()=>{window.__moraUploadBusy=false;setSaCloudStatus("File CSV gagal dibaca browser.",true);showToast("File CSV gagal dibaca.","error");};
   reader.readAsText(file,"UTF-8");
 }
 

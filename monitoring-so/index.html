@@ -1494,22 +1494,25 @@ async function moraChunkUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
             if (!adminGoogleCredential || !applyAdminSession(adminGoogleCredential, false)) { showToast("Silakan login menggunakan akun Google admin terlebih dahulu.", "error"); return; }
             const reader = new FileReader();
             reader.onload = async function(event) {
+                window.__moraUploadBusy = true;
                 const csvText = String(event.target.result || "");
-                if (!csvText.trim()) { showToast("File CSV kosong.", "error"); return; }
+                if (!csvText.trim()) { window.__moraUploadBusy = false; showToast("File CSV kosong.", "error"); return; }
                 setCloudStatus("Menyiapkan upload otomatis ke cloud...", "loading");
                 lastUploadStartedAt = Date.now();
                 try {
                     await moraResumableUpload(file,"so",adminGoogleCredential,CLOUD_API_URL,(done,total)=>{
                         setCloudStatus("Upload SO: "+done.toLocaleString("id-ID")+"/"+total.toLocaleString("id-ID")+" bagian diterima server...", "loading");
                     });
-                    showToast("CSV berhasil disimpan ke cloud: "+file.name, "success");
+                    window.__moraUploadBusy = false;
+                    const toastContainer=document.getElementById("toastContainer");if(toastContainer)toastContainer.replaceChildren();
                     setTimeout(loadCloudDataset, 1000);
                 } catch (error) {
+                    window.__moraUploadBusy = false;
                     setCloudStatus("Upload belum selesai. "+(error.message || error), "error");
                     showToast("Gagal mengirim CSV ke cloud: "+(error.message || error), "error");
                 }
             };
-            reader.onerror = function() { showToast("Tidak dapat membaca file CSV.", "error"); };
+            reader.onerror = function() { window.__moraUploadBusy = false; showToast("Tidak dapat membaca file CSV.", "error"); };
             reader.readAsText(file);
         }
 
@@ -2943,7 +2946,7 @@ async function moraChunkUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
             toast.className = `${bgMap[type] || bgMap.info} px-4 py-3 rounded-2xl shadow-xl text-xs font-bold flex items-center gap-2.5 animate-enter pointer-events-auto`;
             toast.innerHTML = `<span>${escapeHtml(message)}</span>`;
             container.appendChild(toast);
-            setTimeout(() => {
+            if (!window.__moraUploadBusy) setTimeout(() => {
                 toast.style.opacity = "0";
                 toast.style.transition = "opacity 0.25s ease";
                 setTimeout(() => toast.remove(), 260);
