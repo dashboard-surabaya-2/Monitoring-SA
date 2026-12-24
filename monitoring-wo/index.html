@@ -4381,6 +4381,31 @@ async function moraResumableUpload(file,datasetKey,sessionToken,apiUrl,onProgres
   return result;
 }
 
+function moraShowUploadCancel(uploadId,sessionToken,apiUrl){
+  window.__moraActiveUploadId=uploadId;
+  window.__moraUploadCancelRequested=false;
+  let panel=document.getElementById("mora-upload-cancel-panel");
+  if(!panel){
+    panel=document.createElement("div");panel.id="mora-upload-cancel-panel";
+    panel.style.cssText="position:fixed;z-index:20000;left:12px;right:12px;bottom:16px;max-width:440px;margin:auto;background:#fff;border:1px solid #cbd5e1;border-radius:14px;padding:12px 14px;box-shadow:0 8px 30px rgba(15,23,42,.22);display:flex;align-items:center;justify-content:space-between;gap:12px;font:600 13px Inter,Arial,sans-serif;color:#0f172a";
+    document.body.appendChild(panel);
+  }
+  panel.innerHTML='<span id="mora-upload-cancel-label">Upload CSV berjalan di server penerima. Jangan tutup halaman sebelum upload selesai.</span><button type="button" id="mora-upload-cancel-button" style="background:#dc2626;color:#fff;border:0;border-radius:9px;padding:10px 13px;font-weight:800;white-space:nowrap">Cancel</button>';
+  const button=panel.querySelector("#mora-upload-cancel-button");
+  button.onclick=async()=>{
+    if(!confirm("Batalkan upload CSV ini? Data dashboard yang lama akan tetap digunakan."))return;
+    window.__moraUploadCancelRequested=true;button.disabled=true;button.textContent="Membatalkan...";
+    const label=panel.querySelector("#mora-upload-cancel-label");if(label)label.textContent="Mengirim pembatalan ke server...";
+    try{await fetch(apiUrl,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"chunk_abort",uploadId,sessionToken})});}
+    catch(e){}
+  };
+}
+function moraHideUploadCancel(message){
+  const panel=document.getElementById("mora-upload-cancel-panel");
+  if(panel){if(message){panel.textContent=message;setTimeout(()=>panel.remove(),3500);}else panel.remove();}
+  window.__moraActiveUploadId=null;
+}
+
 async function moraChunkUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
   const csv=await file.text();
   if(!csv.trim()) throw new Error("File CSV kosong.");
@@ -4401,6 +4426,7 @@ async function moraChunkUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
     chunks.push(csv.slice(start,end));start=end;
   }
   const totalChunks=chunks.length,totalBytes=new Blob([csv]).size;
+  moraShowUploadCancel(uploadId,sessionToken,apiUrl);
   if(totalChunks>500) throw new Error("Jumlah bagian CSV melebihi batas sistem.");
   const post=body=>fetch(apiUrl,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(body)});
   const getStatus=()=>new Promise((resolve,reject)=>{
@@ -4416,7 +4442,7 @@ async function moraChunkUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
   const waitFor=async(predicate,timeoutMs=15000)=>{
     const until=Date.now()+timeoutMs;let last;
     while(Date.now()<until){
-      try{last=await getStatus();if(last&&last.ok&&predicate(last))return last;if(last&&(last.state==="failed"||last.state==="error"||last.ok===false))throw new Error("Status upload ditolak: "+(last.message||"Periksa sesi admin dan status backend."));}
+      try{last=await getStatus();if(last&&last.ok&&predicate(last))return last;if(last&&last.state==="aborted")throw new Error("Upload dibatalkan oleh admin.");if(last&&(last.state==="failed"||last.state==="error"||last.ok===false))throw new Error("Status upload ditolak: "+(last.message||"Periksa sesi admin dan status backend."));}
       catch(e){if(e.message&&e.message.indexOf("Status upload ditolak:")===0)throw e;}
       await new Promise(r=>setTimeout(r,900));
     }
@@ -4441,6 +4467,7 @@ async function moraChunkUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
       for(let n=0;n<pending.length;n++){
         const i=pending[n];
         await post({action:"chunk_part",uploadId,index:i,chunk:chunks[i],sessionToken});
+        if(window.__moraUploadCancelRequested) throw new Error("Upload dibatalkan oleh admin.");
         if(onProgress) onProgress(received.size+n+1,totalChunks,"sending");
       }
     }catch(e){lastError=e;}
@@ -4462,7 +4489,8 @@ async function moraChunkUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
     try{
       status=await getStatus();
       if(status&&status.state==="complete"){if(onProgress)onProgress(totalChunks,totalChunks,"complete");return {ok:true,uploadId,fileName:file.name};}
-      if(status&&status.state==="failed") throw new Error(status.message||"Penyimpanan CSV gagal.");
+      if(status&&status.state==="aborted") throw new Error("Upload dibatalkan oleh admin.");
+       if(status&&status.state==="failed") throw new Error(status.message||"Penyimpanan CSV gagal.");
       if(status&&status.state==="uploading"&&status.receivedCount===totalChunks) await post({action:"chunk_finalize",uploadId,sessionToken});
     }catch(e){if(e.message&&/Penyimpanan CSV gagal/.test(e.message))throw e;}
     await new Promise(r=>setTimeout(r,1200));
