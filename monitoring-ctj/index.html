@@ -4162,8 +4162,8 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
     uploadPollInFlight=false;
     submit().disabled = false;
     submit().innerHTML = '<i class="fa-solid fa-cloud-arrow-up mr-2"></i>UPLOAD KE GSHEET';
-    showStatus(message,ok);
-    if(ok && typeof showToast === 'function') showToast('CSV berhasil dikirim ke Google Sheets.');
+    if(ok){status().textContent='';status().className='hidden rounded-lg px-3 py-2 text-xs';}
+    else showStatus(message,false);
   }
   window.addEventListener('message',function(event){
     const frame = document.getElementById('ctj-gsheet-upload-frame');
