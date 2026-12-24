@@ -210,6 +210,7 @@ function doPost(e) {
       const lock=LockService.getScriptLock(); lock.waitLock(30000);
       let newFile;
       try {
+        markUploadCommitting_(body.uploadId);
         newFile=folder.createFile(Utilities.newBlob(csv,"text/csv",name));
         const prop=datasetKey==="sa_previous"?SA_PREVIOUS_FILE_PROP:SA_CURRENT_FILE_PROP;
         const oldId=PROP.getProperty(prop); PROP.setProperty(prop,newFile.getId());
@@ -267,6 +268,7 @@ function doPost(e) {
       const lock=LockService.getScriptLock(); lock.waitLock(30000);
       let newFile;
       try {
+        markUploadCommitting_(body.uploadId);
         // Simpan dan aktifkan file baru terlebih dahulu. File lama tetap aman jika pembuatan gagal.
         newFile=folder.createFile(Utilities.newBlob(csv,"text/csv",name));
         const previousActiveId=PROP.getProperty(WO_LATEST_FILE_PROP);
@@ -302,7 +304,7 @@ function doPost(e) {
     const name=String(body.fileName||"monitoring-so.csv").replace(/[\\/:*?"<>|]/g,"_").slice(0,120);
     const lock=LockService.getScriptLock(); lock.waitLock(30000);
     let newFile;
-    try { newFile=folder.createFile(Utilities.newBlob(csv,"text/csv",name)); PROP.setProperty(DATA_FILE_PROP,newFile.getId()); PROP.setProperty(SO_SYNC_VERSION_PROP,makeSyncVersion_()); cleanupOldCsvFiles_(folder,3); }
+    try { markUploadCommitting_(body.uploadId); newFile=folder.createFile(Utilities.newBlob(csv,"text/csv",name)); PROP.setProperty(DATA_FILE_PROP,newFile.getId()); PROP.setProperty(SO_SYNC_VERSION_PROP,makeSyncVersion_()); cleanupOldCsvFiles_(folder,3); }
     finally { lock.releaseLock(); }
     saveLastUploadStatus_({ok:true,fileName:newFile.getName(),timestamp:Date.now(),message:"File tersimpan. Cloud menyimpan maksimal 3 upload terbaru."});
     return ContentService.createTextOutput(JSON.stringify({ok:true,fileName:newFile.getName(),updatedAt:newFile.getLastUpdated().toISOString()})).setMimeType(ContentService.MimeType.JSON);
@@ -529,8 +531,10 @@ function handleChunkFinalize_(body) {
     meta.state="uploading"; meta.message="Ukuran hasil penggabungan tidak cocok."; writeUploadMeta_(meta);
     throw new Error("Pemeriksaan ukuran CSV gagal. Bagian upload tetap tersimpan dan dapat dicoba kembali.");
   }
+  const latestBeforeCommit=readUploadMeta_(id);
+  if(latestBeforeCommit.state==="aborted" || latestBeforeCommit.cancelRequested) throw new Error("Upload dibatalkan oleh admin.");
   const result=doPost({postData:{contents:JSON.stringify({action:"upload",datasetKey:meta.datasetKey,
-    sessionToken:meta.sessionToken,fileName:meta.fileName,csv:csv})}});
+    uploadId:id,sessionToken:meta.sessionToken,fileName:meta.fileName,csv:csv})}});
   let payload={};
   try { payload=JSON.parse(result.getContent()); } catch(ignore) {}
   if(!payload.ok) {
@@ -549,11 +553,25 @@ function handleChunkFinalize_(body) {
     throw err;
   }
 }
+function markUploadCommitting_(uploadId) {
+  if(!uploadId) return;
+  const meta=readUploadMeta_(String(uploadId));
+  if(meta.state==="aborted" || meta.cancelRequested) throw new Error("Upload dibatalkan oleh admin; dataset lama tetap dipertahankan.");
+  if(meta.state!=="finalizing" && meta.state!=="committing") throw new Error("Status upload tidak mengizinkan penyimpanan.");
+  meta.state="committing"; meta.message="CSV sedang disimpan dan diaktifkan.";
+  writeUploadMeta_(meta);
+}
 function handleChunkAbort_(body) {
   verifyDailyAdminSession_(String(body.sessionToken||""));
-  const id=String(body.uploadId||""), meta=readUploadMeta_(id);
-  if(meta.state==="complete") throw new Error("Upload yang sudah selesai tidak dapat dibatalkan.");
-  cleanupUploadParts_(id); PROP.deleteProperty(uploadMetaKey_(id));
+  const id=String(body.uploadId||"");
+  const lock=LockService.getScriptLock(); lock.waitLock(30000);
+  try {
+    const meta=readUploadMeta_(id);
+    if(meta.state==="complete" || meta.state==="committing") throw new Error("Upload sudah masuk tahap penyimpanan dan tidak dapat dibatalkan. Periksa status dataset.");
+    if(meta.state==="aborted") return jsonpResponse_({ok:true,uploadId:id,state:"aborted"});
+    meta.state="aborted"; meta.cancelRequested=true; meta.message="Upload dibatalkan oleh admin."; writeUploadMeta_(meta);
+    cleanupUploadParts_(id);
+  } finally { lock.releaseLock(); }
   return jsonpResponse_({ok:true,uploadId:id,state:"aborted"});
 }
 function cleanupUploadParts_(id) {
