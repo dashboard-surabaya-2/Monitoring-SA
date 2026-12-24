@@ -3514,7 +3514,7 @@ async function moraChunkUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
     const until=Date.now()+timeoutMs;let last;
     while(Date.now()<until){
       try{last=await getStatus();if(last&&last.ok&&predicate(last))return last;if(last&&last.state==="aborted")throw new Error("Upload dibatalkan oleh admin.");if(last&&(last.state==="failed"||last.state==="error"||last.ok===false))throw new Error("Status upload ditolak: "+(last.message||"Periksa sesi admin dan status backend."));}
-      catch(e){if(e.message&&e.message.indexOf("Status upload ditolak:")===0)throw e;}
+      catch(e){if(e.message&&(e.message.indexOf("Status upload ditolak:")===0||e.message.indexOf("Upload dibatalkan")===0))throw e;}
       await new Promise(r=>setTimeout(r,900));
     }
     return last;
@@ -3522,10 +3522,10 @@ async function moraChunkUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
   await post({action:"chunk_init",uploadId,datasetKey,fileName:file.name,totalChunks,totalBytes,sessionToken});
   let status=await waitFor(p=>p.uploadId===uploadId,20000);
   if(!status||!status.ok) throw new Error("Backend belum mengonfirmasi sesi upload. Coba ulangi.");
-  if(status.state==="complete") return {ok:true,uploadId,fileName:file.name};
+  if(status.state==="complete") moraHideUploadCancel("Upload CSV selesai."); return {ok:true,uploadId,fileName:file.name};
   if(status.state==="finalizing"){
     const completed=await waitFor(p=>p.state==="complete",180000);
-    if(completed&&completed.state==="complete") return {ok:true,uploadId,fileName:file.name};
+    if(completed&&completed.state==="complete") moraHideUploadCancel("Upload CSV selesai."); return {ok:true,uploadId,fileName:file.name};
     throw new Error("Finalisasi upload belum selesai. Pilih kembali file yang sama untuk memeriksa status.");
   }
   const received=new Set(status.received||[]);
@@ -3550,12 +3550,13 @@ async function moraChunkUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
     if(pending.length&&attempt<5) await new Promise(r=>setTimeout(r,Math.min(1000*attempt,5000)));
   }
   if(pending.length) throw new Error("Verifikasi akhir menemukan bagian yang belum diterima: "+pending.map(i=>i+1).join(", ")+". Pilih kembali file yang sama untuk melanjutkan upload. "+(lastError?lastError.message:""));
+  if(window.__moraUploadCancelRequested) throw new Error("Upload dibatalkan oleh admin.");
   await post({action:"chunk_finalize",uploadId,sessionToken});
   const finishUntil=Date.now()+180000;
   while(Date.now()<finishUntil){
     try{
       status=await getStatus();
-      if(status&&status.state==="complete") return {ok:true,uploadId,fileName:file.name};
+      if(status&&status.state==="complete") moraHideUploadCancel("Upload CSV selesai."); return {ok:true,uploadId,fileName:file.name};
       if(status&&status.state==="aborted") throw new Error("Upload dibatalkan oleh admin.");
        if(status&&status.state==="failed") throw new Error(status.message||"Penyimpanan CSV gagal.");
       if(status&&status.state==="uploading"&&status.receivedCount===totalChunks) await post({action:"chunk_finalize",uploadId,sessionToken});
@@ -3584,6 +3585,7 @@ function uploadSaCsvToCloud(file,key){
       setSaCloudStatus("Upload SA selesai. Memperbarui data dashboard...",false);
       await loadSaCloudData(true);
     }catch(error){
+      moraHideUploadCancel(error.message&&error.message.indexOf("dibatalkan")>=0?"Upload dibatalkan. Data lama tetap aktif.":"Upload gagal. Data lama tetap aktif.");
       setSaCloudStatus("Upload belum selesai. "+(error.message||error),true);
       showToast("Upload SA: "+(error.message||error),"error");
     }
