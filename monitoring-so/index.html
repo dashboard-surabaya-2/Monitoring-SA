@@ -1496,7 +1496,7 @@ async function moraChunkUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
             reader.onload = async function(event) {
                 window.__moraUploadBusy = true;
                 const csvText = String(event.target.result || "");
-                if (!csvText.trim()) { showToast("File CSV kosong.", "error"); return; }
+                if (!csvText.trim()) { window.__moraUploadBusy = false; showToast("File CSV kosong.", "error"); return; }
                 setCloudStatus("Menyiapkan upload otomatis ke cloud...", "loading");
                 lastUploadStartedAt = Date.now();
                 try {
