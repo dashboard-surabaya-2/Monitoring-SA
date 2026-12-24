@@ -475,7 +475,8 @@ function handleChunkInit_(body) {
     meta=JSON.parse(existing);
     if(meta.datasetKey!==datasetKey || meta.totalChunks!==totalChunks || meta.totalBytes!==totalBytes || meta.fileName!==String(body.fileName||"")) throw new Error("Sesi upload lama tidak cocok dengan file yang dipilih.");
     if(meta.state==="complete") return jsonpResponse_({ok:true,uploadId:id,state:"complete"});
-    if(meta.state==="finalizing") return jsonpResponse_({ok:true,uploadId:id,state:"finalizing"});
+    if(meta.state==="finalizing" || meta.state==="committing") return jsonpResponse_({ok:true,uploadId:id,state:meta.state});
+    if(meta.state==="aborted") { meta.state="uploading"; meta.received=[]; meta.cancelRequested=false; meta.message="Upload dimulai ulang setelah pembatalan."; writeUploadMeta_(meta); }
     if(meta.state==="failed") { meta.state="uploading"; meta.message="Upload dilanjutkan kembali."; writeUploadMeta_(meta); }
   } else {
     meta={uploadId:id,datasetKey:datasetKey,fileName:String(body.fileName||"upload.csv").replace(/[\\/:*?"<>|]/g,"_").slice(0,120),
@@ -495,6 +496,7 @@ function handleChunkPart_(body) {
   const lock=LockService.getScriptLock(); lock.waitLock(30000);
   try {
     const current=readUploadMeta_(id);
+    if(current.state!=="uploading") throw new Error(current.state==="aborted"?"Upload dibatalkan oleh admin.":"Upload tidak lagi menerima bagian baru.");
     current.received=Array.isArray(current.received)?current.received:[];
     if(current.received.indexOf(index)>=0) return jsonpResponse_({ok:true,uploadId:id,index:index,received:true,duplicate:true});
     const existing=folder.getFilesByName(partName);
@@ -505,11 +507,18 @@ function handleChunkPart_(body) {
 }
 function handleChunkFinalize_(body) {
   verifyDailyAdminSession_(String(body.sessionToken||""));
-  const id=String(body.uploadId||""), meta=readUploadMeta_(id);
-  if(meta.state==="complete") return jsonpResponse_({ok:true,uploadId:id,state:"complete"});
-  const status=getResumableUploadStatus_(id);
-  if(status.receivedCount!==meta.totalChunks) throw new Error("Masih ada bagian CSV yang belum diterima. Upload dapat dilanjutkan.");
-  meta.state="finalizing"; meta.message="Menggabungkan dan memvalidasi CSV."; writeUploadMeta_(meta);
+  const id=String(body.uploadId||"");
+  const lock=LockService.getScriptLock(); lock.waitLock(30000);
+  let meta;
+  try {
+    meta=readUploadMeta_(id);
+    if(meta.state==="aborted" || meta.cancelRequested) throw new Error("Upload dibatalkan oleh admin.");
+    if(meta.state==="complete") return jsonpResponse_({ok:true,uploadId:id,state:"complete"});
+    if(meta.state==="committing") return jsonpResponse_({ok:true,uploadId:id,state:"committing"});
+    const status=getResumableUploadStatus_(id);
+    if(status.receivedCount!==meta.totalChunks) throw new Error("Masih ada bagian CSV yang belum diterima. Upload dapat dilanjutkan.");
+    meta.state="finalizing"; meta.message="Menggabungkan dan memvalidasi CSV."; writeUploadMeta_(meta);
+  } finally { lock.releaseLock(); }
   try {
   const folder=getUploadTempFolder_(), pieces=[], partFiles={};
   // Enumerasi folder staging satu kali, bukan melakukan pencarian Drive terpisah untuk setiap potongan.
