@@ -3564,7 +3564,7 @@ function uploadSaCsvToCloud(file,key){
       showToast("Upload SA: "+(error.message||error),"error");
     }
   };
-  reader.onerror=()=>{setSaCloudStatus("File CSV gagal dibaca browser.",true);showToast("File CSV gagal dibaca.","error");};
+  reader.onerror=()=>{window.__moraUploadBusy=false;setSaCloudStatus("File CSV gagal dibaca browser.",true);showToast("File CSV gagal dibaca.","error");};
   reader.readAsText(file,"UTF-8");
 }
 
