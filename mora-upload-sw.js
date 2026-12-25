@@ -143,11 +143,12 @@ async function processUpload(uploadId) {
   });
   record = await readUpload(uploadId);
   if (record) {
-    record.state = "submitted";
-    record.chunks = [];
+     record.state = "awaiting_verification";
+    // Keep the payload until the page confirms the server status. no-cors fetch
+    // cannot expose Apps Script's response body to a service worker.
     await writeUpload(record);
   }
-  await notifyClients(uploadId, "submitted", "Semua bagian dikirim. Buka dashboard untuk memeriksa hasil pemrosesan server.");
+  await notifyClients(uploadId, "awaiting_verification", "Pengiriman selesai. Status akhir harus diverifikasi saat dashboard dibuka kembali.");
 }
 self.addEventListener("install", event => { event.waitUntil(self.skipWaiting()); });
 self.addEventListener("activate", event => { event.waitUntil(self.clients.claim()); });
