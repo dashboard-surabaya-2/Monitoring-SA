@@ -75,8 +75,37 @@ async function abortOnServer(record) {
 async function processUpload(uploadId) {
   let record = await readUpload(uploadId);
   if (!record || record.state === "complete" || record.state === "cancelled") return;
-  if (!record.apiUrl || !record.sessionToken || !Array.isArray(record.chunks) || !record.chunks.length) {
+  if (!record.apiUrl || !record.sessionToken) {
     throw new Error("Data antrean upload tidak lengkap.");
+  }
+  // Read and split the original File inside the service worker. This means the
+  // page can persist the file before expensive CSV parsing begins.
+  if ((!Array.isArray(record.chunks) || !record.chunks.length) && record.fileBlob) {
+    const csv = await record.fileBlob.text();
+    if (!csv.trim()) throw new Error("File CSV kosong.");
+    const chunks = [];
+    for (let start = 0; start < csv.length;) {
+      let end = Math.min(csv.length, start + 250000);
+      if (end < csv.length) {
+        const code = csv.charCodeAt(end - 1);
+        if (code >= 0xD800 && code <= 0xDBFF) end--;
+      }
+      chunks.push(csv.slice(start, end));
+      start = end;
+    }
+    if (!chunks.length || chunks.length > 500) throw new Error("Jumlah bagian CSV tidak valid.");
+    // Merge any cancellation requested while File.text() was in progress.
+    const latest = await readUpload(uploadId);
+    if (!latest) return;
+    latest.chunks = chunks;
+    latest.totalChunks = chunks.length;
+    latest.totalBytes = new Blob([csv]).size;
+    delete latest.fileBlob;
+    await writeUpload(latest);
+    record = latest;
+  }
+  if (!Array.isArray(record.chunks) || !record.chunks.length) {
+    throw new Error("File antrean upload tidak tersedia.");
   }
   if (record.cancelRequested) {
     await abortOnServer(record);
