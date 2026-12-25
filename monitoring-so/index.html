@@ -1446,9 +1446,8 @@ async function moraQueueBackgroundFile(file,datasetKey,sessionToken,apiUrl,onPro
   }
 }
 
-async function moraResumableUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
-  const backgroundResult=await moraQueueBackgroundFile(file,datasetKey,sessionToken,apiUrl,onProgress);
-  if(backgroundResult)return backgroundResult;
+async function moraResumableUpload(file,datasetKey,sessionToken,apiUrl,onProgress,skipBackground=false){
+  if(!skipBackground){const backgroundResult=await moraQueueBackgroundFile(file,datasetKey,sessionToken,apiUrl,onProgress);if(backgroundResult)return backgroundResult;}
   const startedAt=Date.now();
   const network=navigator.connection||navigator.mozConnection||navigator.webkitConnection||{};
   const effective=String(network.effectiveType||"").toLowerCase();
@@ -1585,19 +1584,34 @@ async function moraChunkUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
   throw new Error("Upload sudah terkirim tetapi konfirmasi penyimpanan belum diterima. Pilih kembali file yang sama untuk melanjutkan pemeriksaan.");
 }
 
-        function uploadCsvToCloud(file) {
+        async function uploadCsvToCloud(file) {
             if (!isCloudConfigured()) { showToast("Backend cloud belum dipasang. Upload bersama belum aktif.", "error"); return; }
             if (!adminGoogleCredential || !applyAdminSession(adminGoogleCredential, false)) { showToast("Silakan login menggunakan akun Google admin terlebih dahulu.", "error"); return; }
+            setCloudStatus("Menyimpan file ke antrean upload...", "loading");
+            lastUploadStartedAt = Date.now();
+            try {
+                const backgroundResult = await moraQueueBackgroundFile(file,"so",adminGoogleCredential,CLOUD_API_URL,(done,total)=>{
+                    setCloudStatus("Upload SO background: "+done.toLocaleString("id-ID")+"/"+total.toLocaleString("id-ID")+" bagian diterima server...", "loading");
+                });
+                if (backgroundResult) {
+                    showToast("CSV berhasil disimpan ke cloud: "+file.name, "success");
+                    setTimeout(loadCloudDataset, 1000);
+                    return;
+                }
+            } catch (backgroundError) {
+                setCloudStatus("Upload belum selesai. "+(backgroundError.message || backgroundError), "error");
+                showToast("Gagal mengirim CSV ke cloud: "+(backgroundError.message || backgroundError), "error");
+                return;
+            }
             const reader = new FileReader();
             reader.onload = async function(event) {
                 const csvText = String(event.target.result || "");
                 if (!csvText.trim()) { showToast("File CSV kosong.", "error"); return; }
                 setCloudStatus("Menyiapkan upload otomatis ke cloud...", "loading");
-                lastUploadStartedAt = Date.now();
                 try {
                     await moraResumableUpload(file,"so",adminGoogleCredential,CLOUD_API_URL,(done,total)=>{
                         setCloudStatus("Upload SO: "+done.toLocaleString("id-ID")+"/"+total.toLocaleString("id-ID")+" bagian diterima server...", "loading");
-                    });
+                    },true);
                     showToast("CSV berhasil disimpan ke cloud: "+file.name, "success");
                     setTimeout(loadCloudDataset, 1000);
                 } catch (error) {
