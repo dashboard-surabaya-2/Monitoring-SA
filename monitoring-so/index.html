@@ -3382,9 +3382,8 @@ async function moraChunkUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
         detail.textContent=data.detail||"Menunggu konfirmasi server.";
       }
     });
-    if(reg&&reg.sync&&typeof reg.sync.register==="function"){
-      reg.sync.register("mora-csv-upload").catch(()=>{});
-    }
+    // The original Background Sync registration remains pending; only re-register
+    // from the server-reconciliation branch when missing chunks are confirmed.
   }
   if("serviceWorker" in navigator){
     const run=()=>restore().catch(()=>{});
