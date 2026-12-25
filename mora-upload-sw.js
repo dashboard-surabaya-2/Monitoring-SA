@@ -72,6 +72,13 @@ async function abortOnServer(record) {
     });
   } catch (_) { /* Keep cancellation locally; retry when online if possible. */ }
 }
+const activeUploads = new Set();
+async function startUploadOnce(uploadId) {
+  if (activeUploads.has(uploadId)) return;
+  activeUploads.add(uploadId);
+  try { await processUpload(uploadId); }
+  finally { activeUploads.delete(uploadId); }
+}
 async function processUpload(uploadId) {
   let record = await readUpload(uploadId);
   if (!record || record.state === "complete" || record.state === "cancelled") return;
@@ -198,7 +205,7 @@ self.addEventListener("sync", event => {
       });
       for (const record of records) {
         if (record.state !== "complete" && record.state !== "cancelled" && record.state !== "submitted") {
-          await processUpload(record.uploadId);
+          await startUploadOnce(record.uploadId);
         }
       }
     })());
@@ -206,6 +213,10 @@ self.addEventListener("sync", event => {
 });
 self.addEventListener("message", event => {
   const data = event.data || {};
+  if (data.type === "MORA_START_UPLOAD" && data.uploadId) {
+    event.waitUntil(startUploadOnce(data.uploadId));
+    return;
+  }
   if (data.type === "MORA_CANCEL_UPLOAD" && data.uploadId) {
     event.waitUntil((async () => {
       const record = await readUpload(data.uploadId);
