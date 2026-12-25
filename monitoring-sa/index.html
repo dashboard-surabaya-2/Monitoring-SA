@@ -3437,6 +3437,8 @@ async function moraQueueBackgroundFile(file,datasetKey,sessionToken,apiUrl,onPro
     });
     db.close();
     await registration.sync.register("mora-csv-upload");
+    const activeWorker=registration.active||registration.waiting||registration.installing;
+    if(activeWorker)activeWorker.postMessage({type:"MORA_START_UPLOAD",uploadId});
     queued=true;
     const panel=document.createElement("div");
     panel.style.cssText="position:fixed;right:14px;bottom:18px;z-index:99999;background:#0f172a;color:#fff;padding:12px 14px;border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,.28);display:flex;align-items:center;gap:12px;max-width:calc(100vw - 28px);font:600 12px/1.4 system-ui";
