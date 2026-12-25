@@ -3493,6 +3493,16 @@ async function moraChunkUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
     }
     return last;
   };
+  await post({action:"chunk_init",uploadId,datasetKey,fileName:file.name,totalChunks,totalBytes,sessionToken});
+  let status=await waitFor(p=>p.uploadId===uploadId,20000);
+  if(!status||!status.ok) throw new Error("Backend belum mengonfirmasi sesi upload. Coba ulangi.");
+  if(status.state==="complete") return {ok:true,uploadId,fileName:file.name};
+  if(status.state==="finalizing"){
+    const completed=await waitFor(p=>p.state==="complete",180000);
+    if(completed&&completed.state==="complete") return {ok:true,uploadId,fileName:file.name};
+    throw new Error("Finalisasi upload belum selesai. Pilih kembali file yang sama untuk memeriksa status.");
+  }
+  const received=new Set(status.received||[]);
   // Prefer a durable Android Chrome background queue when Background Sync is available.
   // If registration/storage is unavailable, continue with the existing foreground uploader.
   if ("serviceWorker" in navigator && "indexedDB" in window) {
@@ -3555,16 +3565,7 @@ async function moraChunkUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
       console.warn("Background Sync tidak tersedia; melanjutkan upload dengan cara lama.", backgroundError);
     }
   }
-  await post({action:"chunk_init",uploadId,datasetKey,fileName:file.name,totalChunks,totalBytes,sessionToken});
-  let status=await waitFor(p=>p.uploadId===uploadId,20000);
-  if(!status||!status.ok) throw new Error("Backend belum mengonfirmasi sesi upload. Coba ulangi.");
-  if(status.state==="complete") return {ok:true,uploadId,fileName:file.name};
-  if(status.state==="finalizing"){
-    const completed=await waitFor(p=>p.state==="complete",180000);
-    if(completed&&completed.state==="complete") return {ok:true,uploadId,fileName:file.name};
-    throw new Error("Finalisasi upload belum selesai. Pilih kembali file yang sama untuk memeriksa status.");
-  }
-  const received=new Set(status.received||[]);
+
   // Kirim semua chunk dahulu, lalu verifikasi seluruh penerimaan sekaligus.
   let pending=Array.from({length:totalChunks},(_,i)=>i).filter(i=>!received.has(i));
   let lastError=null;
