@@ -118,6 +118,10 @@ async function processUpload(uploadId) {
       chunk: record.chunks[index],
       sessionToken: record.sessionToken
     });
+    // Re-read after the network request so a concurrent Cancel message cannot
+    // be overwritten by this worker's stale record snapshot.
+    record = await readUpload(uploadId);
+    if (!record) return;
     record.sent = Array.from(new Set([...(record.sent || []), index]));
     record.progress = record.sent.length;
     await writeUpload(record);
