@@ -3350,6 +3350,25 @@ async function moraChunkUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
       });
     }
     document.body.appendChild(panel);
+    navigator.serviceWorker.addEventListener("message",event=>{
+      const data=event.data||{};
+      if(data.type!=="MORA_UPLOAD_STATE")return;
+      const match=active.find(item=>item.uploadId===data.uploadId);
+      if(!match)return;
+      const row=Array.from(panel.children).find(el=>el.textContent.includes(match.fileName||"CSV"));
+      if(!row)return;
+      const detail=row.querySelector("div div:nth-child(2)");
+      const cancel=row.querySelector("button");
+      if(data.state==="cancelled"){
+        if(detail)detail.textContent="Upload berhasil dibatalkan.";
+        if(cancel)cancel.remove();
+        deleteMoraUpload(data.uploadId).catch(()=>{});
+      }else if(data.state==="cancelling"&&detail){
+        detail.textContent=data.detail||"Meminta pembatalan...";
+      }else if(data.state==="awaiting_verification"&&detail){
+        detail.textContent=data.detail||"Menunggu konfirmasi server.";
+      }
+    });
     if(reg&&reg.sync&&typeof reg.sync.register==="function"){
       reg.sync.register("mora-csv-upload").catch(()=>{});
     }
