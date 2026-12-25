@@ -4423,9 +4423,8 @@ async function moraQueueBackgroundFile(file,datasetKey,sessionToken,apiUrl,onPro
   }
 }
 
-async function moraResumableUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
-  const backgroundResult=await moraQueueBackgroundFile(file,datasetKey,sessionToken,apiUrl,onProgress);
-  if(backgroundResult)return backgroundResult;
+async function moraResumableUpload(file,datasetKey,sessionToken,apiUrl,onProgress,skipBackground=false){
+  if(!skipBackground){const backgroundResult=await moraQueueBackgroundFile(file,datasetKey,sessionToken,apiUrl,onProgress);if(backgroundResult)return backgroundResult;}
   const startedAt=Date.now();
   const network=navigator.connection||navigator.mozConnection||navigator.webkitConnection||{};
   const effective=String(network.effectiveType||"").toLowerCase();
@@ -4683,6 +4682,19 @@ async function moraChunkUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
                 if(!session) throw new Error('Login admin harian diperlukan. Login melalui Monitoring SA terlebih dahulu.');
                 if(!/\.csv$/i.test(file.name)) throw new Error('Pilih file berformat .CSV.');
                 if(file.size>40*1024*1024) throw new Error('Ukuran CSV melebihi batas 40 MB.');
+                showToast('Menyimpan CSV WO ke antrean upload...', 'info');
+                const backgroundResult=await moraQueueBackgroundFile(file,"wo",session.sessionToken,WO_CLOUD_API_URL,(done,total,stage)=>{
+                    updateWOUploadProgress(file,done,total,stage||'background');
+                });
+                if(backgroundResult){
+                    await loadWOCloudDataset(true);
+                    const verifiedMeta=await requestWOCloudJSONP('?dataset=wo&meta=1');
+                    if(!verifiedMeta || !verifiedMeta.ok || verifiedMeta.fileName!==file.name || !verifiedMeta.updatedAt) throw new Error('Upload background belum dapat diverifikasi di cloud.');
+                    updateWOCloudBadge(verifiedMeta.fileName,verifiedMeta.updatedAt);
+                    updateWOUploadProgress(file,1,1,'complete','Upload background terverifikasi. Data WO cloud sudah diperbarui.');
+                    showToast('Upload CSV WO terverifikasi dan data dashboard diperbarui.','success');
+                    return;
+                }
                 showToast('Memvalidasi CSV WO...', 'info');
                 const textData=await file.text();
                 if(/^\s*<(!doctype|html)/i.test(textData.slice(0,300))) throw new Error('File bukan CSV yang valid.');
@@ -4695,7 +4707,7 @@ async function moraChunkUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
                 showToast('Mengirim CSV WO dengan upload otomatis bertahap...', 'info');
                 const metaResult=await moraResumableUpload(file,"wo",session.sessionToken,WO_CLOUD_API_URL,(done,total,stage)=>{
                     updateWOUploadProgress(file,done,total,stage);
-                });
+                },true);
                 const meta=await requestWOCloudJSONP('?dataset=wo&meta=1');
                 if(!meta || !meta.ok || meta.fileName!==file.name || !meta.updatedAt) throw new Error('Upload belum dapat diverifikasi di cloud.');
                 rawWorkOrders=mapped;
