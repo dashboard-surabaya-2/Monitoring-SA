@@ -1483,10 +1483,40 @@ async function moraChunkUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
         });
         db.close();
         await registration.sync.register("mora-csv-upload");
+        let moraBgCancelled = false;
+        const moraCancelPanel = document.createElement("div");
+        moraCancelPanel.style.cssText = "position:fixed;right:14px;bottom:18px;z-index:99999;background:#0f172a;color:#fff;padding:12px 14px;border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,.28);display:flex;align-items:center;gap:12px;max-width:calc(100vw - 28px);font:600 12px/1.4 system-ui";
+        const moraCancelText = document.createElement("span");
+        moraCancelText.textContent = "Upload berjalan di antrean Chrome";
+        const moraCancelButton = document.createElement("button");
+        moraCancelButton.type = "button";
+        moraCancelButton.textContent = "Cancel";
+        moraCancelButton.style.cssText = "background:#dc2626;color:#fff;border:0;border-radius:9px;padding:8px 12px;font-weight:800";
+        moraCancelButton.onclick = () => {
+          moraCancelButton.disabled = true;
+          moraCancelText.textContent = "Meminta pembatalan...";
+          const worker = registration.active || registration.waiting || registration.installing;
+          if (worker) worker.postMessage({type:"MORA_CANCEL_UPLOAD",uploadId});
+        };
+        moraCancelPanel.append(moraCancelText,moraCancelButton);
+        document.body.appendChild(moraCancelPanel);
+        const moraCancelListener = event => {
+          const data = event.data || {};
+          if (data.uploadId !== uploadId || data.type !== "MORA_UPLOAD_STATE") return;
+          if (data.state === "cancelled") {
+            moraBgCancelled = true;
+            moraCancelText.textContent = "Upload dibatalkan";
+            moraCancelButton.remove();
+            setTimeout(() => moraCancelPanel.remove(), 3500);
+          }
+        };
+        navigator.serviceWorker.addEventListener("message",moraCancelListener);
+
         if (onProgress) onProgress(received.size,totalChunks,"background");
         const backgroundDeadline = Date.now() + 240000;
         let backgroundStatus = null;
         while (Date.now() < backgroundDeadline) {
+          if (moraBgCancelled) throw new Error("Upload dibatalkan sesuai permintaan.");
           backgroundStatus = await getStatus();
           if (backgroundStatus && backgroundStatus.state === "complete") {
             const cleanupDb = await new Promise((resolve,reject) => {
@@ -1500,6 +1530,8 @@ async function moraChunkUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
               tx.oncomplete=resolve; tx.onerror=resolve;
             });
             cleanupDb.close();
+            navigator.serviceWorker.removeEventListener("message",moraCancelListener);
+            moraCancelPanel.remove();
             return {ok:true,uploadId,fileName:file.name,method:"background-sync"};
           }
           if (backgroundStatus && (backgroundStatus.state === "failed" || backgroundStatus.ok === false)) {
