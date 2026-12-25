@@ -3469,6 +3469,7 @@ async function moraQueueBackgroundFile(file,datasetKey,sessionToken,apiUrl,onPro
       document.head.appendChild(script);
     });
     const until=Date.now()+240000;
+    let lastRepairAt=0;
     while(Date.now()<until){
       const status=await getStatus();
       if(status&&status.state==="complete"){
@@ -3476,6 +3477,13 @@ async function moraQueueBackgroundFile(file,datasetKey,sessionToken,apiUrl,onPro
         await new Promise(resolve=>{const tx=qdb.transaction("uploads","readwrite");tx.objectStore("uploads").delete(uploadId);tx.oncomplete=resolve;tx.onerror=resolve;});
         qdb.close();navigator.serviceWorker.removeEventListener("message",listener);panel.remove();
         return {ok:true,uploadId,fileName:file.name,method:"background-sync"};
+      }
+      if(status&&status.state==="uploading"&&Array.isArray(status.received)&&Number.isFinite(status.totalChunks)&&status.received.length<status.totalChunks&&Date.now()-lastRepairAt>12000){
+        lastRepairAt=Date.now();
+        const repairDb=await new Promise((resolve,reject)=>{const req=indexedDB.open("mora-background-upload",1);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
+        await new Promise(resolve=>{const tx=repairDb.transaction("uploads","readwrite");const store=tx.objectStore("uploads");const get=store.get(uploadId);get.onsuccess=()=>{if(get.result){get.result.sent=status.received.slice();get.result.progress=status.received.length;get.result.totalChunks=status.totalChunks;get.result.state="queued";store.put(get.result);}};tx.oncomplete=resolve;tx.onerror=resolve;});
+        repairDb.close();
+        registration.sync.register("mora-csv-upload").catch(()=>{});
       }
       if(status&&(status.state==="failed"||status.ok===false))throw new Error(status.message||"Server menolak pemrosesan CSV.");
       if(status&&Number.isFinite(status.receivedCount)&&onProgress)onProgress(status.receivedCount,status.totalChunks||0,"background");
@@ -4242,6 +4250,11 @@ window.addEventListener("load",()=>{
           cancel.remove();
         }else if(status&&(status.state==="failed"||status.ok===false)){
           detail.textContent="Server melaporkan kegagalan: "+(status.message||"perlu upload ulang.");
+        }else if(status&&status.state==="uploading"&&Array.isArray(status.received)&&Number.isFinite(status.totalChunks)&&status.received.length<status.totalChunks){
+          record.sent=status.received.slice();record.progress=status.received.length;record.totalChunks=status.totalChunks;record.state="queued";
+          await updateMoraUpload(record).catch(()=>{});
+          if(reg&&reg.sync&&typeof reg.sync.register==="function")reg.sync.register("mora-csv-upload").catch(()=>{});
+          detail.textContent="Melanjutkan bagian yang belum diterima server: "+status.received.length+"/"+status.totalChunks+".";
         }else if(status&&Number.isFinite(status.receivedCount)){
           detail.textContent="Diterima server: "+status.receivedCount+"/"+(record.chunks||[]).length+" bagian.";
         }
