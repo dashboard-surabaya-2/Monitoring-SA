@@ -2148,7 +2148,10 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
                         const ae = wo.salesName || '-';
                         const ikr = wo.contractorName || '-';
                         const cluster = wo.clusterName || '-';
-                        lines.push(`${itemNumber}. *AE: ${ae}*\n   CID: *${customerId}*\n   IKR: ${ikr}\n   Cluster: ${cluster}`);
+                        const woNumber = wo.workOrderNumber || '-';
+                        const woDate = wo.appointmentDate || '-';
+                        const woSlot = normalizeSlotTime(wo.slotTime) || 'Unassigned / Lainnya';
+                        lines.push(`${itemNumber}. *WO: ${woNumber}*\\n   📅 Tanggal: *${woDate}*\\n   ⏰ Slot: *${woSlot}*\\n   AE: *${ae}*\\n   CID: *${customerId}*\\n   IKR: ${ikr}\\n   Cluster: ${cluster}`);
                     });
                     lines.push('');
                 }
