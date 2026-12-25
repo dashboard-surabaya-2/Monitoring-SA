@@ -1463,6 +1463,19 @@ async function moraChunkUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
       const registration = await navigator.serviceWorker.register("../mora-upload-sw.js", {scope:"../"});
       await navigator.serviceWorker.ready;
       if (registration.sync && typeof registration.sync.register === "function") {
+        // Ask Chrome to retain this origin's queued file data where supported.
+        if (navigator.storage && typeof navigator.storage.persist === "function") {
+          try { await navigator.storage.persist(); } catch (_) {}
+        }
+        if (navigator.storage && typeof navigator.storage.estimate === "function") {
+          const storageEstimate = await navigator.storage.estimate().catch(() => null);
+          const availableBytes = storageEstimate && Number.isFinite(storageEstimate.quota)
+            ? storageEstimate.quota - Number(storageEstimate.usage || 0) : Infinity;
+          // Chunk strings are stored in IndexedDB; reserve headroom for UTF-16 and metadata.
+          if (availableBytes < (totalBytes * 3 + 8 * 1024 * 1024)) {
+            throw new Error("Ruang penyimpanan browser tidak cukup untuk antrean background. Upload dilanjutkan dengan cara biasa.");
+          }
+        }
         const db = await new Promise((resolve,reject) => {
           const req = indexedDB.open("mora-background-upload", 1);
           req.onupgradeneeded = () => {
