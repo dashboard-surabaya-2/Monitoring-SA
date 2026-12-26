@@ -3284,6 +3284,25 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
                     wo.salesName
                 ].join(' ').toLowerCase().includes(query);
             });
+            // Urutkan laporan berdasarkan Appointment Date, lalu Slot Time.
+            const getAppointmentSortKey = value => {
+                const raw = cleanText(value);
+                if (!raw || raw === '-') return '9999-99-99';
+                const iso = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+                if (iso) return `${iso[1]}-${iso[2].padStart(2, '0')}-${iso[3].padStart(2, '0')}`;
+                const parsed = new Date(raw);
+                return Number.isNaN(parsed.getTime()) ? '9999-99-99' : parsed.toISOString().slice(0, 10);
+            };
+            const getSlotSortKey = value => {
+                const match = normalizeSlotTime(value).match(/(\d{1,2}):(\d{2})/);
+                return match ? Number(match[1]) * 60 + Number(match[2]) : Number.MAX_SAFE_INTEGER;
+            };
+            records.sort((a, b) =>
+                getAppointmentSortKey(a.appointmentDate).localeCompare(getAppointmentSortKey(b.appointmentDate)) ||
+                getSlotSortKey(a.slotTime) - getSlotSortKey(b.slotTime) ||
+                String(a.workOrderNumber || '').localeCompare(String(b.workOrderNumber || ''))
+            );
+
             const nowStr = new Date().toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
             const activeFilter = [previewWAState.filterSummary || '-', query ? `Pencarian: ${query}` : ''].filter(Boolean).join(' • ');
 
