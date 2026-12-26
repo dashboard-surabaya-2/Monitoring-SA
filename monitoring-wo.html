@@ -737,6 +737,9 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
                             <th onclick="sortTable('contractorName')" class="py-3.5 px-4 cursor-pointer hover:bg-slate-100 transition">
                                 <div class="flex items-center gap-1">Kontraktor / IKR <i data-lucide="arrow-up-down" class="w-3 h-3 text-slate-400"></i></div>
                             </th>
+                            <th onclick="sortTable('appointmentDate')" class="py-3.5 px-4 cursor-pointer hover:bg-slate-100 transition">
+                                <div class="flex items-center gap-1">Appointment Date <i data-lucide="arrow-up-down" class="w-3 h-3 text-slate-400"></i></div>
+                            </th>
                             <th onclick="sortTable('slotTime')" class="py-3.5 px-4 cursor-pointer hover:bg-slate-100 transition">
                                 <div class="flex items-center gap-1">Slot Time <i data-lucide="arrow-up-down" class="w-3 h-3 text-slate-400"></i></div>
                             </th>
@@ -1868,6 +1871,7 @@ html.dark option { background:#0f172a; color:#f1f5f9; }
                             <div class="font-medium text-slate-800">${escapeHTML(wo.contractorName || '-')}</div>
                             <div class="text-[11px] text-slate-500">${escapeHTML(wo.vendorName || '-')}</div>
                         </td>
+                        <td class="py-3 px-4 font-semibold text-slate-700">${escapeHTML(wo.appointmentDate || '-')}</td>
                         <td class="py-3 px-4">${getSlotBadge(wo.slotTime)}</td>
                         <td class="py-3 px-4">${getStatusBadge(wo.appointmentStatus)}</td>
                         <td class="py-3 px-4 font-semibold text-slate-700">${escapeHTML(wo.statusWO || '-')}</td>
