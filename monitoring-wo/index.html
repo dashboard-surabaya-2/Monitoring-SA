@@ -4745,17 +4745,23 @@ async function moraChunkUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
                 updateWOAdminUploadUi();
             }
         });
-        window.addEventListener('DOMContentLoaded', async () => {
+        window.addEventListener('DOMContentLoaded', () => {
             try {
                 if (window.parent !== window) window.parent.postMessage({type:'MORA_DASHBOARD_READY'}, window.location.origin);
-                // Master mapping hanya pelengkap; kegagalannya tidak boleh menghentikan pemuatan CSV WO.
-                try {
-                    await loadWOMasterAreaMap();
-                } catch (mapError) {
-                    console.warn('Master Mapping WO belum dapat dimuat; lanjutkan pemuatan data WO:', mapError);
-                }
                 updateWOAdminUploadUi();
+
+                // Mulai pemuatan dataset utama segera; jangan menunggu Master Mapping opsional.
                 loadWOCloudDataset(false);
+
+                // Master Mapping dimuat paralel dengan batas waktu 5 detik agar gangguan
+                // GitHub/network tidak dapat menahan pemuatan data WO.
+                const mapTimeout = new Promise((_, reject) =>
+                    setTimeout(() => reject(new Error('Master Mapping melewati batas waktu 5 detik.')), 5000)
+                );
+                Promise.race([loadWOMasterAreaMap(), mapTimeout]).catch(mapError => {
+                    console.warn('Master Mapping WO belum tersedia; dashboard tetap berjalan:', mapError);
+                });
+
                 // Tidak ada polling otomatis: data dimuat saat dashboard dibuka/diaktifkan
                 // atau ketika pengguna menekan Refresh Dashboard.
                 window.addEventListener('storage', event => {
@@ -4763,9 +4769,10 @@ async function moraChunkUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
                 });
             } catch (err) {
                 console.error('Gagal menginisialisasi Monitoring WO Cloud:', err);
+                updateWOFilterStatus('Inisialisasi Monitoring WO gagal: ' + (err.message || err), 'error');
                 showToast('Monitoring WO gagal diinisialisasi: ' + err.message, 'error');
             }
-        });
+        });;
     
         // Drag popup dengan menahan bagian header (mouse atau layar sentuh).
         (function enablePreviewModalDrag() {
