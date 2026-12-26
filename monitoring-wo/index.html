@@ -4756,8 +4756,8 @@ async function moraChunkUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
                 }
                 updateWOAdminUploadUi();
                 loadWOCloudDataset(false);
-                // Cek versi data tiap 10 detik hanya ketika dashboard WO sedang aktif.
-                setInterval(() => { updateWOAdminUploadUi(); if (woDashboardIsActive) loadWOCloudDataset(false); }, 10000);
+                // Tidak ada polling otomatis: data dimuat saat dashboard dibuka/diaktifkan
+                // atau ketika pengguna menekan Refresh Dashboard.
                 window.addEventListener('storage', event => {
                     if (event.key === WO_ADMIN_SESSION_KEY) updateWOAdminUploadUi();
                 });
