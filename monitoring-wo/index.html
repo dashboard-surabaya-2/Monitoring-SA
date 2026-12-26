@@ -3319,46 +3319,58 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
             ];
 
             if (records.length === 0) {
-                lines.push(`_Tidak ada data WO pada pilihan ini._`);
+                lines.push(\`_Tidak ada data WO pada pilihan ini._\`);
             } else {
                 const maxShow = 25;
-                const slotGroups = new Map();
+                const dateGroups = new Map();
                 records.forEach(wo => {
-                    const slot = normalizeSlotTime(wo.slotTime) || 'Slot belum ditentukan';
-                    if (!slotGroups.has(slot)) slotGroups.set(slot, []);
-                    slotGroups.get(slot).push(wo);
+                    const dateKey = getAppointmentSortKey(wo.appointmentDate);
+                    if (!dateGroups.has(dateKey)) {
+                        dateGroups.set(dateKey, { label: cleanText(wo.appointmentDate) || 'Tanggal belum ditentukan', records: [] });
+                    }
+                    dateGroups.get(dateKey).records.push(wo);
                 });
 
                 let itemNumber = 0;
                 let shown = 0;
-                for (const [slot, slotRecords] of slotGroups) {
+                for (const [, dateGroup] of dateGroups) {
                     if (shown >= maxShow) break;
-                    lines.push(`⏰ *SLOT TIME: ${slot}* (${slotRecords.length} WO)`);
-                    slotRecords.slice(0, maxShow - shown).forEach(wo => {
-                        itemNumber++;
-                        shown++;
-                        const customerId = wo.customerId || '-';
-                        const ae = wo.salesName || '-';
-                        const ikr = wo.contractorName || '-';
-                        const cluster = wo.clusterName || '-';
-                        const woNumber = wo.workOrderNumber || '-';
-                        const woDate = wo.appointmentDate || '-';
-                        const woSlot = normalizeSlotTime(wo.slotTime) || 'Slot belum ditentukan';
-                        lines.push([
-                            `${itemNumber}. *WO: ${woNumber}*`,
-                            `   📅 Tanggal: *${woDate}*`,
-                            `   ⏰ Slot: *${woSlot}*`,
-                            `   AE: *${ae}*`,
-                            `   CID: *${customerId}*`,
-                            `   IKR: ${ikr}`,
-                            `   Cluster: ${cluster}`
-                        ].join('\n'));
+                    lines.push(\`📅 *APPOINTMENT DATE: \${dateGroup.label}*\`);
+                    const slotGroups = new Map();
+                    dateGroup.records.forEach(wo => {
+                        const slot = normalizeSlotTime(wo.slotTime) || 'Slot belum ditentukan';
+                        if (!slotGroups.has(slot)) slotGroups.set(slot, []);
+                        slotGroups.get(slot).push(wo);
                     });
-                    lines.push('');
+
+                    for (const [slot, slotRecords] of slotGroups) {
+                        if (shown >= maxShow) break;
+                        const visibleRecords = slotRecords.slice(0, maxShow - shown);
+                        lines.push(\`⏰ *SLOT TIME: \${slot}* (\${visibleRecords.length} WO)\`);
+                        visibleRecords.forEach(wo => {
+                            itemNumber++;
+                            shown++;
+                            const customerId = wo.customerId || '-';
+                            const ae = wo.salesName || '-';
+                            const ikr = wo.contractorName || '-';
+                            const cluster = wo.clusterName || '-';
+                            const woNumber = wo.workOrderNumber || '-';
+                            const woSlot = normalizeSlotTime(wo.slotTime) || 'Slot belum ditentukan';
+                            lines.push([
+                                \`\${itemNumber}. *WO: \${woNumber}*\`,
+                                \`   ⏰ Slot: *\${woSlot}*\`,
+                                \`   AE: *\${ae}*\`,
+                                \`   CID: *\${customerId}*\`,
+                                \`   IKR: \${ikr}\`,
+                                \`   Cluster: \${cluster}\`
+                            ].join('\\n'));
+                        });
+                        lines.push('');
+                    }
                 }
 
                 if (records.length > maxShow) {
-                    lines.push(`_...dan ${records.length - maxShow} WO lainnya._`);
+                    lines.push(\`_...dan \${records.length - maxShow} WO lainnya._\`);
                 }
             }
 
