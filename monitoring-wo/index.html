@@ -4346,6 +4346,15 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
                 if (showMessage) showToast('Data WO cloud berhasil diperbarui.', 'success');
             } catch (err) {
                 console.error('Gagal memuat dataset cloud WO:', err);
+                const status = document.getElementById('filter-status-text');
+                if (status && !rawWorkOrders.length) {
+                    status.textContent = 'Gagal memuat data cloud: ' + (err.message || 'Koneksi bermasalah') + '. Tekan Refresh Dashboard untuk mencoba lagi.';
+                }
+                const badge = document.getElementById('data-source-badge');
+                if (badge && !rawWorkOrders.length) {
+                    badge.textContent = 'Koneksi data WO cloud bermasalah';
+                    badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200';
+                }
                 if (showMessage) showToast(err.message || 'Gagal memuat data WO cloud.', 'error');
             } finally {
                 woCloudLoading = false;
@@ -4728,7 +4737,12 @@ async function moraChunkUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
         window.addEventListener('DOMContentLoaded', async () => {
             try {
                 if (window.parent !== window) window.parent.postMessage({type:'MORA_DASHBOARD_READY'}, window.location.origin);
-                await loadWOMasterAreaMap();
+                // Master mapping hanya pelengkap; kegagalannya tidak boleh menghentikan pemuatan CSV WO.
+                try {
+                    await loadWOMasterAreaMap();
+                } catch (mapError) {
+                    console.warn('Master Mapping WO belum dapat dimuat; lanjutkan pemuatan data WO:', mapError);
+                }
                 updateWOAdminUploadUi();
                 loadWOCloudDataset(false);
                 // Cek versi data tiap 10 detik hanya ketika dashboard WO sedang aktif.
