@@ -3325,7 +3325,15 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
                         const woNumber = wo.workOrderNumber || '-';
                         const woDate = wo.appointmentDate || '-';
                         const woSlot = normalizeSlotTime(wo.slotTime) || 'Slot belum ditentukan';
-                        lines.push(`${itemNumber}. *WO: ${woNumber}*\\n   📅 Tanggal: *${woDate}*\\n   ⏰ Slot: *${woSlot}*\\n   AE: *${ae}*\\n   CID: *${customerId}*\\n   IKR: ${ikr}\\n   Cluster: ${cluster}`);
+                        lines.push([
+                            `${itemNumber}. *WO: ${woNumber}*`,
+                            `   📅 Tanggal: *${woDate}*`,
+                            `   ⏰ Slot: *${woSlot}*`,
+                            `   AE: *${ae}*`,
+                            `   CID: *${customerId}*`,
+                            `   IKR: ${ikr}`,
+                            `   Cluster: ${cluster}`
+                        ].join('\n'));
                     });
                     lines.push('');
                 }
