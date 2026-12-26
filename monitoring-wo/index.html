@@ -3319,7 +3319,7 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
             ];
 
             if (records.length === 0) {
-                lines.push(\`_Tidak ada data WO pada pilihan ini._\`);
+                lines.push(`_Tidak ada data WO pada pilihan ini._`);
             } else {
                 const maxShow = 25;
                 const dateGroups = new Map();
@@ -3335,7 +3335,7 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
                 let shown = 0;
                 for (const [, dateGroup] of dateGroups) {
                     if (shown >= maxShow) break;
-                    lines.push(\`📅 *APPOINTMENT DATE: \${dateGroup.label}*\`);
+                    lines.push(`📅 *APPOINTMENT DATE: ${dateGroup.label}*`);
                     const slotGroups = new Map();
                     dateGroup.records.forEach(wo => {
                         const slot = normalizeSlotTime(wo.slotTime) || 'Slot belum ditentukan';
@@ -3346,7 +3346,7 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
                     for (const [slot, slotRecords] of slotGroups) {
                         if (shown >= maxShow) break;
                         const visibleRecords = slotRecords.slice(0, maxShow - shown);
-                        lines.push(\`⏰ *SLOT TIME: \${slot}* (\${visibleRecords.length} WO)\`);
+                        lines.push(`⏰ *SLOT TIME: ${slot}* (${visibleRecords.length} WO)`);
                         visibleRecords.forEach(wo => {
                             itemNumber++;
                             shown++;
@@ -3357,12 +3357,12 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
                             const woNumber = wo.workOrderNumber || '-';
                             const woSlot = normalizeSlotTime(wo.slotTime) || 'Slot belum ditentukan';
                             lines.push([
-                                \`\${itemNumber}. *WO: \${woNumber}*\`,
-                                \`   ⏰ Slot: *\${woSlot}*\`,
-                                \`   AE: *\${ae}*\`,
-                                \`   CID: *\${customerId}*\`,
-                                \`   IKR: \${ikr}\`,
-                                \`   Cluster: \${cluster}\`
+                                `${itemNumber}. *WO: ${woNumber}*`,
+                                `   ⏰ Slot: *${woSlot}*`,
+                                `   AE: *${ae}*`,
+                                `   CID: *${customerId}*`,
+                                `   IKR: ${ikr}`,
+                                `   Cluster: ${cluster}`
                             ].join('\\n'));
                         });
                         lines.push('');
@@ -3370,7 +3370,7 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
                 }
 
                 if (records.length > maxShow) {
-                    lines.push(\`_...dan \${records.length - maxShow} WO lainnya._\`);
+                    lines.push(`_...dan ${records.length - maxShow} WO lainnya._`);
                 }
             }
 
