@@ -4305,12 +4305,15 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
                 // Cek metadata kecil terlebih dahulu; CSV besar hanya diunduh jika versinya berubah.
                 const meta = await requestWOCloudJSONP('?dataset=wo&meta=1');
                 if (!meta || !meta.ok) {
+                    const message = meta && meta.message || 'Belum ada CSV WO di cloud.';
+                    const status = document.getElementById('filter-status-text');
+                    if (status) status.textContent = message + (rawWorkOrders.length ? ' Data sampel/lokal masih tersedia.' : ' Silakan periksa upload CSV WO.');
                     if (!rawWorkOrders.length) {
                         const badge = document.getElementById('data-source-badge');
                         if (badge) badge.textContent = 'Menunggu upload CSV WO bersama';
                         resetAllFilters(false);
                     }
-                    if (showMessage) showToast(meta && meta.message || 'Belum ada CSV WO di cloud.', 'info');
+                    if (showMessage) showToast(message, 'info');
                     return;
                 }
                 const version = String(meta.version || meta.updatedAt || meta.fileName || '');
@@ -4346,16 +4349,15 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
                 if (showMessage) showToast('Data WO cloud berhasil diperbarui.', 'success');
             } catch (err) {
                 console.error('Gagal memuat dataset cloud WO:', err);
+                const errorMessage = err && err.message ? err.message : 'Koneksi atau pemrosesan data bermasalah';
                 const status = document.getElementById('filter-status-text');
-                if (status && !rawWorkOrders.length) {
-                    status.textContent = 'Gagal memuat data cloud: ' + (err.message || 'Koneksi bermasalah') + '. Tekan Refresh Dashboard untuk mencoba lagi.';
-                }
+                if (status) status.textContent = 'Gagal memuat data cloud WO: ' + errorMessage + '. Tekan Refresh Dashboard untuk mencoba lagi.';
                 const badge = document.getElementById('data-source-badge');
-                if (badge && !rawWorkOrders.length) {
-                    badge.textContent = 'Koneksi data WO cloud bermasalah';
+                if (badge) {
+                    badge.textContent = rawWorkOrders.length ? 'Data sampel/lokal • cloud gagal dimuat' : 'Koneksi/pemrosesan data WO cloud bermasalah';
                     badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200';
                 }
-                if (showMessage) showToast(err.message || 'Gagal memuat data WO cloud.', 'error');
+                if (showMessage) showToast(errorMessage, 'error');
             } finally {
                 woCloudLoading = false;
             }
