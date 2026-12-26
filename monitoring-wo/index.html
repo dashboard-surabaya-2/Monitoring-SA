@@ -3322,7 +3322,10 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
                         const ae = wo.salesName || '-';
                         const ikr = wo.contractorName || '-';
                         const cluster = wo.clusterName || '-';
-                        lines.push(`${itemNumber}. *AE: ${ae}*\n   CID: *${customerId}*\n   IKR: ${ikr}\n   Cluster: ${cluster}`);
+                        const woNumber = wo.workOrderNumber || '-';
+                        const woDate = wo.appointmentDate || '-';
+                        const woSlot = normalizeSlotTime(wo.slotTime) || 'Slot belum ditentukan';
+                        lines.push(`${itemNumber}. *WO: ${woNumber}*\\n   📅 Tanggal: *${woDate}*\\n   ⏰ Slot: *${woSlot}*\\n   AE: *${ae}*\\n   CID: *${customerId}*\\n   IKR: ${ikr}\\n   Cluster: ${cluster}`);
                     });
                     lines.push('');
                 }
