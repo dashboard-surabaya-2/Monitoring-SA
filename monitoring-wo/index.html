@@ -2496,18 +2496,18 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
             const topRows = rows.slice(0, 10);
             tbody.innerHTML = topRows.map((r,index) =>
                 "<tr class='hover:bg-amber-50/60 transition'>"+
-                "<td class='px-3 py-3 text-center'><button type='button' class='cluster-wo-count rounded-lg px-2 py-1 font-extrabold underline decoration-dotted underline-offset-4 hover:bg-amber-100 focus:ring-2 focus:ring-amber-400 "+(index<3?"text-amber-600":"text-slate-500")+"' data-cluster-name='"+safe(r.name)+"' title='Klik untuk melihat detail WO cluster'>"+(index+1)+"</button></td>"+
+                "<td class='px-3 py-3 text-center'><button type='button' class='cluster-wo-count rounded-lg px-2 py-1 font-extrabold underline decoration-dotted underline-offset-4 hover:bg-amber-100 focus:ring-2 focus:ring-amber-400 "+(index<3?"text-amber-600":"text-slate-500")+"' data-cluster-name='"+safe(r.name)+"' data-detail-filter='all' title='Lihat seluruh WO cluster'>"+(index+1)+"</button></td>"+
                 "<td class='px-3 py-3 font-bold text-slate-800'>"+safe(r.name)+"</td>"+
-                "<td class='px-3 py-3 text-center'><button type='button' class='cluster-wo-count rounded-lg px-2 py-1 font-extrabold text-amber-800 underline decoration-dotted underline-offset-4 hover:bg-amber-100 focus:ring-2 focus:ring-amber-400' data-cluster-name='"+safe(r.name)+"' title='Klik untuk melihat detail WO cluster'>"+fmt(r.total)+"</button></td>"+
-                "<td class='px-3 py-3 text-center'><button type='button' class='cluster-wo-count rounded-lg px-2 py-1 font-bold text-cyan-700 underline decoration-dotted underline-offset-4 hover:bg-cyan-50 focus:ring-2 focus:ring-cyan-400' data-cluster-name='"+safe(r.name)+"' title='Klik untuk melihat detail WO cluster'>"+fmt(r.clean)+"</button></td>"+
-                "<td class='px-3 py-3 text-center'><button type='button' class='cluster-wo-count rounded-lg px-2 py-1 font-bold text-emerald-700 underline decoration-dotted underline-offset-4 hover:bg-emerald-50 focus:ring-2 focus:ring-emerald-400' data-cluster-name='"+safe(r.name)+"' title='Klik untuk melihat detail WO cluster'>"+fmt(r.completed)+"</button></td>"+
-                "<td class='px-3 py-3 text-center'><button type='button' class='cluster-wo-count rounded-lg px-2 py-1 font-semibold text-indigo-700 underline decoration-dotted underline-offset-4 hover:bg-indigo-50 focus:ring-2 focus:ring-indigo-400' data-cluster-name='"+safe(r.name)+"' title='Klik untuk melihat detail WO cluster'>"+fmt(r.newCount)+"</button></td>"+
-                "<td class='px-3 py-3 text-center'><button type='button' class='cluster-wo-count rounded-lg px-2 py-1 font-semibold text-amber-700 underline decoration-dotted underline-offset-4 hover:bg-amber-50 focus:ring-2 focus:ring-amber-400' data-cluster-name='"+safe(r.name)+"' title='Klik untuk melihat detail WO cluster'>"+fmt(r.progress)+"</button></td>"+
-                "<td class='px-3 py-3 text-center'><button type='button' class='cluster-wo-count rounded-lg px-2 py-1 font-semibold text-slate-600 underline decoration-dotted underline-offset-4 hover:bg-slate-100 focus:ring-2 focus:ring-slate-400' data-cluster-name='"+safe(r.name)+"' title='Klik untuk melihat detail WO cluster'>"+fmt(r.cancelled)+"</button></td>"+
-                "<td class='px-3 py-3 text-center'><button type='button' class='cluster-wo-count rounded-lg px-2 py-1 font-semibold text-rose-700 underline decoration-dotted underline-offset-4 hover:bg-rose-50 focus:ring-2 focus:ring-rose-400' data-cluster-name='"+safe(r.name)+"' title='Klik untuk melihat detail WO cluster'>"+fmt(r.unsuccessful)+"</button></td></tr>").join("");
+                "<td class='px-3 py-3 text-center'><button type='button' class='cluster-wo-count rounded-lg px-2 py-1 font-extrabold text-amber-800 underline decoration-dotted underline-offset-4 hover:bg-amber-100 focus:ring-2 focus:ring-amber-400' data-cluster-name='"+safe(r.name)+"' data-detail-filter='all' title='Lihat seluruh WO cluster'>"+fmt(r.total)+"</button></td>"+
+                "<td class='px-3 py-3 text-center'><button type='button' class='cluster-wo-count rounded-lg px-2 py-1 font-bold text-cyan-700 underline decoration-dotted underline-offset-4 hover:bg-cyan-50 focus:ring-2 focus:ring-cyan-400' data-cluster-name='"+safe(r.name)+"' data-detail-filter='clean' title='Lihat WO Bersih saja'>"+fmt(r.clean)+"</button></td>"+
+                "<td class='px-3 py-3 text-center'><button type='button' class='cluster-wo-count rounded-lg px-2 py-1 font-bold text-emerald-700 underline decoration-dotted underline-offset-4 hover:bg-emerald-50 focus:ring-2 focus:ring-emerald-400' data-cluster-name='"+safe(r.name)+"' data-detail-filter='Completed' title='Lihat WO Completed saja'>"+fmt(r.completed)+"</button></td>"+
+                "<td class='px-3 py-3 text-center'><button type='button' class='cluster-wo-count rounded-lg px-2 py-1 font-semibold text-indigo-700 underline decoration-dotted underline-offset-4 hover:bg-indigo-50 focus:ring-2 focus:ring-indigo-400' data-cluster-name='"+safe(r.name)+"' data-detail-filter='New' title='Lihat WO New saja'>"+fmt(r.newCount)+"</button></td>"+
+                "<td class='px-3 py-3 text-center'><button type='button' class='cluster-wo-count rounded-lg px-2 py-1 font-semibold text-amber-700 underline decoration-dotted underline-offset-4 hover:bg-amber-50 focus:ring-2 focus:ring-amber-400' data-cluster-name='"+safe(r.name)+"' data-detail-filter='In Progress' title='Lihat WO In Progress saja'>"+fmt(r.progress)+"</button></td>"+
+                "<td class='px-3 py-3 text-center'><button type='button' class='cluster-wo-count rounded-lg px-2 py-1 font-semibold text-slate-600 underline decoration-dotted underline-offset-4 hover:bg-slate-100 focus:ring-2 focus:ring-slate-400' data-cluster-name='"+safe(r.name)+"' data-detail-filter='Cancelled' title='Lihat WO Cancelled saja'>"+fmt(r.cancelled)+"</button></td>"+
+                "<td class='px-3 py-3 text-center'><button type='button' class='cluster-wo-count rounded-lg px-2 py-1 font-semibold text-rose-700 underline decoration-dotted underline-offset-4 hover:bg-rose-50 focus:ring-2 focus:ring-rose-400' data-cluster-name='"+safe(r.name)+"' data-detail-filter='Unsuccessful' title='Lihat WO Unsuccessful saja'>"+fmt(r.unsuccessful)+"</button></td></tr>").join("");
             tbody.onclick = function(event) {
                 const trigger = event.target.closest(".cluster-wo-count");
-                if (trigger) openClusterWODetail(trigger.getAttribute("data-cluster-name") || "");
+                if (trigger) openClusterWODetail(trigger.getAttribute("data-cluster-name") || "", trigger.getAttribute("data-detail-filter") || "all");
             };
             const totals = topRows.reduce((sum,r) => {
                 ["total","clean","completed","newCount","progress","cancelled","unsuccessful"].forEach(k => sum[k]+=r[k]);
@@ -2524,19 +2524,28 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
         }
 
 
-        function openClusterWODetail(clusterName) {
+        function openClusterWODetail(clusterName, detailFilter) {
             const modal = document.getElementById("cluster-wo-detail-modal");
             const title = document.getElementById("cluster-wo-detail-title");
             const count = document.getElementById("cluster-wo-detail-count");
             const body = document.getElementById("cluster-wo-detail-tbody");
             if (!modal || !body) return;
             const esc = value => String(value ?? "-").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
-            const rows = filteredWorkOrders.filter(wo => {
+            const clusterRows = filteredWorkOrders.filter(wo => {
                 const areaKey = normalizeAreaKey(getEffectiveArea(wo));
                 return (areaKey === "SURABAYA" || areaKey === "SIDOARJO") && (cleanText(wo.clusterName) || "Tidak diketahui") === clusterName;
             });
-            if (title) title.textContent = clusterName;
-            if (count) count.textContent = rows.length.toLocaleString("id-ID") + " WO";
+            // Popup harus mengikuti kolom angka yang diklik, bukan selalu menampilkan seluruh WO cluster.
+            const rows = clusterRows.filter(wo => {
+                const status = getKPIWorkOrderStatus(wo);
+                if (detailFilter === "all") return true;
+                if (detailFilter === "clean") return status === "Completed" || status === "New" || status === "In Progress";
+                return status === detailFilter;
+            });
+            const filterLabel = detailFilter === "clean" ? "WO Bersih" :
+                detailFilter === "all" ? "Total WO" : detailFilter;
+            if (title) title.textContent = clusterName + " • " + filterLabel;
+            if (count) count.textContent = rows.length.toLocaleString("id-ID") + " WO • " + filterLabel;
             body.innerHTML = rows.length ? rows.map(wo =>
                 "<tr class='border-b border-slate-100 hover:bg-slate-50'>" +
                 "<td class='px-3 py-3 font-bold whitespace-nowrap'>" + esc(wo.workOrderNumber) + "</td>" +
