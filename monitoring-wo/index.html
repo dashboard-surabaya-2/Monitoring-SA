@@ -2498,13 +2498,17 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
                 "<tr class='hover:bg-amber-50/60 transition'>"+
                 "<td class='px-3 py-3 text-center font-extrabold "+(index<3?"text-amber-600":"text-slate-500")+"'>"+(index+1)+"</td>"+
                 "<td class='px-3 py-3 font-bold text-slate-800'>"+safe(r.name)+"</td>"+
-                "<td class='px-3 py-3 text-center font-extrabold text-amber-800'>"+fmt(r.total)+"</td>"+
+                "<td class='px-3 py-3 text-center'><button type='button' class='cluster-wo-count inline-flex items-center justify-center min-w-8 px-2 py-1 rounded-lg font-extrabold text-amber-800 underline decoration-dotted underline-offset-4 hover:bg-amber-100 focus:ring-2 focus:ring-amber-400' data-cluster-name='"+safe(r.name)+"'>"+fmt(r.total)+"</button></td>"+
                 "<td class='px-3 py-3 text-center font-bold text-cyan-700'>"+fmt(r.clean)+"</td>"+
                 "<td class='px-3 py-3 text-center font-bold text-emerald-700'>"+fmt(r.completed)+"</td>"+
                 "<td class='px-3 py-3 text-center font-semibold text-indigo-700'>"+fmt(r.newCount)+"</td>"+
                 "<td class='px-3 py-3 text-center font-semibold text-amber-700'>"+fmt(r.progress)+"</td>"+
                 "<td class='px-3 py-3 text-center font-semibold text-slate-600'>"+fmt(r.cancelled)+"</td>"+
                 "<td class='px-3 py-3 text-center font-semibold text-rose-700'>"+fmt(r.unsuccessful)+"</td></tr>").join("");
+            tbody.onclick = function(event) {
+                const trigger = event.target.closest(".cluster-wo-count");
+                if (trigger) openClusterWODetail(trigger.getAttribute("data-cluster-name") || "");
+            };
             const totals = topRows.reduce((sum,r) => {
                 ["total","clean","completed","newCount","progress","cancelled","unsuccessful"].forEach(k => sum[k]+=r[k]);
                 return sum;
@@ -2517,6 +2521,43 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
                 "<td class='px-3 py-3 text-center'>"+fmt(totals.progress)+"</td>"+
                 "<td class='px-3 py-3 text-center'>"+fmt(totals.cancelled)+"</td>"+
                 "<td class='px-3 py-3 text-center'>"+fmt(totals.unsuccessful)+"</td></tr>";
+        }
+
+
+        function openClusterWODetail(clusterName) {
+            const modal = document.getElementById("cluster-wo-detail-modal");
+            const title = document.getElementById("cluster-wo-detail-title");
+            const count = document.getElementById("cluster-wo-detail-count");
+            const body = document.getElementById("cluster-wo-detail-tbody");
+            if (!modal || !body) return;
+            const esc = value => String(value ?? "-").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+            const rows = filteredWorkOrders.filter(wo => {
+                const areaKey = normalizeAreaKey(getEffectiveArea(wo));
+                return (areaKey === "SURABAYA" || areaKey === "SIDOARJO") && (cleanText(wo.clusterName) || "Tidak diketahui") === clusterName;
+            });
+            if (title) title.textContent = clusterName;
+            if (count) count.textContent = rows.length.toLocaleString("id-ID") + " WO";
+            body.innerHTML = rows.length ? rows.map(wo =>
+                "<tr class='border-b border-slate-100 hover:bg-slate-50'>" +
+                "<td class='px-3 py-3 font-bold whitespace-nowrap'>" + esc(wo.workOrderNumber) + "</td>" +
+                "<td class='px-3 py-3 whitespace-nowrap'>" + esc(wo.customerId) + "</td>" +
+                "<td class='px-3 py-3 whitespace-nowrap'>" + esc(wo.contractorName || wo.ikrName || wo.vendorName) + "</td>" +
+                "<td class='px-3 py-3 whitespace-nowrap'>" + esc(normalizeSlotTime(wo.slotTime) || wo.slotTime || "-") + "</td>" +
+                "<td class='px-3 py-3 whitespace-nowrap'>" + esc(wo.salesName) + "</td>" +
+                "<td class='px-3 py-3 whitespace-nowrap'>" + esc(wo.asmName) + "</td></tr>"
+            ).join("") : "<tr><td colspan='6' class='px-4 py-8 text-center text-slate-500'>Tidak ada detail WO untuk cluster ini pada filter aktif.</td></tr>";
+            modal.classList.remove("hidden");
+            modal.classList.add("flex");
+            modal.setAttribute("aria-hidden","false");
+            document.documentElement.classList.add("mora-dialog-open");
+        }
+        function closeClusterWODetail() {
+            const modal = document.getElementById("cluster-wo-detail-modal");
+            if (!modal) return;
+            modal.classList.add("hidden");
+            modal.classList.remove("flex");
+            modal.setAttribute("aria-hidden","true");
+            document.documentElement.classList.remove("mora-dialog-open");
         }
 
         function renderBSMRankingTable() {
@@ -5303,5 +5344,24 @@ async function moraChunkUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
 })();
 </script>
 
+
+<div id="cluster-wo-detail-modal" class="fixed inset-0 z-[1200] hidden items-center justify-center bg-slate-950/65 p-2 sm:p-5" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="cluster-wo-detail-title" onclick="if(event.target===this)closeClusterWODetail()">
+  <div class="w-full max-w-6xl max-h-[94dvh] flex flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+    <div class="flex items-start justify-between gap-3 border-b border-slate-200 px-4 py-4 sm:px-6">
+      <div class="min-w-0"><div class="text-xs font-bold uppercase tracking-wider text-amber-600">Detail Ranking Cluster WO</div>
+        <h3 id="cluster-wo-detail-title" class="mt-1 break-words text-base sm:text-lg font-extrabold text-slate-900">Detail Cluster</h3>
+        <p class="mt-1 text-xs text-slate-500">Data mengikuti seluruh filter aktif pada dashboard Monitoring WO.</p>
+        <span id="cluster-wo-detail-count" class="mt-2 inline-flex rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-800">0 WO</span></div>
+      <button type="button" onclick="closeClusterWODetail()" class="shrink-0 rounded-xl bg-slate-100 px-3 py-2 text-sm font-bold text-slate-700">✕ Tutup</button>
+    </div>
+    <div class="min-h-0 flex-1 overflow-auto"><table class="w-full min-w-[760px] text-left text-sm">
+      <thead class="sticky top-0 z-10 bg-slate-100 text-[11px] uppercase tracking-wider text-slate-600"><tr>
+        <th class="px-3 py-3">WO Number</th><th class="px-3 py-3">CID</th><th class="px-3 py-3">IKR</th><th class="px-3 py-3">SLOT</th><th class="px-3 py-3">AE</th><th class="px-3 py-3">ASM</th>
+      </tr></thead><tbody id="cluster-wo-detail-tbody" class="divide-y divide-slate-100 text-slate-700"></tbody>
+    </table></div>
+    <div class="border-t border-slate-200 bg-slate-50 px-4 py-3 text-right"><button type="button" onclick="closeClusterWODetail()" class="rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-bold text-white">Selesai</button></div>
+  </div>
+</div>
+<script>(function(){document.addEventListener("keydown",function(e){if(e.key==="Escape")closeClusterWODetail();});})();</script>
 </body>
 </html>
