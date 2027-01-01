@@ -369,6 +369,13 @@ function parseSAMonthKey_(value) {
   if(m){const p0=Number(m[1]),p1=Number(m[2]),y=Number(m[3]),mo=p0>12?p1:p0,d=p0>12?p0:p1;return mo>=1&&mo<=12&&d>=1&&d<=31?String(y)+"-"+String(mo).padStart(2,"0"):"";}
   return "";
 }
+function csvCell_(value) {
+  const text=String(value==null?"":value);
+  return /[",\\r\\n]/.test(text)?'"'+text.replace(/"/g,'""')+'"':text;
+}
+function stringifySACsv_(rows) {
+  return rows.map(row=>row.map(csvCell_).join(",")).join("\\r\\n");
+}
 function splitSACsvByMonth_(csv) {
   const parsed=Utilities.parseCsv(String(csv||""));
   if(!parsed||parsed.length<2) throw new Error("CSV SA tidak memiliki baris data.");
@@ -378,7 +385,7 @@ function splitSACsvByMonth_(csv) {
   if(dateIndex<0) throw new Error("Kolom service_activation_date tidak ditemukan pada CSV.");
   const groups={};
   for(let i=1;i<parsed.length;i++){
-    const row=parsed[i]||[];
+    const row=(parsed[i]||[]).slice();
     if(row.every(v=>String(v==null?"":v).trim()==="")) continue;
     if(row.length>headers.length) throw new Error("Jumlah kolom tidak konsisten pada baris CSV "+(i+1)+".");
     while(row.length<headers.length) row.push("");
@@ -389,8 +396,23 @@ function splitSACsvByMonth_(csv) {
   }
   if(!Object.keys(groups).length) throw new Error("CSV SA tidak berisi data aktivasi.");
   const result={};
-  Object.keys(groups).sort().forEach(month=>{result[month]=Utilities.stringifyCsv([headers].concat(groups[month]));});
+  Object.keys(groups).sort().forEach(month=>{result[month]=stringifySACsv_([headers].concat(groups[month]));});
   return result;
+}
+function seedLegacySAMonthlyArchives_(index,folder) {
+  const next={version:1,months:Object.assign({},index.months||{})};
+  const legacyIds=[PROP.getProperty(SA_PREVIOUS_FILE_PROP),PROP.getProperty(SA_CURRENT_FILE_PROP)].filter(Boolean);
+  legacyIds.forEach(id=>{
+    const file=DriveApp.getFileById(id);
+    const groups=splitSACsvByMonth_(file.getBlob().getDataAsString("UTF-8"));
+    Object.keys(groups).sort().forEach(month=>{
+      if(next.months[month]&&next.months[month].fileId)return;
+      const name="SA_"+month+".csv";
+      const archive=folder.createFile(Utilities.newBlob(groups[month],"text/csv",name));
+      next.months[month]={fileId:archive.getId(),fileName:name,rowCount:Utilities.parseCsv(groups[month]).length-1,updatedAt:archive.getLastUpdated().toISOString(),sourceFileName:file.getName(),migratedFromLegacy:true};
+    });
+  });
+  return next;
 }
 function saveSAMonthlyArchives_(csv,originalName) {
   const groups=splitSACsvByMonth_(csv);
@@ -400,14 +422,13 @@ function saveSAMonthlyArchives_(csv,originalName) {
   const lock=LockService.getScriptLock(); lock.waitLock(30000);
   const created=[];
   try {
-    const index=getSAArchiveIndex_();
+    const index=seedLegacySAMonthlyArchives_(getSAArchiveIndex_(),folder);
     const next={version:1,months:Object.assign({},index.months)};
     const months=Object.keys(groups).sort();
     months.forEach(month=>{
       const name="SA_"+month+".csv";
       const file=folder.createFile(Utilities.newBlob(groups[month],"text/csv",name));
       created.push(file);
-      const previous=next.months[month];
       next.months[month]={fileId:file.getId(),fileName:name,rowCount:Utilities.parseCsv(groups[month]).length-1,updatedAt:file.getLastUpdated().toISOString(),sourceFileName:String(originalName||"").slice(0,120)};
     });
     PROP.setProperty("MORA_SA_MONTHLY_ARCHIVE_INDEX",JSON.stringify(next));
@@ -415,7 +436,6 @@ function saveSAMonthlyArchives_(csv,originalName) {
       const old=index.months[month];
       if(old&&old.fileId){try{DriveApp.getFileById(old.fileId).setTrashed(true);}catch(cleanupError){Logger.log("Arsip SA lama "+month+" tidak dapat dibersihkan: "+cleanupError.message);}}
     });
-    // Maintain the legacy two-slot pointers for existing dashboard clients.
     const now=new Date();
     const currentMonth=Utilities.formatDate(now,ADMIN_TIME_ZONE,"yyyy-MM");
     const previousDate=new Date(now.getFullYear(),now.getMonth()-1,1);
