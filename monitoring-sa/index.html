@@ -3553,10 +3553,9 @@ function uploadSaCsvToCloud(file){
   const reader=new FileReader();
   reader.onload=async ev=>{
     const csv=String(ev.target.result||"");
-    let rows,months=[];
+    let rows,months=[],found=new Map();
     try{
       rows=parseSaCsv(csv,"arsip bulanan");
-      const found=new Map();
       rows.forEach(row=>{
         const info=parseDateInfo(row.service_activation_date);
         if(!info)throw new Error("Ada service_activation_date yang kosong atau tidak valid.");
