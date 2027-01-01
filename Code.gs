@@ -441,11 +441,11 @@ function saveSAMonthlyArchives_(csv,originalName) {
     const previousDate=new Date(now.getFullYear(),now.getMonth()-1,1);
     const previousMonth=Utilities.formatDate(previousDate,ADMIN_TIME_ZONE,"yyyy-MM");
     [previousMonth,currentMonth].forEach((month,i)=>{
+      const prop=i===0?SA_PREVIOUS_FILE_PROP:SA_CURRENT_FILE_PROP;
       const entry=next.months[month];
-      if(entry&&entry.fileId){
-        PROP.setProperty(i===0?SA_PREVIOUS_FILE_PROP:SA_CURRENT_FILE_PROP,entry.fileId);
-        if(i===0) PROP.setProperty(SA_PREVIOUS_VERSION_PROP,makeSyncVersion_());
-      }
+      if(entry&&entry.fileId) PROP.setProperty(prop,entry.fileId);
+      else PROP.deleteProperty(prop);
+      if(i===0) PROP.setProperty(SA_PREVIOUS_VERSION_PROP,makeSyncVersion_());
     });
     return {updatedMonths:months,archiveCount:Object.keys(next.months).length};
   } catch(err) {
