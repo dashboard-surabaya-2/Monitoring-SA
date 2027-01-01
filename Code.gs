@@ -416,6 +416,8 @@ function seedLegacySAMonthlyArchives_(index,folder) {
 }
 function saveSAMonthlyArchives_(csv,originalName) {
   const groups=splitSACsvByMonth_(csv);
+  const months=Object.keys(groups);
+  if(months.length!==1) throw new Error("Upload arsip SA harus berisi tepat satu bulan berdasarkan service_activation_date. Bulan terdeteksi: "+(months.join(", ")||"tidak ada")+".");
   const folderId=PROP.getProperty(SA_FOLDER_PROP);
   if(!folderId) throw new Error("Folder SA belum dibuat. Jalankan setupBackend().");
   const folder=DriveApp.getFolderById(folderId);
