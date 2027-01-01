@@ -319,14 +319,16 @@ function doPost(e) {
  */
 function syncCurrentSaCsvToGoogleSheet_(csv) {
   const parsed=Utilities.parseCsv(String(csv||""));
-  if (!parsed || parsed.length<2) throw new Error("CSV bulan berjalan tidak memiliki baris data.");
-  const headers=parsed[0].map((v,i)=>String(v||"").replace(/^\uFEFF/,"").trim());
+  if (!parsed || parsed.length<2) throw new Error("CSV SA tidak memiliki baris data.");
+  const headers=parsed[0].map((v,i)=>String(v||"").replace(/^\\uFEFF/,"").trim());
   const normalizedHeaders=headers.map(v=>v.toLowerCase().replace(/[^a-z0-9]/g,""));
   const bsmIndex=normalizedHeaders.indexOf("bsmname");
-  if (bsmIndex<0) throw new Error("Kolom bsm_name tidak ditemukan pada CSV bulan berjalan.");
+  const dateIndex=normalizedHeaders.indexOf("serviceactivationdate");
+  if (bsmIndex<0) throw new Error("Kolom bsm_name tidak ditemukan pada CSV SA.");
+  if (dateIndex<0) throw new Error("Kolom service_activation_date tidak ditemukan pada CSV SA.");
   if (!headers.length) throw new Error("Header CSV tidak valid.");
 
-  const matched=[];
+  const incomingByMonth={};
   for (let i=1;i<parsed.length;i++) {
     const row=parsed[i]||[];
     if (row.every(v=>String(v==null?"":v).trim()==="")) continue;
@@ -335,9 +337,13 @@ function syncCurrentSaCsvToGoogleSheet_(csv) {
     if (bsm!==SA_SHEET_BSM_TARGET) continue;
     const normalizedRow=row.slice();
     while(normalizedRow.length<headers.length) normalizedRow.push("");
-    matched.push(normalizedRow);
+    const monthKey=getSASheetMonthKey_(normalizedRow[dateIndex]);
+    if (!monthKey) throw new Error("Tanggal service_activation_date tidak valid pada baris CSV "+(i+1)+".");
+    if (!incomingByMonth[monthKey]) incomingByMonth[monthKey]=[];
+    incomingByMonth[monthKey].push(normalizedRow);
   }
-  if (!matched.length) throw new Error("Tidak ditemukan baris BSM Benny Hadiawan. Data Google Sheets lama dipertahankan.");
+  const incomingMonths=Object.keys(incomingByMonth).sort();
+  if (!incomingMonths.length) throw new Error("Tidak ditemukan baris BSM Benny Hadiawan. Data Google Sheets lama dipertahankan.");
 
   const lock=LockService.getScriptLock();
   lock.waitLock(30000);
@@ -347,32 +353,82 @@ function syncCurrentSaCsvToGoogleSheet_(csv) {
     const ss=SpreadsheetApp.openById(spreadsheetId);
     const sheet=ss.getSheetByName(SA_SHEET_TAB_NAME);
     if (!sheet) throw new Error('Tab "'+SA_SHEET_TAB_NAME+'" tidak ditemukan.');
+
     const startRow=SA_SHEET_START_ROW;
-    const width=Math.max(headers.length,sheet.getLastColumn());
     const oldLastRow=sheet.getLastRow();
     const oldCount=Math.max(0,oldLastRow-startRow+1);
-    const requiredLastRow=startRow+matched.length-1;
+    const existingByMonth={};
+    if (oldCount>0) {
+      const existing=sheet.getRange(startRow,1,oldCount,headers.length).getValues();
+      for (let i=0;i<existing.length;i++) {
+        const row=existing[i];
+        if (row.every(v=>String(v==null?"":v).trim()==="")) continue;
+        const monthKey=getSASheetMonthKey_(row[dateIndex]);
+        if (!monthKey) throw new Error("Tanggal service_activation_date pada data Google Sheets lama tidak valid di baris "+(startRow+i)+". Data lama tidak diubah.");
+        if (!existingByMonth[monthKey]) existingByMonth[monthKey]=[];
+        existingByMonth[monthKey].push(row);
+      }
+    }
+
+    // Bulan yang tidak ada di CSV baru dipertahankan. Bulan yang ada di CSV diganti seluruh bloknya.
+    incomingMonths.forEach(monthKey=>{ existingByMonth[monthKey]=incomingByMonth[monthKey]; });
+    const allMonths=Object.keys(existingByMonth).sort();
+    const merged=[];
+    allMonths.forEach(monthKey=>{
+      existingByMonth[monthKey].forEach(row=>{
+        const normalizedRow=row.slice(0,headers.length);
+        while(normalizedRow.length<headers.length) normalizedRow.push("");
+        merged.push(normalizedRow);
+      });
+    });
+    if (!merged.length) throw new Error("Tidak ada baris yang dapat disinkronkan.");
+
+    const requiredLastRow=startRow+merged.length-1;
     if (requiredLastRow>sheet.getMaxRows()) {
       sheet.insertRowsAfter(sheet.getMaxRows(),requiredLastRow-sheet.getMaxRows());
     }
-    // Tulis dataset baru terlebih dahulu; data lama baru dibersihkan setelah penulisan sukses.
-    sheet.getRange(startRow,1,matched.length,headers.length).setValues(matched);
-    // Bersihkan kolom ekstra pada baris baru bila CSV sekarang lebih sempit dari dataset sebelumnya.
-    if (width>headers.length) {
-      sheet.getRange(startRow,headers.length+1,matched.length,width-headers.length).clearContent();
+    // Satu batch tulis: blok bulan disusun kronologis, data bulan lain tetap dipertahankan.
+    sheet.getRange(startRow,1,merged.length,headers.length).setValues(merged);
+    if (oldCount>merged.length) {
+      sheet.getRange(startRow+merged.length,1,oldCount-merged.length,headers.length).clearContent();
     }
-    // Hapus sisa baris dari dataset sebelumnya bila jumlah data baru lebih sedikit.
-    if (oldCount>matched.length) {
-      sheet.getRange(startRow+matched.length,1,oldCount-matched.length,width).clearContent();
-    }
-    const status={ok:true,timestamp:Date.now(),rowCount:matched.length,startRow:startRow,
-      endRow:requiredLastRow,spreadsheetId:spreadsheetId,tabName:SA_SHEET_TAB_NAME,
-      message:"Google Sheets berhasil diperbarui untuk BSM Benny Hadiawan."};
+    const status={
+      ok:true,
+      timestamp:Date.now(),
+      rowCount:merged.length,
+      startRow:startRow,
+      endRow:requiredLastRow,
+      updatedMonths:incomingMonths,
+      preservedMonths:allMonths.filter(monthKey=>incomingMonths.indexOf(monthKey)<0),
+      spreadsheetId:spreadsheetId,
+      tabName:SA_SHEET_TAB_NAME,
+      message:"Google Sheets berhasil diperbarui. Hanya bulan yang ada di CSV baru yang diganti; bulan lainnya dipertahankan."
+    };
     saveSASheetSyncStatus_(status);
     return status;
   } finally {
     lock.releaseLock();
   }
+}
+
+function getSASheetMonthKey_(value) {
+  if (value instanceof Date && !isNaN(value.getTime())) {
+    return Utilities.formatDate(value,Session.getScriptTimeZone()||"Asia/Jakarta","yyyy-MM");
+  }
+  const s=String(value==null?"":value).trim().split(" ")[0];
+  let match=s.match(/^(\\d{4})[-/](\\d{1,2})[-/](\\d{1,2})$/);
+  if (match) {
+    const month=Number(match[2]),day=Number(match[3]);
+    if (month>=1&&month<=12&&day>=1&&day<=31) return match[1]+"-"+String(month).padStart(2,"0");
+    return "";
+  }
+  match=s.match(/^(\\d{1,2})[/-](\\d{1,2})[/-](\\d{4})$/);
+  if (match) {
+    const p0=Number(match[1]),p1=Number(match[2]),year=Number(match[3]);
+    const month=p0>12?p1:p0,day=p0>12?p0:p1;
+    if (month>=1&&month<=12&&day>=1&&day<=31) return String(year)+"-"+String(month).padStart(2,"0");
+  }
+  return "";
 }
 /**
  * Jalankan manual satu kali dari editor Apps Script untuk meminta otorisasi
