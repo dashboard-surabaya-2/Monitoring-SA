@@ -320,7 +320,7 @@ function doPost(e) {
 function syncCurrentSaCsvToGoogleSheet_(csv) {
   const parsed=Utilities.parseCsv(String(csv||""));
   if (!parsed || parsed.length<2) throw new Error("CSV SA tidak memiliki baris data.");
-  const headers=parsed[0].map((v,i)=>String(v||"").replace(/^\\uFEFF/,"").trim());
+  const headers=parsed[0].map((v,i)=>String(v||"").replace(/^\uFEFF/,"").trim());
   const normalizedHeaders=headers.map(v=>v.toLowerCase().replace(/[^a-z0-9]/g,""));
   const bsmIndex=normalizedHeaders.indexOf("bsmname");
   const dateIndex=normalizedHeaders.indexOf("serviceactivationdate");
@@ -416,13 +416,13 @@ function getSASheetMonthKey_(value) {
     return Utilities.formatDate(value,Session.getScriptTimeZone()||"Asia/Jakarta","yyyy-MM");
   }
   const s=String(value==null?"":value).trim().split(" ")[0];
-  let match=s.match(/^(\\d{4})[-/](\\d{1,2})[-/](\\d{1,2})$/);
+  let match=s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
   if (match) {
     const month=Number(match[2]),day=Number(match[3]);
     if (month>=1&&month<=12&&day>=1&&day<=31) return match[1]+"-"+String(month).padStart(2,"0");
     return "";
   }
-  match=s.match(/^(\\d{1,2})[/-](\\d{1,2})[/-](\\d{4})$/);
+  match=s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
   if (match) {
     const p0=Number(match[1]),p1=Number(match[2]),year=Number(match[3]);
     const month=p0>12?p1:p0,day=p0>12?p0:p1;
