@@ -100,12 +100,12 @@ function doGet(e) {
     try {
       if (String(e.parameter.meta || "") === "1") {
         const savedVersion=PROP.getProperty(SA_SYNC_VERSION_PROP);
-        if (savedVersion) return jsonp_(callback,{ok:true,dataset:"sa",version:savedVersion,updatedAt:savedVersion,lastUploadStatus:getLastUploadStatus_(),sheetSyncStatus:getSASheetSyncStatus_()});
+        if (savedVersion) return jsonp_(callback,{ok:true,dataset:"sa",version:savedVersion,updatedAt:savedVersion,archiveMonths:getSAArchiveMonthList_(getSAArchiveIndex_()),lastUploadStatus:getLastUploadStatus_(),sheetSyncStatus:getSASheetSyncStatus_()});
       }
       const archiveIndex=getSAArchiveIndex_();
       const requestedMonth=String(e.parameter.month||"").trim();
       if (requestedMonth) {
-        if (!/^\\d{4}-\\d{2}$/.test(requestedMonth)) throw new Error("Format bulan harus YYYY-MM.");
+        if (!/^\d{4}-\d{2}$/.test(requestedMonth)) throw new Error("Format bulan harus YYYY-MM.");
         const archive=archiveIndex.months[requestedMonth];
         if (!archive || !archive.fileId) return jsonp_(callback,{ok:false,dataset:"sa",month:requestedMonth,message:"Arsip SA bulan "+requestedMonth+" belum tersedia."});
         const archiveFile=DriveApp.getFileById(archive.fileId);
@@ -363,23 +363,23 @@ function getSAArchiveMonthList_(index) {
 function parseSAMonthKey_(value) {
   if(value instanceof Date&&!isNaN(value.getTime())) return Utilities.formatDate(value,Session.getScriptTimeZone()||ADMIN_TIME_ZONE,"yyyy-MM");
   const s=String(value==null?"":value).trim().split(" ")[0];
-  let m=s.match(/^(\\d{4})[-/](\\d{1,2})[-/](\\d{1,2})$/);
+  let m=s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
   if(m){const mo=Number(m[2]),d=Number(m[3]);return mo>=1&&mo<=12&&d>=1&&d<=31?m[1]+"-"+String(mo).padStart(2,"0"):"";}
-  m=s.match(/^(\\d{1,2})[/-](\\d{1,2})[/-](\\d{4})$/);
+  m=s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
   if(m){const p0=Number(m[1]),p1=Number(m[2]),y=Number(m[3]),mo=p0>12?p1:p0,d=p0>12?p0:p1;return mo>=1&&mo<=12&&d>=1&&d<=31?String(y)+"-"+String(mo).padStart(2,"0"):"";}
   return "";
 }
 function csvCell_(value) {
   const text=String(value==null?"":value);
-  return /[",\\r\\n]/.test(text)?'"'+text.replace(/"/g,'""')+'"':text;
+  return /[",\r\n]/.test(text)?'"'+text.replace(/"/g,'""')+'"':text;
 }
 function stringifySACsv_(rows) {
-  return rows.map(row=>row.map(csvCell_).join(",")).join("\\r\\n");
+  return rows.map(row=>row.map(csvCell_).join(",")).join("\r\n");
 }
 function splitSACsvByMonth_(csv) {
   const parsed=Utilities.parseCsv(String(csv||""));
   if(!parsed||parsed.length<2) throw new Error("CSV SA tidak memiliki baris data.");
-  const headers=parsed[0].map(v=>String(v||"").replace(/^\\uFEFF/,"").trim());
+  const headers=parsed[0].map(v=>String(v||"").replace(/^\uFEFF/,"").trim());
   const normalized=headers.map(v=>v.toLowerCase().replace(/[^a-z0-9]/g,""));
   const dateIndex=normalized.indexOf("serviceactivationdate");
   if(dateIndex<0) throw new Error("Kolom service_activation_date tidak ditemukan pada CSV.");
