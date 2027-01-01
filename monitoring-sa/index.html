@@ -749,6 +749,7 @@ body{
     <!-- PILIH PERIODE SA -->
     <div class="mt-5 p-4 rounded-2xl glass-card bg-white/90 dark:bg-slate-900/85 border border-indigo-200 dark:border-indigo-500/30 shadow-sm no-print">
       <div class="flex flex-col sm:flex-row sm:items-end gap-3">
+        <div class="flex-1 min-w-0"><label for="saArchiveMonthSelect" class="block text-[10px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400 mb-1">Arsip Bulan SA</label><select id="saArchiveMonthSelect" onchange="onArchiveMonthSelectionChange()" class="w-full px-3 py-2 rounded-xl text-sm font-bold bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700"><option value="">Pilih arsip bulan</option></select></div>
         <div class="flex-1 min-w-0"><label for="primaryDateSelect" class="block text-[10px] font-bold uppercase tracking-wider text-cyan-600 dark:text-cyan-400 mb-1">Tanggal SA yang Dilihat</label><input id="primaryDateSelect" type="date" onchange="onPrimaryDateSelectionChange()" class="w-full px-3 py-2 rounded-xl text-sm font-bold bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700" /></div>
         <div class="flex-1 min-w-0"><label for="comparisonDateSelect" class="block text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 mb-1">Tanggal Pembanding</label><input id="comparisonDateSelect" type="date" onchange="onDateSelectionChange()" class="w-full px-3 py-2 rounded-xl text-sm font-bold bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700" /></div>
         <div class="text-[11px] text-slate-500 dark:text-slate-400 sm:max-w-xs">Pilih tanggal lengkap melalui kalender. Dashboard menghitung SA dari tanggal 1 sampai tanggal yang dipilih pada masing-masing bulan.</div>
@@ -1244,7 +1245,7 @@ body{
     const SA_CLOUD_API_URL="https://script.google.com/macros/s/AKfycbwAKKYAKdhb2TZljvT1ACtqW34uI--xlrAeoXmriKZyc4KIH0B_rWvb6MEXWJKCzgPV/exec";
     const SA_GOOGLE_CLIENT_ID="114192723523-47jfb459po71uef2dh8pe968td8cv42d.apps.googleusercontent.com",SA_ADMIN_EMAIL="bennyhad1205@gmail.com",SA_ADMIN_SESSION_KEY="moraAdminDailySession";
     let saAdminCredential="",saCloudLoading=false,saCloudRequestNo=0,saCurrentRows=[],saPreviousRows=[],filteredCurrentData=[],filteredPreviousData=[];
-    let saCloudVersion="",saMetaCheckInProgress=false,saSyncTimer=null;
+    let saCloudVersion="",saMetaCheckInProgress=false,saSyncTimer=null,saArchiveMonths=[],saArchiveMonthCache={},saPaidUnpaidRows=[],filteredPaidUnpaidRows=[];
     const SAMPLE_DATA = [
       { subscription_id: "6310001", order_id: "KM102643100001", name: "BUDI*** SANT***", branch: "Surabaya", asm_name: "MUHAMAD ADI SUWONO .", sales_agent_code: "6278127", sales_agent_name: "MUHAMMAD IZZA MAHENDRA KRISNA PUTRA .", plan: "Ekonomis Internet A", clustername: "WONOKROMO RW 02 SURABAYA", service_activation_date: "2026-10-03", invoice_amount: 166500, revenue_before_tax: 150000, invoice_status: "PAID", payment_method: "BCA VA DIRECT", unpaid_days: 0 },
       { subscription_id: "6310002", order_id: "KM102643100002", name: "RINA*** KUSU***", branch: "Surabaya", asm_name: "TRIYONO FIRMANSYAH .", sales_agent_code: "6234161", sales_agent_name: "FEFRI MEI KRISNIA .", plan: "Pas Internet A", clustername: "PEPELEGI INDAH RW 03", service_activation_date: "2026-10-07", invoice_amount: 138750, revenue_before_tax: 125000, invoice_status: "PAID", payment_method: "BCA VA DIRECT", unpaid_days: 0 },
@@ -1363,8 +1364,12 @@ body{
       selectedComparisonMonth=monthFromDateKey(selectedComparisonDate);
       selectedRunrateTargetDay=String(monthParts(selectedPrimaryMonth).days);
     }
-    function onPrimaryDateSelectionChange() { const a=document.getElementById('primaryDateSelect').value;if(!a)return;monthSelectionTouched=true;selectedPrimaryDate=a;selectedComparisonDate=defaultComparisonDate(a);selectedPrimaryMonth=monthFromDateKey(a);selectedComparisonMonth=monthFromDateKey(selectedComparisonDate);document.getElementById('comparisonDateSelect').value=selectedComparisonDate;selectedRunrateTargetDay=String(monthParts(selectedPrimaryMonth).days);updateMonthControls();refreshAll(); }
-    function onDateSelectionChange() { const a=document.getElementById('primaryDateSelect').value,b=document.getElementById('comparisonDateSelect').value;if(!a||!b)return;monthSelectionTouched=true;selectedPrimaryDate=a;selectedComparisonDate=b;selectedPrimaryMonth=monthFromDateKey(a);selectedComparisonMonth=monthFromDateKey(b);selectedRunrateTargetDay=String(monthParts(selectedPrimaryMonth).days);updateMonthControls();refreshAll(); }
+    function onPrimaryDateSelectionChange() { const a=document.getElementById('primaryDateSelect').value;if(!a)return;monthSelectionTouched=true;selectedPrimaryDate=a;selectedComparisonDate=defaultComparisonDate(a);selectedPrimaryMonth=monthFromDateKey(a);selectedComparisonMonth=monthFromDateKey(selectedComparisonDate);document.getElementById('comparisonDateSelect').value=selectedComparisonDate;selectedRunrateTargetDay=String(monthParts(selectedPrimaryMonth).days);updateMonthControls();loadSelectedSaArchiveMonths(); }
+    function onDateSelectionChange() { const a=document.getElementById('primaryDateSelect').value,b=document.getElementById('comparisonDateSelect').value;if(!a||!b)return;monthSelectionTouched=true;selectedPrimaryDate=a;selectedComparisonDate=b;selectedPrimaryMonth=monthFromDateKey(a);selectedComparisonMonth=monthFromDateKey(b);selectedRunrateTargetDay=String(monthParts(selectedPrimaryMonth).days);updateMonthControls();loadSelectedSaArchiveMonths(); }
+    function onArchiveMonthSelectionChange(){const key=document.getElementById('saArchiveMonthSelect')?.value;if(!key)return;const p=monthParts(key);selectedPrimaryDate=dateKey(p.year,p.month,p.days);selectedComparisonDate=defaultComparisonDate(selectedPrimaryDate);selectedPrimaryMonth=key;selectedComparisonMonth=monthFromDateKey(selectedComparisonDate);monthSelectionTouched=true;selectedRunrateTargetDay=String(p.days);updateMonthControls();loadSelectedSaArchiveMonths();}
+    function updateSaArchiveMonthOptions(){const el=document.getElementById('saArchiveMonthSelect');if(!el)return;const selected=selectedPrimaryMonth;el.innerHTML='<option value="">Pilih arsip bulan</option>'+saArchiveMonths.slice().sort((a,b)=>b.month.localeCompare(a.month)).map(item=>'<option value="'+item.month+'">'+monthLabel(item.month)+' • '+Number(item.rowCount||0).toLocaleString('id-ID')+' SA</option>').join('');el.value=saArchiveMonths.some(item=>item.month===selected)?selected:'';}
+    function fetchSaArchiveMonth(month){if(saArchiveMonthCache[month])return Promise.resolve(saArchiveMonthCache[month]);return new Promise((resolve,reject)=>{const callbackName='__moraSaArchive_'+Date.now()+'_'+Math.random().toString(36).slice(2),script=document.createElement('script');let done=false;const finish=()=>{if(done)return;done=true;clearTimeout(timer);if(script.parentNode)script.parentNode.removeChild(script);try{delete window[callbackName];}catch(e){window[callbackName]=undefined;}};const timer=setTimeout(()=>{finish();reject(new Error('Arsip '+month+' tidak merespons.'));},15000);window[callbackName]=payload=>{if(done)return;finish();if(!payload||!payload.ok){reject(new Error(payload&&payload.message||'Arsip '+month+' belum tersedia.'));return;}try{const rows=parseSaCsv(payload.csv||'','arsip '+month);saArchiveMonthCache[month]=rows;resolve(rows);}catch(error){reject(error);}};script.onerror=()=>{finish();reject(new Error('Gagal mengambil arsip '+month+'.'));};script.async=true;script.src=SA_CLOUD_API_URL+'?dataset=sa&month='+encodeURIComponent(month)+'&callback='+encodeURIComponent(callbackName)+'&_='+Date.now();document.head.appendChild(script);});}
+    async function loadSelectedSaArchiveMonths(){const primary=selectedPrimaryMonth,comparison=selectedComparisonMonth;setSaCloudStatus('Memuat arsip '+monthLabel(primary)+' dan pembanding '+monthLabel(comparison)+'...',false);try{const results=await Promise.all([fetchSaArchiveMonth(primary),fetchSaArchiveMonth(comparison)]);if(primary!==selectedPrimaryMonth||comparison!==selectedComparisonMonth)return;saCurrentRows=results[0];saPreviousRows=results[1];rawData=saCurrentRows.concat(saPreviousRows,saPaidUnpaidRows);populateFilterDropdowns();applyFilters(false);updateSaArchiveMonthOptions();setSaCloudStatus('Arsip aktif: '+monthLabel(primary)+' • Pembanding: '+monthLabel(comparison)+' • Paid & Unpaid tetap memakai dataset operasional.',false);}catch(error){setSaCloudStatus('Gagal memuat arsip: '+(error.message||error),true);showToast(error.message||'Arsip bulan tidak dapat dimuat.','error');}}
     function updateMonthDisplayLabels() { const p=monthLabel(selectedPrimaryMonth),c=monthLabel(selectedComparisonMonth),pd=dayFromDateKey(selectedPrimaryDate),cd=dayFromDateKey(selectedComparisonDate),ps=MONTH_NAMES_ID[monthParts(selectedPrimaryMonth).month-1].slice(0,3),cs=MONTH_NAMES_ID[monthParts(selectedComparisonMonth).month-1].slice(0,3);const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};set('rankCurrentMonthHeader',p+' (MTD)');set('rankPreviousMonthHeader',c+' (MTD)');set('rankAECurrentMonthHeader',p+' (MTD)');set('rankAEPreviousMonthHeader',c+' (MTD)');set('subRankASM','Perbandingan '+p+' vs '+c+' di tanggal yang sama (s/d tgl '+Math.min(pd,cd)+')');set('syncStatusBadge','Periode SA: '+selectedPrimaryDate+' • Pembanding: '+selectedComparisonDate);set('dailyChartTitle','Tren Aktivasi SA Harian ('+p+')');set('dailyChartSubtitle','Aktivitas SA s/d '+selectedPrimaryDate+' dibandingkan dengan s/d '+selectedComparisonDate);set('kpiMonthTitle','SA '+ps+' s/d '+pd+' vs '+cs+' s/d '+cd);set('kpiRunrateTitle','Runrate EOM vs '+cs);set('kpiPrevMonthSA','vs '+getOctoberMTDSA().length+' ('+selectedComparisonDate+')');set('kpiOctEOMRef','vs '+filteredPreviousData.filter(isOctoberFullEOMData).length+' ('+cs+' EOM)');set('kpiTargetText','Perbandingan s/d '+selectedPrimaryDate+' vs '+selectedComparisonDate);}
     function onOctCutoffChange() { refreshAll(); }
     function onRunrateTargetDayChange() { selectedRunrateTargetDay=document.getElementById('runrateTargetDaySelect').value;refreshAll(); }
@@ -3348,9 +3353,13 @@ function loadSaCloudData(manual){
         throw new Error("Cache data bulan lalu tidak cocok dan Cloud tidak mengirim ulang data pembanding. Muat ulang dashboard.");
       }
       saCurrentRows=payload.currentCsv?parseSaCsv(payload.currentCsv,"bulan berjalan"):[];
+      saPaidUnpaidRows=saPreviousRows.concat(saCurrentRows);
+      saArchiveMonths=Array.isArray(payload.archiveMonths)?payload.archiveMonths:[];
+      saArchiveMonthCache={};
       saCloudVersion=String(payload.version||[payload.previousUpdatedAt||"",payload.currentUpdatedAt||""].join("|"));
       rawData=saPreviousRows.concat(saCurrentRows);
       setDefaultPeriodFromData(saCurrentRows.length?saCurrentRows:saPreviousRows);
+      updateSaArchiveMonthOptions();
       populateFilterDropdowns();
       applyFilters(false);
       const sheetStatus=payload.sheetSyncStatus;
@@ -3613,6 +3622,7 @@ function applyFilters(rebuildDropdowns=true){
   };
   filteredCurrentData=saCurrentRows.filter(matches);
   filteredPreviousData=saPreviousRows.filter(matches);
+  filteredPaidUnpaidRows=saPaidUnpaidRows.filter(matches);
   filteredData=filteredPreviousData.concat(filteredCurrentData);
   refreshAll();
 }
@@ -3634,14 +3644,13 @@ function getOctoberMTDSA(){
 
 function getPaidUnpaidSA(){
   const latestBySubscription=new Map();
-  filteredPreviousData.forEach((row,index)=>{
+  filteredPaidUnpaidRows.forEach((row,index)=>{
     const key=String(row.subscription_id||row.order_id||("previous-"+index)).trim();
     latestBySubscription.set(key,row);
   });
-  filteredCurrentData.forEach((row,index)=>{
-    const key=String(row.subscription_id||row.order_id||("current-"+index)).trim();
-    latestBySubscription.set(key,row);
-  });
+  // Paid & Unpaid tetap memakai dataset operasional yang dimuat saat dashboard dibuka.
+  // Pemilihan arsip historis hanya mengubah Performa SA.
+
 
   // Ambil seluruh invoice berstatus UNPAID dari kedua periode, termasuk SA bulan lalu.
   // Invoice berstatus PAID hanya masuk KPI jika Payment Date ada di bulan berjalan.
