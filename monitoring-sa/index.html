@@ -560,7 +560,7 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
         <div id="saAdminLoginArea" class="flex items-center gap-2"><span class="text-[10px] font-semibold text-slate-500 dark:text-slate-400">Login admin:</span><div id="saGoogleSignInButton"></div></div>
         <div id="saAdminControls" class="hidden flex-wrap items-center gap-2">
           <span id="saAdminIdentity" class="text-[10px] font-bold text-emerald-600 dark:text-emerald-400"></span>
-          <input type="file" id="saPreviousCsvInput" accept=".csv,.txt,text/csv" class="hidden"><input type="file" id="saCurrentCsvInput" accept=".csv,.txt,text/csv" class="hidden">
+          <input type="file" id="saCsvInput" accept=".csv,.txt,text/csv" class="hidden">
           <button onclick="saAdminLogout()" class="px-3 py-2 rounded-xl text-xs font-bold bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200">Logout</button>
         </div>
 
@@ -742,8 +742,7 @@ body{
     <!-- TAB 1 -->
     <section id="tabContent1" class="mt-6 space-y-6">
     <div id="saUploadActions" class="hidden flex-wrap items-center gap-2 no-print">
-      <button onclick="document.getElementById('saPreviousCsvInput').click()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg transition">↑ Upload CSV SA Bulan Lalu</button>
-      <button onclick="document.getElementById('saCurrentCsvInput').click()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg transition">↑ Upload CSV SA Bulan Berjalan</button>
+      <button onclick="document.getElementById('saCsvInput').click()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg transition">↑ Upload CSV SA</button>
       <button onclick="loadSaCloudData(true)" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-sky-600 hover:bg-sky-500 text-white transition">↻ Refresh Cloud</button>
       <span id="saCloudStatus" class="text-[10px] font-semibold text-slate-500 dark:text-slate-400">Memeriksa data cloud...</span>
     </div>
@@ -3415,7 +3414,7 @@ async function moraResumableUpload(file,datasetKey,sessionToken,apiUrl,onProgres
   const effective=String(network.effectiveType||"").toLowerCase();
   const connectionLooksGood=(!effective||!/2g|slow-2g/.test(effective)) &&
     (Number(network.downlink||0)>=1.5 || Number(network.rtt||0)===0 || Number(network.rtt||0)<500);
-  const dataset=(datasetKey==="sa_previous"||datasetKey==="sa_current")?"sa":datasetKey;
+  const dataset=(datasetKey==="sa_previous"||datasetKey==="sa_current"||datasetKey==="sa_archive")?"sa":datasetKey;
   const probe=()=>new Promise((resolve,reject)=>{
     const cb="__moraHybridProbe_"+Date.now()+"_"+Math.random().toString(36).slice(2);
     const script=document.createElement("script");let settled=false;
@@ -3546,7 +3545,7 @@ async function moraChunkUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
   throw new Error("Upload sudah terkirim tetapi konfirmasi penyimpanan belum diterima. Pilih kembali file yang sama untuk melanjutkan pemeriksaan.");
 }
 
-function uploadSaCsvToCloud(file,key){
+function uploadSaCsvToCloud(file){
   if(!file)return;
   if(!saAdminCredential||!applySaAdminSession(saAdminCredential,false)){
     showToast("Login Google admin terlebih dahulu.","error");return;
@@ -3554,14 +3553,32 @@ function uploadSaCsvToCloud(file,key){
   const reader=new FileReader();
   reader.onload=async ev=>{
     const csv=String(ev.target.result||"");
-    try{parseSaCsv(csv,key==="sa_previous"?"bulan lalu":"bulan berjalan");}
-    catch(error){showToast(error.message||"Format CSV tidak valid.","error");return;}
-    setSaCloudStatus("Menyiapkan upload otomatis ke Cloud SA...",false);
+    let rows,months=[];
     try{
-      const result=await moraResumableUpload(file,key,saAdminCredential,SA_CLOUD_API_URL,(done,total)=>{
+      rows=parseSaCsv(csv,"arsip bulanan");
+      const found=new Map();
+      rows.forEach(row=>{
+        const info=parseDateInfo(row.service_activation_date);
+        if(!info)throw new Error("Ada service_activation_date yang kosong atau tidak valid.");
+        const key=String(info.year)+"-"+String(info.month).padStart(2,"0");
+        found.set(key,(found.get(key)||0)+1);
+      });
+      months=Array.from(found.keys()).sort();
+      if(!months.length)throw new Error("Tidak ditemukan periode bulan pada CSV.");
+    }catch(error){showToast(error.message||"Format CSV tidak valid.","error");return;}
+    const monthNames=["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
+    const monthLines=months.map(key=>{
+      const p=key.split("-").map(Number);
+      return "• "+monthNames[p[1]-1]+" "+p[0]+" ("+found.get(key).toLocaleString("id-ID")+" baris)";
+    }).join("\n");
+    const prompt="File: "+file.name+"\n\nBulan yang akan diperbarui:\n"+monthLines+"\n\nHanya arsip untuk bulan-bulan tersebut yang akan diganti. Arsip bulan lainnya tetap dipertahankan. Lanjutkan upload?";
+    if(!window.confirm(prompt))return;
+    setSaCloudStatus("Menyiapkan upload arsip bulanan SA...",false);
+    try{
+      await moraResumableUpload(file,"sa_archive",saAdminCredential,SA_CLOUD_API_URL,(done,total)=>{
         setSaCloudStatus("Upload SA: "+done.toLocaleString("id-ID")+"/"+total.toLocaleString("id-ID")+" bagian diterima server...",false);
       });
-      showToast("CSV SA berhasil disimpan: "+file.name,"success");
+      showToast("CSV SA berhasil diproses untuk "+months.length+" bulan.","success");
       setSaCloudStatus("Upload SA selesai. Memperbarui data dashboard...",false);
       await loadSaCloudData(true);
     }catch(error){
@@ -3572,7 +3589,6 @@ function uploadSaCsvToCloud(file,key){
   reader.onerror=()=>{setSaCloudStatus("File CSV gagal dibaca browser.",true);showToast("File CSV gagal dibaca.","error");};
   reader.readAsText(file,"UTF-8");
 }
-
 function applyFilters(rebuildDropdowns=true){
   // Rebuild child dropdowns on user filter changes: BSM -> ASM -> AE.
   // Initial cloud load passes false because populateFilterDropdowns already did this.
@@ -3638,19 +3654,11 @@ function getPaidUnpaidSA(){
 
 window.addEventListener("load",()=>{
   initializeSaAdminLogin();
-  const previousInput=document.getElementById("saPreviousCsvInput");
-  const currentInput=document.getElementById("saCurrentCsvInput");
-  if(previousInput){
-    previousInput.addEventListener("change",event=>{
+  const csvInput=document.getElementById("saCsvInput");
+  if(csvInput){
+    csvInput.addEventListener("change",event=>{
       const file=event.target.files&&event.target.files[0];
-      if(file)uploadSaCsvToCloud(file,"sa_previous");
-      event.target.value="";
-    });
-  }
-  if(currentInput){
-    currentInput.addEventListener("change",event=>{
-      const file=event.target.files&&event.target.files[0];
-      if(file)uploadSaCsvToCloud(file,"sa_current");
+      if(file)uploadSaCsvToCloud(file);
       event.target.value="";
     });
   }
