@@ -100,7 +100,16 @@ function doGet(e) {
     try {
       if (String(e.parameter.meta || "") === "1") {
         const savedVersion=PROP.getProperty(SA_SYNC_VERSION_PROP);
-        if (savedVersion) return jsonp_(callback,{ok:true,dataset:"sa",version:savedVersion,updatedAt:savedVersion,lastUploadStatus:getLastUploadStatus_(),sheetSyncStatus:getSASheetSyncStatus_()});
+        if (savedVersion) return jsonp_(callback,{ok:true,dataset:"sa",version:savedVersion,updatedAt:savedVersion,archiveMonths:getSAArchiveMonthList_(getSAArchiveIndex_()),lastUploadStatus:getLastUploadStatus_(),sheetSyncStatus:getSASheetSyncStatus_()});
+      }
+      const archiveIndex=getSAArchiveIndex_();
+      const requestedMonth=String(e.parameter.month||"").trim();
+      if (requestedMonth) {
+        if (!/^\d{4}-\d{2}$/.test(requestedMonth)) throw new Error("Format bulan harus YYYY-MM.");
+        const archive=archiveIndex.months[requestedMonth];
+        if (!archive || !archive.fileId) return jsonp_(callback,{ok:false,dataset:"sa",month:requestedMonth,message:"Arsip SA bulan "+requestedMonth+" belum tersedia."});
+        const archiveFile=DriveApp.getFileById(archive.fileId);
+        return jsonp_(callback,{ok:true,dataset:"sa",month:requestedMonth,csv:archiveFile.getBlob().getDataAsString("UTF-8"),fileName:archive.fileName||archiveFile.getName(),updatedAt:archive.updatedAt||archiveFile.getLastUpdated().toISOString()});
       }
       const previousId=PROP.getProperty(SA_PREVIOUS_FILE_PROP), currentId=PROP.getProperty(SA_CURRENT_FILE_PROP);
       const previousFile=previousId?DriveApp.getFileById(previousId):null, currentFile=currentId?DriveApp.getFileById(currentId):null;
@@ -110,14 +119,15 @@ function doGet(e) {
         PROP.setProperty(SA_PREVIOUS_VERSION_PROP,previousVersion);
       }
       const version=getSaSyncVersion_(previousFile,currentFile);
-      if (String(e.parameter.meta || "") === "1") return jsonp_(callback,{ok:true,dataset:"sa",version:version,previousVersion:previousVersion,updatedAt:version,lastUploadStatus:getLastUploadStatus_(),sheetSyncStatus:getSASheetSyncStatus_()});
+      if (String(e.parameter.meta || "") === "1") return jsonp_(callback,{ok:true,dataset:"sa",version:version,previousVersion:previousVersion,updatedAt:version,archiveMonths:getSAArchiveMonthList_(archiveIndex),lastUploadStatus:getLastUploadStatus_(),sheetSyncStatus:getSASheetSyncStatus_()});
       const sendPreviousCsv=String(e.parameter.previousVersion||"")!==previousVersion;
       return jsonp_(callback,{ok:true,dataset:"sa",version:version,previousVersion:previousVersion,
         previousCsv:sendPreviousCsv&&previousFile?previousFile.getBlob().getDataAsString("UTF-8"):"",
         currentCsv:currentFile?currentFile.getBlob().getDataAsString("UTF-8"):"",
         previousFileName:previousFile?previousFile.getName():"",currentFileName:currentFile?currentFile.getName():"",
         previousUpdatedAt:previousFile?previousFile.getLastUpdated().toISOString():"",
-        currentUpdatedAt:currentFile?currentFile.getLastUpdated().toISOString():"",lastUploadStatus:getLastUploadStatus_(),sheetSyncStatus:getSASheetSyncStatus_()});
+        currentUpdatedAt:currentFile?currentFile.getLastUpdated().toISOString():"",
+        archiveMonths:getSAArchiveMonthList_(archiveIndex),lastUploadStatus:getLastUploadStatus_(),sheetSyncStatus:getSASheetSyncStatus_()});
     } catch(err) { return jsonp_(callback,{ok:false,dataset:"sa",message:"Gagal membaca dataset SA: "+err.message}); }
   }
   if (dataset === "wo_mapping") {
@@ -201,6 +211,23 @@ function doPost(e) {
     if (Utilities.newBlob(csv,"text/csv").getBytes().length>MAX_CSV_BYTES) throw new Error("Ukuran CSV melebihi batas 40 MB.");
     datasetKey=String(body.datasetKey||"so").toLowerCase();
 
+    if (datasetKey==="sa_archive") {
+      const folderId=PROP.getProperty(SA_FOLDER_PROP);
+      if (!folderId) throw new Error("Folder SA belum dibuat. Jalankan setupBackend().");
+      const archiveResult=saveSAMonthlyArchives_(csv,String(body.fileName||"sa-upload.csv"));
+      let sheetSyncStatus=null;
+      try {
+        sheetSyncStatus=syncCurrentSaCsvToGoogleSheet_(csv);
+      } catch(sheetError) {
+        sheetSyncStatus={ok:false,timestamp:Date.now(),message:String(sheetError&&sheetError.message||sheetError).slice(0,240)};
+        saveSASheetSyncStatus_(sheetSyncStatus);
+        Logger.log("Sinkronisasi Google Sheets SA gagal; arsip Cloud SA tetap berhasil: "+sheetSyncStatus.message);
+      }
+      PROP.setProperty(SA_SYNC_VERSION_PROP,makeSyncVersion_());
+      saveLastUploadStatus_({ok:true,datasetKey:"sa_archive",fileName:String(body.fileName||"sa-upload.csv"),timestamp:Date.now(),message:"Arsip SA bulanan berhasil diperbarui.",archiveMonths:archiveResult.updatedMonths,sheetSyncStatus:sheetSyncStatus});
+      return ContentService.createTextOutput(JSON.stringify({ok:true,datasetKey:"sa_archive",archiveMonths:archiveResult.updatedMonths,archiveCount:archiveResult.archiveCount,sheetSyncStatus:sheetSyncStatus})).setMimeType(ContentService.MimeType.JSON);
+    }
+
     if (datasetKey==="sa_previous" || datasetKey==="sa_current") {
       if(datasetKey==="sa_previous" && isSaPreviousUploadLocked_()) throw new Error("Upload data bulan lalu ditutup mulai tanggal 12 sampai akhir bulan. Data bulan lalu sudah final.");
       const folderId=PROP.getProperty(SA_FOLDER_PROP);
@@ -219,9 +246,8 @@ function doPost(e) {
       } finally { lock.releaseLock(); }
       let sheetSyncStatus=null;
       if (datasetKey==="sa_current") {
-        try {
-          sheetSyncStatus=syncCurrentSaCsvToGoogleSheet_(csv);
-        } catch(sheetError) {
+        try { sheetSyncStatus=syncCurrentSaCsvToGoogleSheet_(csv); }
+        catch(sheetError) {
           sheetSyncStatus={ok:false,timestamp:Date.now(),message:String(sheetError&&sheetError.message||sheetError).slice(0,240)};
           saveSASheetSyncStatus_(sheetSyncStatus);
           Logger.log("Sinkronisasi Google Sheets SA gagal; Cloud SA tetap berhasil: "+sheetSyncStatus.message);
@@ -317,16 +343,131 @@ function doPost(e) {
  * Sinkronkan hanya CSV SA bulan berjalan ke tab Data SA.
  * Data Dashboard SA sudah disimpan terlebih dahulu; kegagalan di sini tidak membatalkan upload dashboard.
  */
+function getSAArchiveIndex_() {
+  const raw=PROP.getProperty("MORA_SA_MONTHLY_ARCHIVE_INDEX");
+  if(!raw) return {version:1,months:{}};
+  try {
+    const parsed=JSON.parse(raw);
+    return parsed&&parsed.months?parsed:{version:1,months:{}};
+  } catch(err) {
+    throw new Error("Indeks arsip bulanan SA rusak. Tidak ada arsip yang diubah; periksa Script Properties.");
+  }
+}
+function getSAArchiveMonthList_(index) {
+  return Object.keys((index&&index.months)||{}).sort().map(key=>({
+    month:key,fileName:index.months[key].fileName||("SA_"+key+".csv"),
+    rowCount:Number(index.months[key].rowCount||0),
+    updatedAt:index.months[key].updatedAt||""
+  }));
+}
+function parseSAMonthKey_(value) {
+  if(value instanceof Date&&!isNaN(value.getTime())) return Utilities.formatDate(value,Session.getScriptTimeZone()||ADMIN_TIME_ZONE,"yyyy-MM");
+  const s=String(value==null?"":value).trim().split(" ")[0];
+  let m=s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+  if(m){const mo=Number(m[2]),d=Number(m[3]);return mo>=1&&mo<=12&&d>=1&&d<=31?m[1]+"-"+String(mo).padStart(2,"0"):"";}
+  m=s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+  if(m){const p0=Number(m[1]),p1=Number(m[2]),y=Number(m[3]),mo=p0>12?p1:p0,d=p0>12?p0:p1;return mo>=1&&mo<=12&&d>=1&&d<=31?String(y)+"-"+String(mo).padStart(2,"0"):"";}
+  return "";
+}
+function csvCell_(value) {
+  const text=String(value==null?"":value);
+  return /[",\r\n]/.test(text)?'"'+text.replace(/"/g,'""')+'"':text;
+}
+function stringifySACsv_(rows) {
+  return rows.map(row=>row.map(csvCell_).join(",")).join("\r\n");
+}
+function splitSACsvByMonth_(csv) {
+  const parsed=Utilities.parseCsv(String(csv||""));
+  if(!parsed||parsed.length<2) throw new Error("CSV SA tidak memiliki baris data.");
+  const headers=parsed[0].map(v=>String(v||"").replace(/^\uFEFF/,"").trim());
+  const normalized=headers.map(v=>v.toLowerCase().replace(/[^a-z0-9]/g,""));
+  const dateIndex=normalized.indexOf("serviceactivationdate");
+  if(dateIndex<0) throw new Error("Kolom service_activation_date tidak ditemukan pada CSV.");
+  const groups={};
+  for(let i=1;i<parsed.length;i++){
+    const row=(parsed[i]||[]).slice();
+    if(row.every(v=>String(v==null?"":v).trim()==="")) continue;
+    if(row.length>headers.length) throw new Error("Jumlah kolom tidak konsisten pada baris CSV "+(i+1)+".");
+    while(row.length<headers.length) row.push("");
+    const month=parseSAMonthKey_(row[dateIndex]);
+    if(!month) throw new Error("service_activation_date tidak valid pada baris CSV "+(i+1)+".");
+    if(!groups[month]) groups[month]=[];
+    groups[month].push(row);
+  }
+  if(!Object.keys(groups).length) throw new Error("CSV SA tidak berisi data aktivasi.");
+  const result={};
+  Object.keys(groups).sort().forEach(month=>{result[month]=stringifySACsv_([headers].concat(groups[month]));});
+  return result;
+}
+function seedLegacySAMonthlyArchives_(index,folder) {
+  const next={version:1,months:Object.assign({},index.months||{})};
+  const legacyIds=[PROP.getProperty(SA_PREVIOUS_FILE_PROP),PROP.getProperty(SA_CURRENT_FILE_PROP)].filter(Boolean);
+  legacyIds.forEach(id=>{
+    const file=DriveApp.getFileById(id);
+    const groups=splitSACsvByMonth_(file.getBlob().getDataAsString("UTF-8"));
+    Object.keys(groups).sort().forEach(month=>{
+      if(next.months[month]&&next.months[month].fileId)return;
+      const name="SA_"+month+".csv";
+      const archive=folder.createFile(Utilities.newBlob(groups[month],"text/csv",name));
+      next.months[month]={fileId:archive.getId(),fileName:name,rowCount:Utilities.parseCsv(groups[month]).length-1,updatedAt:archive.getLastUpdated().toISOString(),sourceFileName:file.getName(),migratedFromLegacy:true};
+    });
+  });
+  return next;
+}
+function saveSAMonthlyArchives_(csv,originalName) {
+  const groups=splitSACsvByMonth_(csv);
+  const months=Object.keys(groups);
+  if(months.length!==1) throw new Error("Upload arsip SA harus berisi tepat satu bulan berdasarkan service_activation_date. Bulan terdeteksi: "+(months.join(", ")||"tidak ada")+".");
+  const folderId=PROP.getProperty(SA_FOLDER_PROP);
+  if(!folderId) throw new Error("Folder SA belum dibuat. Jalankan setupBackend().");
+  const folder=DriveApp.getFolderById(folderId);
+  const lock=LockService.getScriptLock(); lock.waitLock(30000);
+  const created=[];
+  try {
+    const index=seedLegacySAMonthlyArchives_(getSAArchiveIndex_(),folder);
+    const next={version:1,months:Object.assign({},index.months)};
+    const months=Object.keys(groups).sort();
+    months.forEach(month=>{
+      const name="SA_"+month+".csv";
+      const file=folder.createFile(Utilities.newBlob(groups[month],"text/csv",name));
+      created.push(file);
+      next.months[month]={fileId:file.getId(),fileName:name,rowCount:Utilities.parseCsv(groups[month]).length-1,updatedAt:file.getLastUpdated().toISOString(),sourceFileName:String(originalName||"").slice(0,120)};
+    });
+    PROP.setProperty("MORA_SA_MONTHLY_ARCHIVE_INDEX",JSON.stringify(next));
+    months.forEach(month=>{
+      const old=index.months[month];
+      if(old&&old.fileId){try{DriveApp.getFileById(old.fileId).setTrashed(true);}catch(cleanupError){Logger.log("Arsip SA lama "+month+" tidak dapat dibersihkan: "+cleanupError.message);}}
+    });
+    const now=new Date();
+    const currentMonth=Utilities.formatDate(now,ADMIN_TIME_ZONE,"yyyy-MM");
+    const previousDate=new Date(now.getFullYear(),now.getMonth()-1,1);
+    const previousMonth=Utilities.formatDate(previousDate,ADMIN_TIME_ZONE,"yyyy-MM");
+    [previousMonth,currentMonth].forEach((month,i)=>{
+      const prop=i===0?SA_PREVIOUS_FILE_PROP:SA_CURRENT_FILE_PROP;
+      const entry=next.months[month];
+      if(entry&&entry.fileId) PROP.setProperty(prop,entry.fileId);
+      else PROP.deleteProperty(prop);
+      if(i===0) PROP.setProperty(SA_PREVIOUS_VERSION_PROP,makeSyncVersion_());
+    });
+    return {updatedMonths:months,archiveCount:Object.keys(next.months).length};
+  } catch(err) {
+    created.forEach(file=>{try{file.setTrashed(true);}catch(ignore){}});
+    throw err;
+  } finally {lock.releaseLock();}
+}
+
 function syncCurrentSaCsvToGoogleSheet_(csv) {
   const parsed=Utilities.parseCsv(String(csv||""));
-  if (!parsed || parsed.length<2) throw new Error("CSV bulan berjalan tidak memiliki baris data.");
+  if (!parsed || parsed.length<2) throw new Error("CSV SA tidak memiliki baris data.");
   const headers=parsed[0].map((v,i)=>String(v||"").replace(/^\uFEFF/,"").trim());
   const normalizedHeaders=headers.map(v=>v.toLowerCase().replace(/[^a-z0-9]/g,""));
   const bsmIndex=normalizedHeaders.indexOf("bsmname");
-  if (bsmIndex<0) throw new Error("Kolom bsm_name tidak ditemukan pada CSV bulan berjalan.");
+  const dateIndex=normalizedHeaders.indexOf("serviceactivationdate");
+  if (bsmIndex<0) throw new Error("Kolom bsm_name tidak ditemukan pada CSV SA.");
+  if (dateIndex<0) throw new Error("Kolom service_activation_date tidak ditemukan pada CSV SA.");
   if (!headers.length) throw new Error("Header CSV tidak valid.");
 
-  const matched=[];
+  const incomingByMonth={};
   for (let i=1;i<parsed.length;i++) {
     const row=parsed[i]||[];
     if (row.every(v=>String(v==null?"":v).trim()==="")) continue;
@@ -335,9 +476,13 @@ function syncCurrentSaCsvToGoogleSheet_(csv) {
     if (bsm!==SA_SHEET_BSM_TARGET) continue;
     const normalizedRow=row.slice();
     while(normalizedRow.length<headers.length) normalizedRow.push("");
-    matched.push(normalizedRow);
+    const monthKey=getSASheetMonthKey_(normalizedRow[dateIndex]);
+    if (!monthKey) throw new Error("Tanggal service_activation_date tidak valid pada baris CSV "+(i+1)+".");
+    if (!incomingByMonth[monthKey]) incomingByMonth[monthKey]=[];
+    incomingByMonth[monthKey].push(normalizedRow);
   }
-  if (!matched.length) throw new Error("Tidak ditemukan baris BSM Benny Hadiawan. Data Google Sheets lama dipertahankan.");
+  const incomingMonths=Object.keys(incomingByMonth).sort();
+  if (!incomingMonths.length) throw new Error("Tidak ditemukan baris BSM Benny Hadiawan. Data Google Sheets lama dipertahankan.");
 
   const lock=LockService.getScriptLock();
   lock.waitLock(30000);
@@ -347,32 +492,82 @@ function syncCurrentSaCsvToGoogleSheet_(csv) {
     const ss=SpreadsheetApp.openById(spreadsheetId);
     const sheet=ss.getSheetByName(SA_SHEET_TAB_NAME);
     if (!sheet) throw new Error('Tab "'+SA_SHEET_TAB_NAME+'" tidak ditemukan.');
+
     const startRow=SA_SHEET_START_ROW;
-    const width=Math.max(headers.length,sheet.getLastColumn());
     const oldLastRow=sheet.getLastRow();
     const oldCount=Math.max(0,oldLastRow-startRow+1);
-    const requiredLastRow=startRow+matched.length-1;
+    const existingByMonth={};
+    if (oldCount>0) {
+      const existing=sheet.getRange(startRow,1,oldCount,headers.length).getValues();
+      for (let i=0;i<existing.length;i++) {
+        const row=existing[i];
+        if (row.every(v=>String(v==null?"":v).trim()==="")) continue;
+        const monthKey=getSASheetMonthKey_(row[dateIndex]);
+        if (!monthKey) throw new Error("Tanggal service_activation_date pada data Google Sheets lama tidak valid di baris "+(startRow+i)+". Data lama tidak diubah.");
+        if (!existingByMonth[monthKey]) existingByMonth[monthKey]=[];
+        existingByMonth[monthKey].push(row);
+      }
+    }
+
+    // Bulan yang tidak ada di CSV baru dipertahankan. Bulan yang ada di CSV diganti seluruh bloknya.
+    incomingMonths.forEach(monthKey=>{ existingByMonth[monthKey]=incomingByMonth[monthKey]; });
+    const allMonths=Object.keys(existingByMonth).sort();
+    const merged=[];
+    allMonths.forEach(monthKey=>{
+      existingByMonth[monthKey].forEach(row=>{
+        const normalizedRow=row.slice(0,headers.length);
+        while(normalizedRow.length<headers.length) normalizedRow.push("");
+        merged.push(normalizedRow);
+      });
+    });
+    if (!merged.length) throw new Error("Tidak ada baris yang dapat disinkronkan.");
+
+    const requiredLastRow=startRow+merged.length-1;
     if (requiredLastRow>sheet.getMaxRows()) {
       sheet.insertRowsAfter(sheet.getMaxRows(),requiredLastRow-sheet.getMaxRows());
     }
-    // Tulis dataset baru terlebih dahulu; data lama baru dibersihkan setelah penulisan sukses.
-    sheet.getRange(startRow,1,matched.length,headers.length).setValues(matched);
-    // Bersihkan kolom ekstra pada baris baru bila CSV sekarang lebih sempit dari dataset sebelumnya.
-    if (width>headers.length) {
-      sheet.getRange(startRow,headers.length+1,matched.length,width-headers.length).clearContent();
+    // Satu batch tulis: blok bulan disusun kronologis, data bulan lain tetap dipertahankan.
+    sheet.getRange(startRow,1,merged.length,headers.length).setValues(merged);
+    if (oldCount>merged.length) {
+      sheet.getRange(startRow+merged.length,1,oldCount-merged.length,headers.length).clearContent();
     }
-    // Hapus sisa baris dari dataset sebelumnya bila jumlah data baru lebih sedikit.
-    if (oldCount>matched.length) {
-      sheet.getRange(startRow+matched.length,1,oldCount-matched.length,width).clearContent();
-    }
-    const status={ok:true,timestamp:Date.now(),rowCount:matched.length,startRow:startRow,
-      endRow:requiredLastRow,spreadsheetId:spreadsheetId,tabName:SA_SHEET_TAB_NAME,
-      message:"Google Sheets berhasil diperbarui untuk BSM Benny Hadiawan."};
+    const status={
+      ok:true,
+      timestamp:Date.now(),
+      rowCount:merged.length,
+      startRow:startRow,
+      endRow:requiredLastRow,
+      updatedMonths:incomingMonths,
+      preservedMonths:allMonths.filter(monthKey=>incomingMonths.indexOf(monthKey)<0),
+      spreadsheetId:spreadsheetId,
+      tabName:SA_SHEET_TAB_NAME,
+      message:"Google Sheets berhasil diperbarui. Hanya bulan yang ada di CSV baru yang diganti; bulan lainnya dipertahankan."
+    };
     saveSASheetSyncStatus_(status);
     return status;
   } finally {
     lock.releaseLock();
   }
+}
+
+function getSASheetMonthKey_(value) {
+  if (value instanceof Date && !isNaN(value.getTime())) {
+    return Utilities.formatDate(value,Session.getScriptTimeZone()||"Asia/Jakarta","yyyy-MM");
+  }
+  const s=String(value==null?"":value).trim().split(" ")[0];
+  let match=s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+  if (match) {
+    const month=Number(match[2]),day=Number(match[3]);
+    if (month>=1&&month<=12&&day>=1&&day<=31) return match[1]+"-"+String(month).padStart(2,"0");
+    return "";
+  }
+  match=s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+  if (match) {
+    const p0=Number(match[1]),p1=Number(match[2]),year=Number(match[3]);
+    const month=p0>12?p1:p0,day=p0>12?p0:p1;
+    if (month>=1&&month<=12&&day>=1&&day<=31) return String(year)+"-"+String(month).padStart(2,"0");
+  }
+  return "";
 }
 /**
  * Jalankan manual satu kali dari editor Apps Script untuk meminta otorisasi
@@ -461,7 +656,7 @@ function handleChunkInit_(body) {
   cleanupExpiredResumableUploads_();
   const id=String(body.uploadId||""), key=uploadMetaKey_(id);
   const datasetKey=String(body.datasetKey||"").toLowerCase();
-  const allowed=["sa_previous","sa_current","so","wo"];
+  const allowed=["sa_archive","sa_previous","sa_current","so","wo"];
   if(allowed.indexOf(datasetKey)<0) throw new Error("Jenis dataset tidak mendukung upload bertahap.");
   if(datasetKey==="sa_previous" && isSaPreviousUploadLocked_()) throw new Error("Upload data bulan lalu ditutup mulai tanggal 12 sampai akhir bulan. Data bulan lalu sudah final.");
   const totalChunks=Number(body.totalChunks), totalBytes=Number(body.totalBytes);
