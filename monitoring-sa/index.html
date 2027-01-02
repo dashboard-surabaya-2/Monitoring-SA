@@ -560,7 +560,7 @@ body { overflow-x:hidden!important; overflow-y:auto!important; touch-action:pan-
         <div id="saAdminLoginArea" class="flex items-center gap-2"><span class="text-[10px] font-semibold text-slate-500 dark:text-slate-400">Login admin:</span><div id="saGoogleSignInButton"></div></div>
         <div id="saAdminControls" class="hidden flex-wrap items-center gap-2">
           <span id="saAdminIdentity" class="text-[10px] font-bold text-emerald-600 dark:text-emerald-400"></span>
-          <input type="file" id="saPreviousCsvInput" accept=".csv,.txt,text/csv" class="hidden"><input type="file" id="saCurrentCsvInput" accept=".csv,.txt,text/csv" class="hidden">
+          <input type="file" id="saCsvInput" accept=".csv,.txt,text/csv" class="hidden">
           <button onclick="saAdminLogout()" class="px-3 py-2 rounded-xl text-xs font-bold bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200">Logout</button>
         </div>
 
@@ -742,15 +742,15 @@ body{
     <!-- TAB 1 -->
     <section id="tabContent1" class="mt-6 space-y-6">
     <div id="saUploadActions" class="hidden flex-wrap items-center gap-2 no-print">
-      <button onclick="document.getElementById('saPreviousCsvInput').click()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg transition">↑ Upload CSV SA Bulan Lalu</button>
-      <button onclick="document.getElementById('saCurrentCsvInput').click()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg transition">↑ Upload CSV SA Bulan Berjalan</button>
+      <button onclick="document.getElementById('saCsvInput').click()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg transition">↑ Upload CSV SA</button>
       <button onclick="loadSaCloudData(true)" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-sky-600 hover:bg-sky-500 text-white transition">↻ Refresh Cloud</button>
       <span id="saCloudStatus" class="text-[10px] font-semibold text-slate-500 dark:text-slate-400">Memeriksa data cloud...</span>
     </div>
     <!-- PILIH PERIODE SA -->
     <div class="mt-5 p-4 rounded-2xl glass-card bg-white/90 dark:bg-slate-900/85 border border-indigo-200 dark:border-indigo-500/30 shadow-sm no-print">
       <div class="flex flex-col sm:flex-row sm:items-end gap-3">
-        <div class="flex-1 min-w-0"><label for="primaryDateSelect" class="block text-[10px] font-bold uppercase tracking-wider text-cyan-600 dark:text-cyan-400 mb-1">Tanggal SA yang Dilihat</label><input id="primaryDateSelect" type="date" onchange="onDateSelectionChange()" class="w-full px-3 py-2 rounded-xl text-sm font-bold bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700" /></div>
+        <div class="flex-1 min-w-0"><label for="saArchiveMonthSelect" class="block text-[10px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400 mb-1">Arsip Bulan SA</label><select id="saArchiveMonthSelect" onchange="onArchiveMonthSelectionChange()" class="w-full px-3 py-2 rounded-xl text-sm font-bold bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700"><option value="">Pilih arsip bulan</option></select></div>
+        <div class="flex-1 min-w-0"><label for="primaryDateSelect" class="block text-[10px] font-bold uppercase tracking-wider text-cyan-600 dark:text-cyan-400 mb-1">Tanggal SA yang Dilihat</label><input id="primaryDateSelect" type="date" onchange="onPrimaryDateSelectionChange()" class="w-full px-3 py-2 rounded-xl text-sm font-bold bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700" /></div>
         <div class="flex-1 min-w-0"><label for="comparisonDateSelect" class="block text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 mb-1">Tanggal Pembanding</label><input id="comparisonDateSelect" type="date" onchange="onDateSelectionChange()" class="w-full px-3 py-2 rounded-xl text-sm font-bold bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700" /></div>
         <div class="text-[11px] text-slate-500 dark:text-slate-400 sm:max-w-xs">Pilih tanggal lengkap melalui kalender. Dashboard menghitung SA dari tanggal 1 sampai tanggal yang dipilih pada masing-masing bulan.</div>
       </div>
@@ -1245,7 +1245,7 @@ body{
     const SA_CLOUD_API_URL="https://script.google.com/macros/s/AKfycbwAKKYAKdhb2TZljvT1ACtqW34uI--xlrAeoXmriKZyc4KIH0B_rWvb6MEXWJKCzgPV/exec";
     const SA_GOOGLE_CLIENT_ID="114192723523-47jfb459po71uef2dh8pe968td8cv42d.apps.googleusercontent.com",SA_ADMIN_EMAIL="bennyhad1205@gmail.com",SA_ADMIN_SESSION_KEY="moraAdminDailySession";
     let saAdminCredential="",saCloudLoading=false,saCloudRequestNo=0,saCurrentRows=[],saPreviousRows=[],filteredCurrentData=[],filteredPreviousData=[];
-    let saCloudVersion="",saMetaCheckInProgress=false,saSyncTimer=null;
+    let saCloudVersion="",saMetaCheckInProgress=false,saSyncTimer=null,saArchiveMonths=[],saArchiveMonthCache={},saPaidUnpaidRows=[],filteredPaidUnpaidRows=[];
     const SAMPLE_DATA = [
       { subscription_id: "6310001", order_id: "KM102643100001", name: "BUDI*** SANT***", branch: "Surabaya", asm_name: "MUHAMAD ADI SUWONO .", sales_agent_code: "6278127", sales_agent_name: "MUHAMMAD IZZA MAHENDRA KRISNA PUTRA .", plan: "Ekonomis Internet A", clustername: "WONOKROMO RW 02 SURABAYA", service_activation_date: "2026-10-03", invoice_amount: 166500, revenue_before_tax: 150000, invoice_status: "PAID", payment_method: "BCA VA DIRECT", unpaid_days: 0 },
       { subscription_id: "6310002", order_id: "KM102643100002", name: "RINA*** KUSU***", branch: "Surabaya", asm_name: "TRIYONO FIRMANSYAH .", sales_agent_code: "6234161", sales_agent_name: "FEFRI MEI KRISNIA .", plan: "Pas Internet A", clustername: "PEPELEGI INDAH RW 03", service_activation_date: "2026-10-07", invoice_amount: 138750, revenue_before_tax: 125000, invoice_status: "PAID", payment_method: "BCA VA DIRECT", unpaid_days: 0 },
@@ -1342,7 +1342,7 @@ body{
     const monthFromDateKey = key => key.slice(0,7);
     const dayFromDateKey = key => parseInt(key.slice(8,10),10);
     const previousMonthDate = key => { const p=key.split('-').map(Number),prev=shiftMonthKey(key.slice(0,7),-1),q=monthParts(prev);return dateKey(q.year,q.month,Math.min(p[2],q.days)); };
-    const defaultComparisonDate = key => { const base=previousMonthDate(key).split('-').map(Number),d=new Date(base[0],base[1]-1,base[2]+1);return dateKey(d.getFullYear(),d.getMonth()+1,d.getDate()); };
+    const defaultComparisonDate = key => previousMonthDate(key); // Tanggal kalender sama bulan sebelumnya; jika tidak ada, gunakan hari terakhir bulan sebelumnya.
     let selectedPrimaryDate = dateKey(new Date().getFullYear(),new Date().getMonth()+1,new Date().getDate());
     let selectedComparisonDate = defaultComparisonDate(selectedPrimaryDate);
     let selectedPrimaryMonth = monthFromDateKey(selectedPrimaryDate);
@@ -1355,8 +1355,22 @@ body{
     function updateOctAutoOptionLabel() { const el=document.getElementById('octCutoffSelect');if(el)el.value='AUTO'; }
     function updateMonthControls() { const a=document.getElementById('primaryDateSelect'),b=document.getElementById('comparisonDateSelect');if(a)a.value=selectedPrimaryDate;if(b)b.value=selectedComparisonDate;const run=document.getElementById('runrateTargetDaySelect');if(run){const p=monthParts(selectedPrimaryMonth);run.innerHTML=Array.from({length:p.days},(_,i)=>'<option value="'+(i+1)+'">'+String(i+1).padStart(2,'0')+' '+MONTH_NAMES_ID[p.month-1].slice(0,3)+(i+1===p.days?' (EOM)':'')+'</option>').join('');run.value=selectedRunrateTargetDay;}}
     let monthSelectionTouched = false;
-    function setDefaultPeriodFromData(rows) { if(monthSelectionTouched)return;const dates=rows.map(r=>parseDateInfo(r.service_activation_date)).filter(Boolean).sort((a,b)=>b.year-a.year||b.month-a.month||b.day-a.day);if(!dates.length)return;selectedPrimaryDate=dateKey(dates[0].year,dates[0].month,dates[0].day);selectedComparisonDate=defaultComparisonDate(selectedPrimaryDate);selectedPrimaryMonth=monthFromDateKey(selectedPrimaryDate);selectedComparisonMonth=monthFromDateKey(selectedComparisonDate);selectedRunrateTargetDay=String(monthParts(selectedPrimaryMonth).days);}
-    function onDateSelectionChange() { const a=document.getElementById('primaryDateSelect').value,b=document.getElementById('comparisonDateSelect').value;if(!a||!b)return;monthSelectionTouched=true;selectedPrimaryDate=a;selectedComparisonDate=b;selectedPrimaryMonth=monthFromDateKey(a);selectedComparisonMonth=monthFromDateKey(b);selectedRunrateTargetDay=String(monthParts(selectedPrimaryMonth).days);updateMonthControls();refreshAll(); }
+    function setDefaultPeriodFromData(rows) {
+      if(monthSelectionTouched)return;
+      const today=new Date();
+      selectedPrimaryDate=dateKey(today.getFullYear(),today.getMonth()+1,today.getDate());
+      selectedComparisonDate=defaultComparisonDate(selectedPrimaryDate);
+      selectedPrimaryMonth=monthFromDateKey(selectedPrimaryDate);
+      selectedComparisonMonth=monthFromDateKey(selectedComparisonDate);
+      selectedRunrateTargetDay=String(monthParts(selectedPrimaryMonth).days);
+    }
+    function onPrimaryDateSelectionChange() { const a=document.getElementById('primaryDateSelect').value;if(!a)return;monthSelectionTouched=true;selectedPrimaryDate=a;selectedComparisonDate=defaultComparisonDate(a);selectedPrimaryMonth=monthFromDateKey(a);selectedComparisonMonth=monthFromDateKey(selectedComparisonDate);document.getElementById('comparisonDateSelect').value=selectedComparisonDate;selectedRunrateTargetDay=String(monthParts(selectedPrimaryMonth).days);updateMonthControls();loadSelectedSaArchiveMonths(); }
+    function onDateSelectionChange() { const a=document.getElementById('primaryDateSelect').value,b=document.getElementById('comparisonDateSelect').value;if(!a||!b)return;monthSelectionTouched=true;selectedPrimaryDate=a;selectedComparisonDate=b;selectedPrimaryMonth=monthFromDateKey(a);selectedComparisonMonth=monthFromDateKey(b);selectedRunrateTargetDay=String(monthParts(selectedPrimaryMonth).days);updateMonthControls();loadSelectedSaArchiveMonths(); }
+    function onArchiveMonthSelectionChange(){const key=document.getElementById('saArchiveMonthSelect')?.value;if(!key)return;const p=monthParts(key);selectedPrimaryDate=dateKey(p.year,p.month,p.days);selectedComparisonDate=defaultComparisonDate(selectedPrimaryDate);selectedPrimaryMonth=key;selectedComparisonMonth=monthFromDateKey(selectedComparisonDate);monthSelectionTouched=true;selectedRunrateTargetDay=String(p.days);updateMonthControls();loadSelectedSaArchiveMonths();}
+    function seedSaArchiveCacheFromLegacyRows(){const grouped={};saPreviousRows.concat(saCurrentRows).forEach(row=>{const info=parseDateInfo(row.service_activation_date);if(!info)return;const key=String(info.year)+'-'+String(info.month).padStart(2,'0');if(!grouped[key])grouped[key]=[];grouped[key].push(row);});Object.keys(grouped).forEach(key=>{if(!saArchiveMonthCache[key])saArchiveMonthCache[key]=grouped[key];if(!saArchiveMonths.some(item=>item.month===key))saArchiveMonths.push({month:key,rowCount:grouped[key].length,legacy:true});});}
+    function updateSaArchiveMonthOptions(){const el=document.getElementById('saArchiveMonthSelect');if(!el)return;const selected=selectedPrimaryMonth;el.innerHTML='<option value="">Pilih arsip bulan</option>'+saArchiveMonths.slice().sort((a,b)=>b.month.localeCompare(a.month)).map(item=>'<option value="'+item.month+'">'+monthLabel(item.month)+' • '+Number(item.rowCount||0).toLocaleString('id-ID')+' SA</option>').join('');el.value=saArchiveMonths.some(item=>item.month===selected)?selected:'';}
+    function fetchSaArchiveMonth(month){if(saArchiveMonthCache[month])return Promise.resolve(saArchiveMonthCache[month]);return new Promise((resolve,reject)=>{const callbackName='__moraSaArchive_'+Date.now()+'_'+Math.random().toString(36).slice(2),script=document.createElement('script');let done=false;const finish=()=>{if(done)return;done=true;clearTimeout(timer);if(script.parentNode)script.parentNode.removeChild(script);try{delete window[callbackName];}catch(e){window[callbackName]=undefined;}};const timer=setTimeout(()=>{finish();reject(new Error('Arsip '+month+' tidak merespons.'));},15000);window[callbackName]=payload=>{if(done)return;finish();if(!payload||!payload.ok){const message=String(payload&&payload.message||'');if(/arsip SA bulan .* belum tersedia/i.test(message)){saArchiveMonthCache[month]=[];resolve([]);return;}reject(new Error(message||'Arsip '+month+' gagal dimuat.'));return;}try{const rows=parseSaCsv(payload.csv||'','arsip '+month);saArchiveMonthCache[month]=rows;resolve(rows);}catch(error){reject(error);}};script.onerror=()=>{finish();reject(new Error('Gagal mengambil arsip '+month+'.'));};script.async=true;script.src=SA_CLOUD_API_URL+'?dataset=sa&month='+encodeURIComponent(month)+'&callback='+encodeURIComponent(callbackName)+'&_='+Date.now();document.head.appendChild(script);});}
+    async function loadSelectedSaArchiveMonths(){const primary=selectedPrimaryMonth,comparison=selectedComparisonMonth;setSaCloudStatus('Memuat arsip '+monthLabel(primary)+' dan pembanding '+monthLabel(comparison)+'...',false);try{const results=await Promise.all([fetchSaArchiveMonth(primary),fetchSaArchiveMonth(comparison)]);if(primary!==selectedPrimaryMonth||comparison!==selectedComparisonMonth)return;saCurrentRows=results[0];saPreviousRows=results[1];rawData=saCurrentRows.concat(saPreviousRows,saPaidUnpaidRows);populateFilterDropdowns();applyFilters(false);updateSaArchiveMonthOptions();setSaCloudStatus('Arsip aktif: '+monthLabel(primary)+' • Pembanding: '+monthLabel(comparison)+' • Paid & Unpaid tetap memakai dataset operasional.',false);}catch(error){setSaCloudStatus('Gagal memuat arsip: '+(error.message||error),true);showToast(error.message||'Arsip bulan tidak dapat dimuat.','error');}}
     function updateMonthDisplayLabels() { const p=monthLabel(selectedPrimaryMonth),c=monthLabel(selectedComparisonMonth),pd=dayFromDateKey(selectedPrimaryDate),cd=dayFromDateKey(selectedComparisonDate),ps=MONTH_NAMES_ID[monthParts(selectedPrimaryMonth).month-1].slice(0,3),cs=MONTH_NAMES_ID[monthParts(selectedComparisonMonth).month-1].slice(0,3);const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};set('rankCurrentMonthHeader',p+' (MTD)');set('rankPreviousMonthHeader',c+' (MTD)');set('rankAECurrentMonthHeader',p+' (MTD)');set('rankAEPreviousMonthHeader',c+' (MTD)');set('subRankASM','Perbandingan '+p+' vs '+c+' di tanggal yang sama (s/d tgl '+Math.min(pd,cd)+')');set('syncStatusBadge','Periode SA: '+selectedPrimaryDate+' • Pembanding: '+selectedComparisonDate);set('dailyChartTitle','Tren Aktivasi SA Harian ('+p+')');set('dailyChartSubtitle','Aktivitas SA s/d '+selectedPrimaryDate+' dibandingkan dengan s/d '+selectedComparisonDate);set('kpiMonthTitle','SA '+ps+' s/d '+pd+' vs '+cs+' s/d '+cd);set('kpiRunrateTitle','Runrate EOM vs '+cs);set('kpiPrevMonthSA','vs '+getOctoberMTDSA().length+' ('+selectedComparisonDate+')');set('kpiOctEOMRef','vs '+filteredPreviousData.filter(isOctoberFullEOMData).length+' ('+cs+' EOM)');set('kpiTargetText','Perbandingan s/d '+selectedPrimaryDate+' vs '+selectedComparisonDate);}
     function onOctCutoffChange() { refreshAll(); }
     function onRunrateTargetDayChange() { selectedRunrateTargetDay=document.getElementById('runrateTargetDaySelect').value;refreshAll(); }
@@ -3340,9 +3354,14 @@ function loadSaCloudData(manual){
         throw new Error("Cache data bulan lalu tidak cocok dan Cloud tidak mengirim ulang data pembanding. Muat ulang dashboard.");
       }
       saCurrentRows=payload.currentCsv?parseSaCsv(payload.currentCsv,"bulan berjalan"):[];
+      saPaidUnpaidRows=saPreviousRows.concat(saCurrentRows);
+      saArchiveMonths=Array.isArray(payload.archiveMonths)?payload.archiveMonths:[];
+      saArchiveMonthCache={};
+      seedSaArchiveCacheFromLegacyRows();
       saCloudVersion=String(payload.version||[payload.previousUpdatedAt||"",payload.currentUpdatedAt||""].join("|"));
       rawData=saPreviousRows.concat(saCurrentRows);
       setDefaultPeriodFromData(saCurrentRows.length?saCurrentRows:saPreviousRows);
+      updateSaArchiveMonthOptions();
       populateFilterDropdowns();
       applyFilters(false);
       const sheetStatus=payload.sheetSyncStatus;
@@ -3406,7 +3425,7 @@ async function moraResumableUpload(file,datasetKey,sessionToken,apiUrl,onProgres
   const effective=String(network.effectiveType||"").toLowerCase();
   const connectionLooksGood=(!effective||!/2g|slow-2g/.test(effective)) &&
     (Number(network.downlink||0)>=1.5 || Number(network.rtt||0)===0 || Number(network.rtt||0)<500);
-  const dataset=(datasetKey==="sa_previous"||datasetKey==="sa_current")?"sa":datasetKey;
+  const dataset=(datasetKey==="sa_previous"||datasetKey==="sa_current"||datasetKey==="sa_archive")?"sa":datasetKey;
   const probe=()=>new Promise((resolve,reject)=>{
     const cb="__moraHybridProbe_"+Date.now()+"_"+Math.random().toString(36).slice(2);
     const script=document.createElement("script");let settled=false;
@@ -3537,7 +3556,7 @@ async function moraChunkUpload(file,datasetKey,sessionToken,apiUrl,onProgress){
   throw new Error("Upload sudah terkirim tetapi konfirmasi penyimpanan belum diterima. Pilih kembali file yang sama untuk melanjutkan pemeriksaan.");
 }
 
-function uploadSaCsvToCloud(file,key){
+function uploadSaCsvToCloud(file){
   if(!file)return;
   if(!saAdminCredential||!applySaAdminSession(saAdminCredential,false)){
     showToast("Login Google admin terlebih dahulu.","error");return;
@@ -3545,14 +3564,30 @@ function uploadSaCsvToCloud(file,key){
   const reader=new FileReader();
   reader.onload=async ev=>{
     const csv=String(ev.target.result||"");
-    try{parseSaCsv(csv,key==="sa_previous"?"bulan lalu":"bulan berjalan");}
-    catch(error){showToast(error.message||"Format CSV tidak valid.","error");return;}
-    setSaCloudStatus("Menyiapkan upload otomatis ke Cloud SA...",false);
+    let rows,months=[],found=new Map();
     try{
-      const result=await moraResumableUpload(file,key,saAdminCredential,SA_CLOUD_API_URL,(done,total)=>{
+      rows=parseSaCsv(csv,"arsip bulanan");
+      rows.forEach(row=>{
+        const info=parseDateInfo(row.service_activation_date);
+        if(!info)throw new Error("Ada service_activation_date yang kosong atau tidak valid.");
+        const key=String(info.year)+"-"+String(info.month).padStart(2,"0");
+        found.set(key,(found.get(key)||0)+1);
+      });
+      months=Array.from(found.keys()).sort();
+      if(!months.length)throw new Error("Tidak ditemukan periode bulan pada CSV.");
+      if(months.length!==1)throw new Error("Upload dibatalkan. Satu file CSV hanya boleh berisi data untuk satu bulan berdasarkan service_activation_date. Bulan terdeteksi: "+months.join(", ")+". Pisahkan CSV per bulan lalu upload kembali.");
+    }catch(error){showToast(error.message||"Format CSV tidak valid.","error");return;}
+    const monthNames=["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
+    const p=months[0].split("-").map(Number);
+    const monthLines="• "+monthNames[p[1]-1]+" "+p[0]+" ("+found.get(months[0]).toLocaleString("id-ID")+" baris)";
+    const prompt="File: "+file.name+"\n\nBulan arsip terdeteksi:\n"+monthLines+"\n\nData untuk bulan ini akan menggantikan arsip bulan yang sama. Arsip bulan lainnya tetap dipertahankan. Lanjutkan upload?";
+    if(!window.confirm(prompt))return;
+    setSaCloudStatus("Menyiapkan upload arsip bulanan SA...",false);
+    try{
+      await moraResumableUpload(file,"sa_archive",saAdminCredential,SA_CLOUD_API_URL,(done,total)=>{
         setSaCloudStatus("Upload SA: "+done.toLocaleString("id-ID")+"/"+total.toLocaleString("id-ID")+" bagian diterima server...",false);
       });
-      showToast("CSV SA berhasil disimpan: "+file.name,"success");
+      showToast("CSV SA berhasil diproses untuk "+months.length+" bulan.","success");
       setSaCloudStatus("Upload SA selesai. Memperbarui data dashboard...",false);
       await loadSaCloudData(true);
     }catch(error){
@@ -3563,7 +3598,6 @@ function uploadSaCsvToCloud(file,key){
   reader.onerror=()=>{setSaCloudStatus("File CSV gagal dibaca browser.",true);showToast("File CSV gagal dibaca.","error");};
   reader.readAsText(file,"UTF-8");
 }
-
 function applyFilters(rebuildDropdowns=true){
   // Rebuild child dropdowns on user filter changes: BSM -> ASM -> AE.
   // Initial cloud load passes false because populateFilterDropdowns already did this.
@@ -3589,6 +3623,7 @@ function applyFilters(rebuildDropdowns=true){
   };
   filteredCurrentData=saCurrentRows.filter(matches);
   filteredPreviousData=saPreviousRows.filter(matches);
+  filteredPaidUnpaidRows=saPaidUnpaidRows.filter(matches);
   filteredData=filteredPreviousData.concat(filteredCurrentData);
   refreshAll();
 }
@@ -3610,14 +3645,13 @@ function getOctoberMTDSA(){
 
 function getPaidUnpaidSA(){
   const latestBySubscription=new Map();
-  filteredPreviousData.forEach((row,index)=>{
+  filteredPaidUnpaidRows.forEach((row,index)=>{
     const key=String(row.subscription_id||row.order_id||("previous-"+index)).trim();
     latestBySubscription.set(key,row);
   });
-  filteredCurrentData.forEach((row,index)=>{
-    const key=String(row.subscription_id||row.order_id||("current-"+index)).trim();
-    latestBySubscription.set(key,row);
-  });
+  // Paid & Unpaid tetap memakai dataset operasional yang dimuat saat dashboard dibuka.
+  // Pemilihan arsip historis hanya mengubah Performa SA.
+
 
   // Ambil seluruh invoice berstatus UNPAID dari kedua periode, termasuk SA bulan lalu.
   // Invoice berstatus PAID hanya masuk KPI jika Payment Date ada di bulan berjalan.
@@ -3629,19 +3663,11 @@ function getPaidUnpaidSA(){
 
 window.addEventListener("load",()=>{
   initializeSaAdminLogin();
-  const previousInput=document.getElementById("saPreviousCsvInput");
-  const currentInput=document.getElementById("saCurrentCsvInput");
-  if(previousInput){
-    previousInput.addEventListener("change",event=>{
+  const csvInput=document.getElementById("saCsvInput");
+  if(csvInput){
+    csvInput.addEventListener("change",event=>{
       const file=event.target.files&&event.target.files[0];
-      if(file)uploadSaCsvToCloud(file,"sa_previous");
-      event.target.value="";
-    });
-  }
-  if(currentInput){
-    currentInput.addEventListener("change",event=>{
-      const file=event.target.files&&event.target.files[0];
-      if(file)uploadSaCsvToCloud(file,"sa_current");
+      if(file)uploadSaCsvToCloud(file);
       event.target.value="";
     });
   }
